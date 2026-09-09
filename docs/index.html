@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Java + AI Agent — 中文学习手册</title>
+  <style>
+    :root{--bg:#0b1020;--panel:#111827;--muted:#9aa4b2;--line:#1f2937;--accent:#22d3bb;--accent-2:#60a5fa;--warn:#fbbf24;--ok:#4ade80;--danger:#f87171;--code:#0b1220;--text:#e5e7eb;--title:#f3f4f6;--font:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"Noto Sans SC",sans-serif}
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--font)}
+    a{color:var(--accent-2)}
+    header{position:sticky;top:0;z-index:100;backdrop-filter:blur(12px);background:rgba(11,16,32,.65);border-bottom:1px solid var(--line)}
+    .nav{display:flex;align-items:center;gap:12px;padding:14px 18px;max-width:1200px;margin:0 auto}
+    .nav h1{font-size:18px;margin:0;color:var(--title)}
+    .nav .tag{font-size:12px;color:var(--bg);background:linear-gradient(135deg,var(--accent),var(--accent-2));padding:4px 8px;border-radius:999px}
+    .layout{display:grid;grid-template-columns:260px 1fr;gap:18px;max-width:1200px;margin:0 auto;padding:18px}
+    @media(max-width:920px){.layout{grid-template-columns:1fr}}
+    aside{position:sticky;top:62px;align-self:start}
+    .toc{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+    .toc a{display:block;color:var(--muted);text-decoration:none;padding:6px 8px;border-radius:8px;font-size:14px}
+    .toc a:hover{color:var(--text);background:#0b1220}
+    main section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:14px;scroll-margin-top:82px}
+    h2{font-size:22px;color:var(--title);margin:0 0 14px}
+    h3{font-size:16px;color:var(--title);margin:18px 0 10px}
+    p{color:#cbd5e1}
+    code,kbd{background:#0b1220;border:1px solid var(--line);padding:2px 6px;border-radius:6px;color:#e5e7eb;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;font-size:13px}
+    pre{position:relative;background:var(--code);border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto}
+    pre code{background:transparent;border:none;padding:0;font-size:13px;line-height:1.6;color:#e5e7eb}
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+    @media(max-width:980px){.grid-2,.grid-3{grid-template-columns:1fr}}
+    .card{background:#0b1220;border:1px solid var(--line);border-radius:12px;padding:14px}
+    .card h4{margin:0 0 8px;color:var(--title);font-size:14px}
+    .badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:#0b1220;color:var(--muted);border:1px solid var(--line)}
+    .badge.ok{color:#a7f3d0;border-color:#064e3b;background:#022c22}
+    .badge.warn{color:#fde68a;border-color:#78350f;background:#451a03}
+    .badge.blue{color:#bfdbfe;border-color:#172554;background:#030b1c}
+    .pill{display:inline-block;padding:3px 10px;border-radius:999px;background:linear-gradient(135deg,rgba(34,211,238,.18),rgba(96,165,250,.18));color:var(--accent);font-size:12px;border:1px solid rgba(34,211,238,.25)}
+    hr{border-color:var(--line)}
+    .step{display:flex;gap:14px;align-items:flex-start;margin:10px 0}
+    .step .n{width:26px;height:26px;border-radius:999px;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#001018;display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+    ul,ol{padding-left:18px}
+    li{margin:8px 0}
+    .copy{position:absolute;top:8px;right:8px;font-size:12px;color:var(--accent);background:#0b1220;border:1px solid #283548;padding:4px 10px;border-radius:8px;cursor:pointer;z-index:2}
+    .copy:hover{color:#fff;border-color:var(--accent)}
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}
+    th{color:#9aa4b2;font-weight:600}
+    .proto{border-left:3px solid var(--accent);padding-left:14px;margin:12px 0;color:#cbd5e1}
+    .note{background:#0b1220;border:1px dashed #334155;border-radius:10px;padding:12px;color:#cbd5e1}
+    .warn{background:#1c1200;border:1px dashed #f59e0b;border-radius:10px;padding:12px;color:#fde68a}
+    #toc-toggle{display:none}
+    .back-top{position:fixed;right:18px;bottom:18px;background:var(--panel);border:1px solid var(--line);color:var(--text);padding:8px 12px;border-radius:10px;cursor:pointer}
+    .roadmap .row{display:flex;gap:14px;align-items:center;margin:10px 0}
+    .roadmap .dot{width:10px;height:10px;border-radius:999px;background:var(--accent);flex:none}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <h1>Java + AI Agent — 中文学习手册</h1>
+      <span class="tag">2026 实践版</span>
+      <span class="badge blue">后端开发者专版</span>
+    </div>
+  </header>
+  <div class="layout">
+    <aside>
+      <nav id="toc" class="toc">
+        <a href="#about">0 关于本手册</a>
+        <a href="#concept">1 Agent 心智模型</a>
+        <a href="#migration">2 Java 后端能力迁移</a>
+        <a href="#model">3 模型调用与结构化输出</a>
+        <a href="#prompt">4 Prompt 工程</a>
+        <a href="#tool">5 工具调用</a>
+        <a href="#rag">6 RAG</a>
+        <a href="#mcp">7 MCP</a>
+        <a href="#workflow">8 工作流与多 Agent</a>
+        <a href="#memory">9 记忆与状态</a>
+        <a href="#prod">10 生产化与治理</a>
+        <a href="#arch">11 Java 项目架构</a>
+        <a href="#roadmap">12 学习路线与毕业项目</a>
+        <a href="#links">13 资料入口</a>
+      </nav>
+    </aside>
+    <main>
+      <section id="about">
+        <h2>0 关于本手册</h2>
+        <p class="proto">适合谁：已有 Java 后端开发经验，想做 AI Agent 应用落地。不适合：想学 JVM 字节码增强、APM 探针；那是另一条 Java Agent 主线。</p>
+        <div class="grid-3">
+          <div class="card"><h4>目标</h4><p>10 周内具备独立交付 Java + AI Agent 生产功能的能力。</p></div>
+          <div class="card"><h4>主线技术</h4><p>Java 21/25、Spring Boot、Spring AI、LangChain4j、MCP。</p></div>
+          <div class="card"><h4>落地策略</h4><p>项目驱动、接口优先、渐进复杂度、生产约束前置。</p></div>
+        </div>
+        <div class="warn">⚠️ 版本时效：框架版本更新频繁。本文只保留“选择框架”的方法与官方文档链接，不写易变的版本号。</div>
+      </section>
+
+      <section id="concept">
+        <h2>1 Agent 心智模型</h2>
+        <p class="proto">不是“更聪明的 if-else”，而是“有目标、会规划、会调用工具、能复盘”的自主任务闭环。</p>
+        <div class="grid-2">
+          <div class="card"><h4>核心要素</h4><ul>
+            <li><strong>目标</strong>：用户意图的抽象与可执行子任务。</li>
+            <li><strong>规划</strong>：ReAct / 函数调用 / 工作流。</li>
+            <li><strong>工具</strong>：Java 方法、HTTP、数据库、MCP Server。</li>
+            <li><strong>记忆</strong>：会话上下文、向量长期记忆。</li>
+            <li><strong>反馈</strong>：成功、重试、人工审批、成本。</li>
+          </ul></div>
+          <div class="card"><h4>与微服务的映射</h4><ul>
+            <li>用户请求 → Controller</li>
+            <li>Agent 编排 → Service / Orchestrator</li>
+            <li>工具调用 → Feign / RestClient / MCP Client</li>
+            <li>知识库 → 向量检索 / Graph DB</li>
+            <li>审计与成本 → Filter / AOP / Metrics</li>
+          </ul></div>
+        </div>
+      </section>
+
+      <section id="migration">
+        <h2>2 Java 后端能力迁移</h2>
+        <table>
+          <tr><th>已有能力</th><th>在 Agent 开发里的新用法</th></tr>
+          <tr><td>Spring Boot 分层</td><td>Agent 仍然以 Bean 管理，依赖注入照常用</td></tr>
+          <tr><td>RestTemplate / WebClient</td><td>变为模型网关和外部工具的统一调用层</td></tr>
+          <tr><td>Feign / OpenFeign</td><td>调用 MCP Server 或内部服务做工具编排</td></tr>
+          <tr><td>Kafka / RabbitMQ</td><td>异步任务、Agent 事件、用户反馈回流</td></tr>
+          <tr><td>MyBatis-Plus</td><td>结构化输出入库、Prompt 模板化、记忆持久化</td></tr>
+          <tr><td>Redis / Caffeine</td><td>会话缓存、语义缓存、令牌桶限流</td></tr>
+          <tr><td>Prometheus + Grafana</td><td>Agent 成功率、延迟、Token 成本、重试分布</td></tr>
+          <tr><td>单元测试 / 集成测试</td><td>给 Agent 加契约测试、幂等测试、Hallucination 检测</td></tr>
+        </table>
+      </section>
+
+      <section id="model">
+        <h2>3 模型调用与结构化输出</h2>
+        <p class="proto">对 Java 开发者最直接的一课：模型不是“接口”，而是有 schema、版本、退化和治理成本的外部服务。</p>
+        <h3>3.1 最小工程：依赖与配置</h3>
+        <p>先只接一个模型，把调用链路跑通；不要一开始就引入多 Agent、向量库和复杂编排。</p>
+        <pre><code class="language-xml">&lt;!-- pom.xml：版本以 Spring AI 官方兼容矩阵为准 --&gt;
+&lt;dependencyManagement&gt;
+  &lt;dependencies&gt;
+    &lt;dependency&gt;
+      &lt;groupId&gt;org.springframework.ai&lt;/groupId&gt;
+      &lt;artifactId&gt;spring-ai-bom&lt;/artifactId&gt;
+      &lt;version&gt;${spring-ai.version}&lt;/version&gt;
+      &lt;type&gt;pom&lt;/type&gt;
+      &lt;scope&gt;import&lt;/scope&gt;
+    &lt;/dependency&gt;
+  &lt;/dependencies&gt;
+&lt;/dependencyManagement&gt;
+
+&lt;dependency&gt;
+  &lt;groupId&gt;org.springframework.ai&lt;/groupId&gt;
+  &lt;artifactId&gt;spring-ai-starter-model-openai&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+        <pre><code class="language-yaml">spring:
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      chat:
+        options:
+          temperature: 0.2
+
+# 生产环境通过 Secret / Vault 注入，不要提交真实密钥</code></pre>
+        <h3>Java 调用最小示例（同步 ChatClient）</h3>
+        <pre><code class="language-java">@Configuration
+class AiConfig {
+  @Bean
+  ChatClient chatClient(ChatModel model) {
+    return ChatClient.builder(model).build();
+  }
+}
+
+@RestController
+@RequestMapping("/api/ai")
+@RequiredArgsConstructor
+class AssistantController {
+  private final ChatClient chatClient;
+
+  @PostMapping("/chat")
+  String chat(@RequestBody ChatRequest req) {
+    return chatClient.prompt()
+        .user(req.prompt())
+        .call()
+        .content();
+  }
+}</code></pre>
+        <h3>结构化输出（Java 17+ Record）</h3>
+        <pre><code class="language-java">public record OrderSummary(
+    String orderId,
+    BigDecimal amount,
+    OrderStatus status
+) {}
+
+enum OrderStatus { PAID, UNPAID, REFUNDED, UNKNOWN }
+
+@GetMapping("/order-summary")
+OrderSummary summary(@RequestParam String orderId) {
+  return chatClient.prompt()
+      .system("只返回符合 schema 的 JSON；无法确认时 status=UNKNOWN")
+      .user("请根据订单号 " + orderId + " 返回订单摘要")
+      .call()
+      .entity(OrderSummary.class);
+}</code></pre>
+        <div class="note">✅ 这段是同步示例：Spring AI 的 <code>call()</code> 默认阻塞等待模型结果。如果你的接口要流式输出，再单独使用 <code>Flux&lt;String&gt;</code> 和 SSE，不要把同步结果硬包成 <code>Mono</code>。</div>
+        <div class="warn">⚠️ 不要把模型版本、密钥和业务权限写死在代码里；统一走配置中心、Secret/Vault 和模型网关。</div>
+
+        <h3>配套 DTO（直接复制即用）</h3>
+        <pre><code class="language-java">// 请求 / 响应用 record 表示即可
+public record ChatRequest(String prompt) {}
+public record AssistantRequest(String prompt, String conversationId) {}
+
+// 调用示例：POST /api/ai/chat  {"prompt":"今天水压多少？"}</code></pre>
+
+        <h3>最小可运行验证</h3>
+        <pre><code class="language-bash"># 配置好 OPENAI_API_KEY 后启动 Spring Boot
+./mvnw spring-boot:run
+
+# 用 curl 验证
+curl -X POST http://localhost:8080/api/ai/chat \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"用一句话介绍自己"}'
+
+# Windows 命令行：curl 或 Invoke-RestMethod 均可</code></pre>
+      </section>
+
+      <section id="prompt">
+        <h2>4 Prompt 工程</h2>
+        <p class="proto">把 Prompt 当成“可配置的业务规则 + 外部接口文档”，而不是藏在代码里的字符串。</p>
+        <div class="grid-2">
+          <div class="card"><h4>模板化方式</h4><ul>
+            <li>Spring AI <code>PromptTemplate</code></li>
+            <li>YAML / DB / Git 管理 Prompt 版本</li>
+            <li>支持变量替换、条件片段、few-shot 示例</li>
+          </ul></div>
+          <div class="card"><h4>评审与治理</h4><ul>
+            <li>Prompt 版本化（Git + 元数据表）</li>
+            <li>A/B 测试（Langfuse / Promptfoo）</li>
+            <li>红线规则：禁止在 Prompt 里暴露密钥</li>
+          </ul></div>
+        </div>
+        <pre><code class="language-java">String template = """
+    你是水务运维助手。依据知识库回答，若不确定请说“未检索到”。
+    上下文：{context}
+    用户问题：{question}
+    """;
+
+PromptTemplate promptTemplate = new PromptTemplate(template);
+Prompt prompt = promptTemplate.create(Map.of("context", ctx, "question", q));
+return chatClient.prompt(prompt).call().content();</code></pre>
+
+        <h3>路线对照：Spring AI vs LangChain4j</h3>
+        <table>
+          <tr><th>维度</th><th>Spring AI</th><th>LangChain4j</th></tr>
+          <tr><td>定位</td><td>Spring 官方 AI 生态，深耦合 Spring Boot</td><td>独立 Java 原生库，不绑定 Spring</td></tr>
+          <tr><td>适用</td><td>Spring Boot 4.x 项目、微服务</td><td>Quarkus/Helidon/Micronaut 或纯 Java</td></tr>
+          <tr><td>模型/向量</td><td>内置统一抽象，官方文档完善</td><td>20+ 模型、30+ 向量库，更广</td></tr>
+          <tr><td>MCP</td><td>Boot Starter + ToolCallbackProvider</td><td>社区支持，集成路径较多</td></tr>
+          <tr><td>学习曲线</td><td>类似 Spring 全家桶节奏</td><td>贴近 LangChain 概念，API 直观</td></tr>
+        </table>
+        <div class="note">💡 两者都能做 Agent、RAG、Tool。锁定其中一条主线学透；切换时因概念相似可迁移。</div>
+        <h3>LangChain4j 最小对照 Demo</h3>
+        <pre><code class="language-xml">&lt;dependency&gt;
+  &lt;groupId&gt;dev.langchain4j&lt;/groupId&gt;
+  &lt;artifactId&gt;langchain4j-open-ai&lt;/artifactId&gt;
+  &lt;version&gt;${langchain4j.version}&lt;/version&gt;
+&lt;/dependency&gt;</code></pre>
+        <pre><code class="language-java">interface Assistant {
+  String chat(String message);
+}
+
+ChatLanguageModel model = OpenAiChatModel.builder()
+    .apiKey(System.getenv("OPENAI_API_KEY"))
+    .modelName("your-model")
+    .temperature(0.2)
+    .build();
+
+Assistant assistant = AiServices.builder(Assistant.class)
+    .chatLanguageModel(model)
+    .build();
+
+String answer = assistant.chat("查询水表 10086 的最近读数");</code></pre>
+        <div class="note">⚠️ LangChain4j 的模型和接口坐标也会演进；以官方文档和 Maven Central 为准。工具、记忆和 RAG 的 Java 抽象与 Spring AI 相似，但接入方式不同。</div>
+      </section>
+
+      <section id="tool">
+        <h2>5 工具调用</h2>
+        <p class="proto">把 Java 已有的方法包装成 Agent 可调用的工具：输入 JSON Schema，输出结构化结果。</p>
+        <h3>Spring AI @Tool 示例</h3>
+        <pre><code class="language-java">@Service
+@RequiredArgsConstructor
+class MeterTools {
+  private final MeterRepository meterRepository;
+  private final WorkOrderService workOrderService;
+
+  @Tool(description = "查询水表最后一次抄见记录")
+  MeterReading lastMeterReading(
+      @ToolParam(description = "水表编号") String meterNo) {
+    return meterRepository.findLatestByNo(meterNo)
+        .orElseThrow(() -&gt; new NotFoundException("未找到水表记录"));
+  }
+
+  // 写操作必须在服务端做权限、幂等和人工确认，不能只相信模型
+  @Tool(description = "生成检修工单草稿，不直接派单")
+  WorkOrderDraft createInspectionDraft(
+      @ToolParam(description = "水表编号") String meterNo,
+      @ToolParam(description = "故障原因") String reason) {
+    return workOrderService.createDraft(meterNo, reason);
+  }
+}
+
+@RestController
+@RequiredArgsConstructor
+class AgentController {
+  private final ChatClient chatClient;
+  private final MeterTools meterTools;
+
+  @PostMapping("/assist")
+  String assist(@RequestBody AssistantRequest req) {
+    return chatClient.prompt()
+        .user(req.prompt())
+        // 传入 Spring Bean；不要在 Controller 里 new 业务工具
+        .tools(meterTools)
+        .call()
+        .content();
+  }
+}</code></pre>
+        <div class="note">💡 <code>@ToolParam</code> 的参数描述会参与工具 Schema 生成；真正的权限、租户隔离、参数校验、事务和幂等仍必须在 Java 服务端执行。先做“草稿工具”，用户确认后再执行写操作。</div>
+      </section>
+
+      <section id="rag">
+        <h2>6 RAG（检索增强生成）</h2>
+        <p class="proto">RAG 解决的是“知识不在模型里”的问题；对 Java 后端来说，就是把数据库检索换成“向量检索 + 重排序”。</p>
+        <div class="grid-3">
+          <div class="card"><h4>嵌入</h4><p>Spring AI <code>EmbeddingModel</code>，支持 OpenAI / 本地 Ollama / 国产模型。</p></div>
+          <div class="card"><h4>向量存储</h4><p>PGVector、Redis、Elasticsearch；选型看现有基础设施。</p></div>
+          <div class="card"><h4>召回链路</h4><p>Embedding → ANN 检索 → 重排序 → 组装 Prompt。</p></div>
+        </div>
+        <h3>PGVector + Spring AI 示例</h3>
+        <pre><code class="language-java">@Service
+@RequiredArgsConstructor
+class KnowledgeAssistant {
+  private final VectorStore vectorStore;
+  private final ChatClient chatClient;
+
+  String ask(String question) {
+    List&lt;Document&gt; docs = vectorStore.similaritySearch(
+        SearchRequest.builder()
+            .query(question)
+            .topK(5)
+            .similarityThreshold(0.70)
+            .build());
+
+    if (docs.isEmpty()) {
+      return "知识库中没有找到可验证依据，请转人工。";
+    }
+
+    String context = docs.stream()
+        .map(doc -&gt; "来源：" + doc.getMetadata().get("source")
+            + "\n" + doc.getContent())
+        .collect(Collectors.joining("\n\n"));
+
+    return chatClient.prompt()
+        .system("只依据给定上下文回答；必须给出来源；没有证据就明确说不知道。")
+        .user("上下文：\n" + context + "\n问题：" + question)
+        .call()
+        .content();
+  }
+}</code></pre>
+        <div class="note">✅ <code>VectorStore</code> 会负责把查询文本交给 Embedding 模型；<code>SearchRequest</code> 控制 Top-K、相似度阈值和 Metadata Filter。真正上线还要补租户过滤、文档版本和引用校验。</div>
+      </section>
+
+      <section id="mcp">
+        <h2>7 MCP（Model Context Protocol）</h2>
+        <p class="proto">MCP 是 2025-2026 最值得 Java 开发者关注的协议：它让“工具”和“上下文”标准化，Server / Client 可以跨语言、跨团队复用。</p>
+        <div class="grid-2">
+          <div class="card"><h4>对 Java 的价值</h4><ul>
+            <li>内部微服务通过 MCP 暴露能力</li>
+            <li>外部模型统一接入，不换代码换实现</li>
+            <li>Prompt、工具、资源三方标准化</li>
+          </ul></div>
+          <div class="card"><h4>当前状态</h4><ul>
+            <li>Spring AI 已提供 MCP 支持</li>
+            <li>LangChain4j 也在跟进</li>
+            <li>Java SDK 适合用 Spring Boot Starter 封装</li>
+          </ul></div>
+        </div>
+        <h3>用 Spring Boot Starter 接入 MCP</h3>
+        <pre><code class="language-xml">&lt;dependency&gt;
+  &lt;groupId&gt;org.springframework.ai&lt;/groupId&gt;
+  &lt;artifactId&gt;spring-ai-starter-mcp-client&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+        <pre><code class="language-yaml">spring:
+  ai:
+    mcp:
+      client:
+        enabled: true
+        type: SYNC
+        sse:
+          connections:
+            water-tools:
+              url: http://localhost:8081
+              sse-endpoint: /sse</code></pre>
+        <pre><code class="language-java">@Configuration
+@RequiredArgsConstructor
+class McpChatConfig {
+  // Starter 完成连接和工具发现；ToolCallbackProvider 是稳定的桥接抽象
+  private final ToolCallbackProvider mcpTools;
+
+  @Bean
+  ChatClient chatClient(ChatModel model) {
+    return ChatClient.builder(model)
+        .defaultTools(mcpTools)
+        .build();
+  }
+}</code></pre>
+        <div class="warn">⚠️ MCP 的 starter、传输层和配置键会随 Spring AI 版本演进；以官方 MCP Client Boot Starter 文档为准。对外部 MCP Server 要做 Allowlist、OAuth/租户鉴权、超时、审计和工具风险分级。</div>
+      </section>
+
+      <section id="workflow">
+        <h2>8 工作流与多 Agent</h2>
+        <p class="proto">当任务需要“多步决策、多服务协作、条件分支、循环重试”时，要引入工作流或编排。</p>
+        <div class="grid-2">
+          <div class="card"><h4>工作流方式</h4><ul>
+            <li>Spring AI <code>FunctionCallback</code> 链式编排</li>
+            <li>LangChain4j Agent + Tools</li>
+            <li>自研 Orchestrator（适合复杂业务）</li>
+          </ul></div>
+          <div class="card"><h4>适用判断</h4><ul>
+            <li>单步回答 → ChatClient 即可</li>
+            <li>固定流程 → 工作流</li>
+            <li>动态规划 → ReAct Agent / Plan-Execute</li>
+          </ul></div>
+        </div>
+        <h3>多工具编排示例（先做可控的单 Agent）</h3>
+        <pre><code class="language-java">@Service
+@RequiredArgsConstructor
+class MeterAgent {
+  private final ChatClient chatClient;
+  private final MeterTools tools;
+  private final ChatMemory chatMemory;
+
+  String handle(String conversationId, String userMessage) {
+    return chatClient.prompt()
+        .user(userMessage)
+        .tools(tools)
+        .advisors(a -&gt; a
+            .param(ChatMemory.CONVERSATION_ID, conversationId))
+        .call()
+        .content();
+  }
+}</code></pre>
+        <p>把“动态决策”限制在工具选择，把事务、状态机和审批保留在 Java 工作流里。固定流程不要硬套多 Agent。</p>
+        <div class="note">💡 对 Java 后端开发者，可类比为“多个 Service 的链式调用 + 动态决策”，但每个写操作都要经过权限、幂等与人工确认。</div>
+      </section>
+
+      <section id="memory">
+        <h2>9 记忆与状态</h2>
+        <p class="proto">会话记忆优先用 ChatMemory；长期记忆才上向量检索。不要把短期上下文当长期记忆存。</p>
+        <table>
+          <tr><th>类型</th><th>实现</th><th>生命周期</th><th>成本</th></tr>
+          <tr><td>会话记忆</td><td>MessageChatMemoryAdvisor</td><td>会话期间</td><td>低</td></tr>
+          <tr><td>总结记忆</td><td>SummarizingMessageChatMemoryAdvisor</td><td>会话结束</td><td>中</td></tr>
+          <tr><td>长期记忆</td><td>向量检索 + RAG</td><td>跨会话</td><td>高（Embedding）</td></tr>
+          <tr><td>状态快照</td><td>DB / Redis</td><td>人工控制</td><td>可控</td></tr>
+        </table>
+      </section>
+
+      <section id="prod">
+        <h2>10 生产化与治理</h2>
+        <p class="proto">这是 Java 开发者最大的优势：生产经验可以直接迁移到 Agent 系统。</p>
+        <h3>必须前置的六个维度</h3>
+        <div class="grid-2">
+          <div class="card"><h4>可靠性</h4><ul>
+            <li>重试与退避（Resilience4j）</li>
+            <li>熔断（模型超时 / 配额耗尽）</li>
+            <li>幂等（traceId / 业务键去重）</li>
+          </ul></div>
+          <div class="card"><h4>可观测性</h4><ul>
+            <li>链路追踪（Jaeger / Zipkin）</li>
+            <li>指标（成功率、延迟、Token 成本）</li>
+            <li>日志（Prompt / Response 脱敏）</li>
+          </ul></div>
+          <div class="card"><h4>评测</h4><ul>
+            <li>自动回归：固定输入 → 断言输出</li>
+            <li>语义相似度（Embedding 对比）</li>
+            <li>人工评审（Langfuse / Promptfoo）</li>
+          </ul></div>
+          <div class="card"><h4>安全与合规</h4><ul>
+            <li>输入过滤（Prompt Injection 检测）</li>
+            <li>输出脱敏（PII 扫描）</li>
+            <li>工具权限隔离（RBAC + Scope）</li>
+          </ul></div>
+          <div class="card"><h4>成本控制</h4><ul>
+            <li>语义缓存（命中率 > 语义等价）</li>
+            <li>模型分级路由（简单问题用小模型）</li>
+            <li>Token 预算与告警</li>
+          </ul></div>
+          <div class="card"><h4>部署</h4><ul>
+            <li>模型网关（统一路由、限流、降级）</li>
+            <li>容器化 + 健康检查</li>
+            <li>灰度发布（Prompt / 工具 / 模型）</li>
+          </ul></div>
+        </div>
+        <h3>生产链路示例（同步）</h3>
+        <pre><code class="language-java">@RestController
+@RequiredArgsConstructor
+class ProductionAgentController {
+  private final ChatClient chatClient;
+  private final MeterTools tools;
+  private final ChatMemory chatMemory;
+  private final MeterRegistry meterRegistry;
+
+  @PostMapping("/assist")
+  String assist(@RequestBody AssistantRequest req,
+                @RequestHeader("X-Trace-Id") String traceId) {
+    Timer.Sample sample = Timer.start(meterRegistry);
+    try {
+      String result = chatClient.prompt()
+          .user(req.prompt())
+          .advisors(a -&gt; a.param(ChatMemory.CONVERSATION_ID, req.conversationId()))
+          .tools(tools)
+          .call()
+          .content();
+
+      sample.stop(Timer.builder("agent.request.duration")
+          .tag("status", "success")
+          .register(meterRegistry));
+      return result;
+    } catch (Exception e) {
+      sample.stop(Timer.builder("agent.request.duration")
+          .tag("status", "error")
+          .tag("error", e.getClass().getSimpleName())
+          .register(meterRegistry));
+      throw e;
+    }
+  }
+}</code></pre>
+        <div class="note">✅ 用 <code>@CircuitBreaker</code> 包裹、把 Token 用量写入 <code>meterRegistry</code>，并把 Trace ID 传入日志上下文，生产链路就完整了。</div>
+      </section>
+
+      <section id="arch">
+        <h2>11 Java 项目架构</h2>
+        <p class="proto">推荐“后端分层 + Agent 编排层”的混合架构，不破坏现有 Spring Boot 习惯。</p>
+        <div class="grid-3">
+          <div class="card"><h4>接入层</h4><p>Controller / GraphQL / WebSocket，负责鉴权、限流、审计。</p></div>
+          <div class="card"><h4>编排层</h4><p>AssistantService、AgentRunner、Planner，管理 Prompt、工具、记忆。</p></div>
+          <div class="card"><h4>执行层</h4><p>Tool Wrapper、MCP Client、RAG Pipeline、Parser。</p></div>
+        </div>
+        <h3>模块划分建议</h3>
+        <pre><code class="language-plaintext">water-assist/
+ ├── water-assist-api        # 对外接口：REST / SSE / WebSocket
+ ├── water-assist-domain     # 业务工具：MeterTools、WorkOrderTools
+ ├── water-assist-orchestration  # Agent、Planner、Memory、RAG
+ ├── water-assist-infrastructure # ChatClient、Embedding、VectorStore
+ └── water-assist-observability  # Metrics、Tracing、Audit</code></pre>
+        <div class="note">💡 如果你已有微服务，Agent 可以作为一个新服务接入，或者作为网关的“智能路由层”。</div>
+      </section>
+
+      <section id="roadmap">
+        <h2>12 学习路线与毕业项目</h2>
+        <p class="proto">以 10 周为一个周期，每周一个可交付里程碑。</p>
+        <div class="roadmap">
+          <div class="row"><div class="dot"></div><div><strong>W1-2</strong>：搭建 Spring Boot + Spring AI，跑通 ChatClient + ChatMemory，用现有业务表做测试。</div></div>
+          <div class="row"><div class="dot"></div><div><strong>W3-4</strong>：实现 @Tool，把现有 Service 方法包装成 Agent 工具，加重试与审计。</div></div>
+          <div class="row"><div class="dot"></div><div><strong>W5-6</strong>：接入 PGVector / Redis，完成 RAG 检索链路，做 Prompt 版本管理。</div></div>
+          <div class="row"><div class="dot"></div><div><strong>W7-8</strong>：集成 MCP，封装内部微服务为 MCP Server，让 Agent 能跨服务协作。</div></div>
+          <div class="row"><div class="dot"></div><div><strong>W9</strong>：加入工作流 / 多 Agent，实现“计划→执行→总结”闭环。</div></div>
+          <div class="row"><div class="dot"></div><div><strong>W10</strong>：上线评测、观测、成本、灰度，完成毕业项目。</div></div>
+        </div>
+        <h3>毕业项目建议</h3>
+        <div class="card">
+          <h4>水务运维智能助手</h4>
+          <p>基于现有 water-supply-platform，让 Agent 能：查询水表记录 → 生成检修工单 → 调用支付服务 → 生成账单摘要 → 支持对话式自然语言操作。</p>
+          <p>目标不是“所有功能 AI 化”，而是“关键路径用 Agent 加速，核心逻辑仍然由 Java 保障。”</p>
+        </div>
+      </section>
+
+      <section id="links">
+        <h2>13 资料入口与版本兼容矩阵</h2>
+        <p class="proto">以官方文档为准；版本号以 2026 年最新为准，若有变更请查阅官网。</p>
+        <table>
+          <tr><th>组件</th><th>当前稳定版</th><th>适用 Spring Boot 版本</th><th>官方链接</th></tr>
+          <tr><td>Spring AI</td><td>2.0.1</td><td>4.1.x（官方推荐）</td><td><a href="https://docs.spring.io/spring-ai/reference/">docs.spring.io/spring-ai</a></td></tr>
+          <tr><td>Spring Boot</td><td>4.1.1</td><td>Java 17+</td><td><a href="https://docs.spring.io/spring-boot/">docs.spring.io/spring-boot</a></td></tr>
+          <tr><td>LangChain4j</td><td>1.20.0</td><td>Java 17+（Maven Central）</td><td><a href="https://docs.langchain4j.dev/">docs.langchain4j.dev</a></td></tr>
+          <tr><td>MCP Java SDK</td><td>2.0.1</td><td>Spring AI 2.x 必备</td><td><a href="https://java.sdk.modelcontextprotocol.io/latest/">sdk.modelcontextprotocol.io</a></td></tr>
+          <tr><td>PGVector</td><td>0.8.0 / PostgreSQL 17</td><td>PG 生态</td><td><a href="https://github.com/pgk/pgvector">pgvector</a></td></tr>
+          <tr><td>RedisStack AI</td><td>7.x+</td><td>Redis 生态</td><td><a href="https://redis.io/docs/stack/ai/">redis.io</a></td></tr>
+          <tr><td>Spring AI Testing</td><td>1.1 / 2.0</td><td>评测 & LLM-as-Judge</td><td><a href="https://docs.spring.io/spring-ai/reference/api/testing.html">testing.html</a></td></tr>
+          <tr><td>Spring AI Observability</td><td>1.1 / 2.0</td><td>Micrometer + OpenTelemetry</td><td><a href="https://docs.spring.io/spring-ai/reference/observability/">observability</a></td></tr>
+        </table>
+
+        <h4>工作区现有项目对齐说明</h4>
+        <div class="warn">⚠️ 你的 <code>water-supply-platform</code> 基于 Spring Boot 3.2.5 + Java 17。不要把 Spring AI 2.x 直接塞进现有父工程：<ul>
+          <li>Spring AI 2.x → 官方兼容线是 Spring Boot 4.x；</li>
+          <li>Spring AI 1.1.x → 官方 getting-started 以 Boot 3.4/3.5 为基线，Boot 3.2.5 不应直接宣称兼容；</li>
+          <li>如果坚持留在 Boot 3.2.5 → 只能锁定更早版本并自行验证，或优先选择不依赖 Spring AI 的 LangChain4j。</li>
+        </ul></div>
+        <p>推荐：<strong>新建独立的 <code>water-assist</code> Spring Boot 4.x 模块</strong>跑 Spring AI 2.x；现有水务微服务通过 HTTP/Feign/MCP 暴露能力。这样不破坏旧服务的依赖树。</p>
+
+        <h4>核心学习链接</h4>
+        <ul>
+          <li><a href="https://docs.spring.io/spring-ai/reference/">Spring AI 官方文档</a>（Home）</li>
+          <li><a href="https://docs.spring.io/spring-ai/reference/api/tools.html">Tool Calling & Advisor</a></li>
+          <li><a href="https://docs.spring.io/spring-ai/reference/api/vectordbs.html">VectorStore & RAG</a></li>
+          <li><a href="https://docs.spring.io/spring-ai/reference/api/mcp/mcp-overview.html">MCP 集成</a></li>
+          <li><a href="https://docs.spring.io/spring-ai/reference/api/testing.html">Evaluation & LLM-as-Judge</a></li>
+          <li><a href="https://docs.langchain4j.dev/">LangChain4j 官方文档</a></li>
+          <li><a href="https://java.sdk.modelcontextprotocol.io/latest/">MCP Java SDK 官方</a></li>
+        </ul>
+
+        <div class="note">💡 章节 Demo 代码以 Spring AI 2.0 Java 17+ 为目标；如果你想在当前 Boot 3.2 项目跑通，请把 Demo 中的 <code>Mono</code>/<code>Flux</code> 改成阻塞写法，或单独建一个 Spring Boot 4.x 子项目。</div>
+      </section>
+    </main>
+  </div>
+  <button class="back-top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ 顶部</button>
+  <script>
+    document.querySelectorAll('pre').forEach(function (block) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'copy';
+      button.textContent = '复制';
+      button.addEventListener('click', function () {
+        var code = block.querySelector('code');
+        var text = code ? code.innerText : block.innerText;
+        var done = function () {
+          button.textContent = '已复制';
+          window.setTimeout(function () { button.textContent = '复制'; }, 1200);
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(done).catch(function () {});
+          return;
+        }
+        var area = document.createElement('textarea');
+        area.value = text;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        try { document.execCommand('copy'); done(); } finally { document.body.removeChild(area); }
+      });
+      block.appendChild(button);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: water-gateway
+  cloud:
+    nacos:
+      server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+      discovery:
+        namespace: ${NACOS_NS:public}
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-id: true
+      routes:
+        # data-center 服务: /api/data-center/** 与 /api/dashboard/** 都路由到 8081
+        - id: water-data-center-root
+          uri: lb://water-data-center
+          predicates:
+            - Path=/api/data-center/**
+          filters:
+            - StripPrefix=2
+        # dashboard 接口（统一双前缀约定：/api/dashboard/dashboard/** → data-center /dashboard/**）
+        - id: water-data-center-dashboard
+          uri: lb://water-data-center
+          predicates:
+            - Path=/api/dashboard/**
+          filters:
+            - StripPrefix=2
+        # 统一报警中心（重写路径到 data-center 的 /alarm 路径）
+        - id: water-data-center-alarm
+          uri: lb://water-data-center
+          predicates:
+            - Path=/api/alarm/**
+          filters:
+            - StripPrefix=2
+        # 统计报表中心（重写路径到 data-center 的 /report 路径）
+        - id: water-data-center-report
+          uri: lb://water-data-center
+          predicates:
+            - Path=/api/report/**
+          filters:
+            - StripPrefix=2
+        # 客户档案（重写路径到 data-center 的 /customer 路径）
+        - id: water-data-center-customer
+          uri: lb://water-data-center
+          predicates:
+            - Path=/api/customer/**
+          filters:
+            - StripPrefix=2
+        # 欠费催缴（重写路径到 data-center 的 /urge 路径）
+        - id: water-data-center-urge
+          uri: lb://water-data-center
+          predicates:
+            - Path=/api/urge/**
+          filters:
+            - StripPrefix=2
+        # 表务管理（重写路径到 data-center 的 /meterinfo 路径）
+        - id: water-data-center-meterinfo
+          uri: lb://water-data-center
+          predicates:
+            - Path=/api/meterinfo/**
+          filters:
+            - StripPrefix=2
+        # 通知公告（重写路径到 data-center 的 /notice 路径）
+        - id: water-data-center-notice
+          uri: lb://water-data-center
+          predicates:
+            - Path=/api/notice/**
+          filters:
+            - StripPrefix=2
+        # 维修工单（重写路径到 data-center 的 /workorder 路径）
+        - id: water-data-center-workorder
+          uri: lb://water-data-center
+          predicates:
+            - Path=/api/workorder/**
+          filters:
+            - StripPrefix=2
+        # 系统健康监控（重写路径到 data-center 的 /system 路径）
+        - id: water-data-center-system
+          uri: lb://water-data-center
+          predicates:
+            - Path=/api/system/**
+          filters:
+            - StripPrefix=2
+        # 巡检管理（重写路径到 data-center 的 /inspection 路径）
+        - id: water-data-center-inspection
+          uri: lb://water-data-center
+          predicates:
+            - Path=/api/inspection/**
+          filters:
+            - StripPrefix=2
+        - id: water-service-meter
+          uri: lb://water-service-meter
+          predicates:
+            - Path=/api/meter/**
+          filters:
+            - StripPrefix=2
+        - id: water-service-reconcile
+          uri: lb://water-service-reconcile
+          predicates:
+            - Path=/api/reconcile/**
+          filters:
+            - StripPrefix=2
+        - id: water-service-payment
+          uri: lb://water-service-payment
+          predicates:
+            - Path=/api/payment/**
+          filters:
+            - StripPrefix=2
+        - id: water-service-iccard
+          uri: lb://water-service-iccard
+          predicates:
+            - Path=/api/iccard/**
+          filters:
+            - StripPrefix=2
+        - id: water-service-billing
+          uri: lb://water-service-billing
+          predicates:
+            - Path=/api/billing/**
+          filters:
+            - StripPrefix=2
+        - id: water-service-user
+          uri: lb://water-service-user
+          predicates:
+            - Path=/api/user/**
+          filters:
+            - StripPrefix=2
+        # log 接口（统一双前缀约定：/api/log/log/** → data-center /log/**）
+        - id: water-data-center-log
+          uri: lb://water-data-center
+          predicates:
+            - Path=/api/log/**
+          filters:
+            - StripPrefix=2
+        # 任务手动触发接口（统一双前缀约定：/api/job/job/** → data-center /job/**）
+        - id: water-data-center-job
+          uri: lb://water-data-center
+          predicates:
+            - Path=/api/job/**
+          filters:
+            - StripPrefix=2
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+              - PATCH
+            allowedHeaders: "*"
+            exposedHeaders:
+              - Authorization
+              - X-User-Id
+              - X-Role-Key
+            allowCredentials: true
+            maxAge: 3600
+
+water:
+  jwt:
+    secret: ${WATER_JWT_SECRET:water-platform-secret-key-must-be-at-least-256-bits-long}
+
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    com.water.supply: DEBUG

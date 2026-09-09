@@ -1,0 +1,6 @@
+com.water.supply.config.MybatisPlusConfig
+com.water.supply.config.RedissonConfig
+com.water.supply.config.RedisConfig
+com.water.supply.config.SaTokenConfig
+com.water.supply.aspect.SysLogAspect
+com.water.supply.security.WebAuthAutoConfiguration

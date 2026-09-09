@@ -1,0 +1,33 @@
+# ===== IDE / AI 工具产物 =====
+.idea/
+.vscode/
+.codeartsdoer/
+.superpowers/
+.zcode/
+.merkle-snapshot.json
+Dshuiwu/
+Dnacoslogsnacos.log
+
+# ===== GUI 测试截图（体积大，不入库） =====
+gui-test-screenshots/
+
+# ===== Java / Maven =====
+target/
+*.class
+*.jar
+!.mvn/wrapper/*.jar
+logs/
+*.log
+*.pid
+*.hprof
+hs_err_pid*
+*.dumpstream
+
+# ===== Node / 前端 =====
+node_modules/
+dist/
+*.local
+
+# ===== 系统文件 =====
+.DS_Store
+Thumbs.db

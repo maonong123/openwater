@@ -1,0 +1,240 @@
+package com.water.supply.controller;
+
+import com.alibaba.excel.EasyExcel;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.water.supply.annotation.SysLog;
+import com.water.supply.entity.Inspection;
+import com.water.supply.entity.RepairOrder;
+import com.water.supply.exception.BusinessException;
+import com.water.supply.excel.InspectionExcelVO;
+import com.water.supply.mapper.InspectionMapper;
+import com.water.supply.result.Result;
+import com.water.supply.result.ResultCode;
+import com.water.supply.service.RepairOrderService;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * 巡检管理接口。
+ * 异常上报联动：巡检发现异常时自动创建「故障维修」工单（待派单），并回写工单号。
+ */
+@Slf4j
+@RestController
+@RequestMapping("/inspection")
+@RequiredArgsConstructor
+public class InspectionController {
+
+    private static final AtomicLong SEQ = new AtomicLong(System.currentTimeMillis() % 100000);
+    private final InspectionMapper inspectionMapper;
+    private final RepairOrderService repairOrderService;
+
+    private static String nextInspectNo() {
+        return "INS-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"))
+                + String.format("%05d", SEQ.incrementAndGet() % 100000);
+    }
+
+    @SysLog(module = "巡检管理", operation = "查询巡检")
+    @Operation(summary = "分页查询巡检任务")
+    @GetMapping("/page")
+    public Result<Page<Inspection>> page(
+            @RequestParam(name = "current", defaultValue = "1") long current,
+            @RequestParam(name = "size", defaultValue = "10") long size,
+            @RequestParam(name = "status", required = false) Integer status,
+            @RequestParam(name = "inspectType", required = false) Integer inspectType,
+            @RequestParam(name = "keyword", required = false) String keyword) {
+        LambdaQueryWrapper<Inspection> w = new LambdaQueryWrapper<>();
+        w.eq(Inspection::getDeleted, 0)
+                .eq(status != null, Inspection::getStatus, status)
+                .eq(inspectType != null, Inspection::getInspectType, inspectType)
+                .and(StringUtils.hasText(keyword), wr -> wr
+                        .like(Inspection::getInspectNo, keyword)
+                        .or().like(Inspection::getInspector, keyword)
+                        .or().like(Inspection::getAddress, keyword))
+                .orderByAsc(Inspection::getStatus)
+                .orderByAsc(Inspection::getPlanDate)
+                .orderByDesc(Inspection::getCreateTime);
+        return Result.success(inspectionMapper.selectPage(new Page<>(current, size), w));
+    }
+
+    @SysLog(module = "巡检管理", operation = "新建巡检任务")
+    @Operation(summary = "新建巡检任务")
+    @PostMapping("/create")
+    public Result<Inspection> create(@RequestBody Inspection inspection) {
+        if (!StringUtils.hasText(inspection.getAddress()) || inspection.getInspectType() == null) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "巡检类型与位置不能为空");
+        }
+        inspection.setId(null);
+        inspection.setInspectNo(nextInspectNo());
+        inspection.setStatus(Inspection.ST_PENDING);
+        inspection.setDeleted(0);
+        if (inspection.getPlanDate() == null) inspection.setPlanDate(java.time.LocalDate.now());
+        inspectionMapper.insert(inspection);
+        log.info("巡检任务创建: {}", inspection.getInspectNo());
+        return Result.success(inspection);
+    }
+
+    @SysLog(module = "巡检管理", operation = "完成巡检")
+    @Operation(summary = "完成巡检（正常结果）")
+    @PostMapping("/finish/{id}")
+    public Result<Inspection> finish(@PathVariable("id") Long id,
+                                     @RequestParam(name = "result", required = false) String result) {
+        Inspection inspection = mustGet(id);
+        Inspection update = new Inspection();
+        update.setId(id);
+        update.setStatus(Inspection.ST_FINISHED);
+        update.setResult(StringUtils.hasText(result) ? result : "巡检无异常");
+        update.setFinishTime(LocalDateTime.now());
+        inspectionMapper.updateById(update);
+        return Result.success(inspectionMapper.selectById(id));
+    }
+
+    @SysLog(module = "巡检管理", operation = "异常上报")
+    @Operation(summary = "异常上报（自动创建故障维修工单）")
+    @PostMapping("/report-abnormal/{id}")
+    public Result<Inspection> reportAbnormal(@PathVariable("id") Long id,
+                                             @RequestParam("desc") String desc,
+                                             @RequestHeader(value = "X-User-Name", required = false) String operator) {
+        Inspection inspection = mustGet(id);
+        if (!StringUtils.hasText(desc)) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "异常描述不能为空");
+        }
+        // 联动创建维修工单
+        RepairOrder order = new RepairOrder();
+        order.setOrderType(RepairOrder.TYPE_REPAIR);
+        order.setPriority(Inspection.ST_ABNORMAL == inspection.getStatus() ? 2 : 2);
+        order.setTitle("巡检异常：" + typeText(inspection.getInspectType()) + " - " + inspection.getAddress());
+        order.setDescription(desc);
+        order.setCompanyCode(inspection.getCompanyCode());
+        RepairOrder created = repairOrderService.create(order, operator);
+
+        Inspection update = new Inspection();
+        update.setId(id);
+        update.setStatus(Inspection.ST_ABNORMAL);
+        update.setAbnormalDesc(desc);
+        update.setOrderNo(created.getOrderNo());
+        update.setFinishTime(LocalDateTime.now());
+        inspectionMapper.updateById(update);
+        log.info("巡检异常上报联动工单: inspectNo={}, orderNo={}", inspection.getInspectNo(), created.getOrderNo());
+        return Result.success(inspectionMapper.selectById(id));
+    }
+
+    @Operation(summary = "巡检统计")
+    @GetMapping("/stats")
+    public Result<Map<String, Object>> stats() {
+        List<Inspection> all = inspectionMapper.selectList(
+                new LambdaQueryWrapper<Inspection>().eq(Inspection::getDeleted, 0));
+        Map<String, Object> stats = new HashMap<>();
+        stats.put("total", all.size());
+        stats.put("pending", all.stream().filter(i -> i.getStatus() == Inspection.ST_PENDING).count());
+        stats.put("finished", all.stream().filter(i -> i.getStatus() == Inspection.ST_FINISHED).count());
+        stats.put("abnormal", all.stream().filter(i -> i.getStatus() == Inspection.ST_ABNORMAL).count());
+        return Result.success(stats);
+    }
+
+    /**
+     * 按日巡检趋势（近 N 天）：每日新建/完成/异常上报数量。
+     */
+    @Operation(summary = "巡检按日趋势（近 N 天）")
+    @GetMapping("/trend")
+    public Result<List<Map<String, Object>>> trend(@RequestParam(name = "days", defaultValue = "14") int days) {
+        int d = Math.min(Math.max(days, 7), 60);
+        java.time.LocalDate start = java.time.LocalDate.now().minusDays(d - 1);
+        List<Inspection> all = inspectionMapper.selectList(
+                new LambdaQueryWrapper<Inspection>()
+                        .ge(Inspection::getCreateTime, start.atStartOfDay())
+                        .eq(Inspection::getDeleted, 0));
+        var fmt = java.time.format.DateTimeFormatter.ofPattern("MM-dd");
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (int i = 0; i < d; i++) {
+            java.time.LocalDate day = start.plusDays(i);
+            List<Inspection> created = all.stream()
+                    .filter(x -> x.getCreateTime() != null && x.getCreateTime().toLocalDate().equals(day)).toList();
+            Map<String, Object> row = new HashMap<>();
+            row.put("date", day.format(fmt));
+            row.put("created", created.size());
+            row.put("finished", created.stream().filter(x -> x.getStatus() == Inspection.ST_FINISHED).count());
+            row.put("abnormal", created.stream().filter(x -> x.getStatus() == Inspection.ST_ABNORMAL).count());
+            rows.add(row);
+        }
+        return Result.success(rows);
+    }
+
+    @SysLog(module = "巡检管理", operation = "导出巡检")
+    @Operation(summary = "导出巡检任务 Excel（同筛选条件）")
+    @GetMapping("/export")
+    public void export(@RequestParam(name = "inspectType", required = false) Integer inspectType,
+                       @RequestParam(name = "status", required = false) Integer status,
+                       @RequestParam(name = "keyword", required = false) String keyword,
+                       HttpServletResponse response) throws Exception {
+        LambdaQueryWrapper<Inspection> w = new LambdaQueryWrapper<>();
+        w.eq(Inspection::getDeleted, 0)
+                .eq(status != null, Inspection::getStatus, status)
+                .eq(inspectType != null, Inspection::getInspectType, inspectType)
+                .and(StringUtils.hasText(keyword), wr -> wr
+                        .like(Inspection::getInspectNo, keyword)
+                        .or().like(Inspection::getInspector, keyword)
+                        .or().like(Inspection::getAddress, keyword))
+                .orderByAsc(Inspection::getStatus)
+                .orderByDesc(Inspection::getCreateTime);
+        List<Inspection> all = inspectionMapper.selectList(w);
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("utf-8");
+        String fileName = URLEncoder.encode("inspections", StandardCharsets.UTF_8).replaceAll("\\+", "%20");
+        response.setHeader("Content-disposition", "attachment;filename*=utf-8''" + fileName + ".xlsx");
+        var fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        List<InspectionExcelVO> rows = new ArrayList<>();
+        for (Inspection i : all) {
+            InspectionExcelVO vo = new InspectionExcelVO();
+            vo.setInspectNo(i.getInspectNo());
+            vo.setInspectType(typeText(i.getInspectType()));
+            vo.setAddress(i.getAddress());
+            vo.setCompanyCode(i.getCompanyCode());
+            vo.setInspector(i.getInspector());
+            vo.setPlanDate(i.getPlanDate() == null ? "-" : i.getPlanDate().toString());
+            vo.setStatus(i.getStatus() == null ? "-" : (i.getStatus() == 1 ? "已完成" : i.getStatus() == 2 ? "异常上报" : "待巡检"));
+            vo.setResult(i.getResult());
+            vo.setAbnormalDesc(i.getAbnormalDesc());
+            vo.setOrderNo(i.getOrderNo());
+            vo.setFinishTime(i.getFinishTime() == null ? "-" : i.getFinishTime().format(fmt));
+            rows.add(vo);
+        }
+        EasyExcel.write(response.getOutputStream(), InspectionExcelVO.class).sheet("巡检任务").doWrite(rows);
+    }
+
+    private Inspection mustGet(Long id) {
+        Inspection inspection = inspectionMapper.selectById(id);
+        if (inspection == null || inspection.getDeleted() == 1) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "巡检任务不存在：" + id);
+        }
+        return inspection;
+    }
+
+    private static String typeText(Integer t) {
+        if (t == null) return "巡检";
+        return t == 2 ? "表井巡检" : t == 3 ? "大表核查" : "管网巡检";
+    }
+}

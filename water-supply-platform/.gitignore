@@ -1,0 +1,15 @@
+target/
+*.class
+*.jar
+!.mvn/wrapper/*.jar
+*.log
+logs/
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.DS_Store
+/data/
+*.pid
