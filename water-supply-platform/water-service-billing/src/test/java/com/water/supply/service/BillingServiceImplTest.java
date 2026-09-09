@@ -1,6 +1,7 @@
 package com.water.supply.service;
 
 import com.water.supply.entity.Bill;
+import com.water.supply.exception.BusinessException;
 import com.water.supply.mapper.BillMapper;
 import com.water.supply.mapper.WaterPriceTierMapper;
 import com.water.supply.service.impl.BillingServiceImpl;
@@ -15,7 +16,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,5 +46,59 @@ class BillingServiceImplTest {
         bill.setBillMonth(LocalDate.of(2026, 1, 1));
         bill.setWaterFee(BigDecimal.valueOf(20));
         return bill;
+    }
+
+    @Test
+    void settleBillAtomicallyAccumulatesAndReturnsUpdated() {
+        Bill bill = bill();
+        bill.setBillNo("B-1");
+        bill.setPaidAmount(BigDecimal.TEN);
+        bill.setTotalAmount(BigDecimal.valueOf(100));
+        when(mapper.update(isNull(), any())).thenReturn(1);
+        when(mapper.selectOne(any())).thenReturn(bill);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        Bill result = service.settleBill("B-1", BigDecimal.TEN);
+
+        assertSame(bill, result);
+        verify(mapper).update(isNull(), any());
+    }
+
+    @Test
+    void settleBillThrowsWhenBillNotExists() {
+        when(mapper.update(isNull(), any())).thenReturn(0);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        assertThrows(BusinessException.class, () -> service.settleBill("B-nope", BigDecimal.TEN));
+    }
+
+    @Test
+    void settleBillRejectsNegativeAmount() {
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+        assertThrows(BusinessException.class, () -> service.settleBill("B-1", BigDecimal.valueOf(-1)));
+    }
+
+    @Test
+    void rollbackBillDecrementByRefundAmount() {
+        Bill bill = bill();
+        bill.setBillNo("B-1");
+        bill.setPaidAmount(BigDecimal.ZERO);
+        when(mapper.update(isNull(), any())).thenReturn(1);
+        when(mapper.selectOne(any())).thenReturn(bill);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        Bill result = service.rollbackBill("B-1", BigDecimal.valueOf(30));
+
+        assertSame(bill, result);
+        verify(mapper).update(isNull(), any());
+    }
+
+    @Test
+    void rollbackBillReturnsNullWhenNotExists() {
+        when(mapper.selectOne(any())).thenReturn(null);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        assertNull(service.rollbackBill("B-missing", BigDecimal.valueOf(30)));
+        verify(mapper, never()).update(any(), any());
     }
 }
