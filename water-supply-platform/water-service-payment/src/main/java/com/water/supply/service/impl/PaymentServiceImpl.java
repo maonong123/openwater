@@ -17,6 +17,7 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
@@ -34,8 +35,10 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentOrderMapper, PaymentO
     private final BillingClient billingClient;
 
     private static String nextPaymentNo() {
+        // 追加 4 位随机段，降低多实例部署时进程内序列重复造成单号冲突的概率（数据库唯一约束最终兜底）
         return "PAY-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss")) +
-                String.format("%04d", (long) (PAY_SEQ.incrementAndGet() % 10000));
+                String.format("%04d", (long) (PAY_SEQ.incrementAndGet() % 10000)) +
+                String.format("%04d", ThreadLocalRandom.current().nextInt(10000));
     }
 
     @Override
@@ -66,17 +69,30 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentOrderMapper, PaymentO
         if (order == null) {
             throw new BusinessException(ResultCode.PAYMENT_FAILED, "支付单不存在：" + paymentNo);
         }
+        // 幂等：已成功的单直接返回，防止回调重复到达触发账单重复核销
+        if (order.getPayStatus() != null && order.getPayStatus() == 2) {
+            return order;
+        }
+        // 原子抢占状态：并发回调仅一个请求能进入账单核销
+        int claimed = baseMapper.update(null,
+                new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<PaymentOrder>()
+                        .eq("payment_no", paymentNo)
+                        .and(w -> w.isNull("pay_status").or().ne("pay_status", 2))
+                        .set("pay_status", 2)
+                        .set("trade_no", tradeNo)
+                        .set("pay_time", LocalDateTime.now()));
+        if (claimed == 0) {
+            return this.lambdaQuery().eq(PaymentOrder::getPaymentNo, paymentNo).one();
+        }
         if (order.getBillNo() != null && !order.getBillNo().isBlank()) {
             BigDecimal paidAmount = order.getPayAmount() == null ? BigDecimal.ZERO : order.getPayAmount();
+            // TODO 远端核销成功后若本地事务提交失败，会出现远端已核销/本地未记录的分叉；
+            //  彻底解决需引入本地消息表或 TCC，当前以"远端失败即整体回滚+回调可重试"为补偿策略
             checkBilling("账单核销失败",
                     () -> billingClient.settle(order.getBillNo(), paidAmount));
         }
-        order.setPayStatus(2);
-        order.setTradeNo(tradeNo);
-        order.setPayTime(LocalDateTime.now());
-        this.updateById(order);
         log.info("支付成功: paymentNo={}, tradeNo={}", paymentNo, tradeNo);
-        return order;
+        return this.lambdaQuery().eq(PaymentOrder::getPaymentNo, paymentNo).one();
     }
 
     @Override
@@ -86,17 +102,33 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentOrderMapper, PaymentO
         if (order == null) {
             throw new BusinessException(ResultCode.PAYMENT_FAILED, "支付单不存在：" + paymentNo);
         }
-        if (order.getPayStatus() != 2) {
+        // 幂等：已退款单直接返回
+        if (order.getPayStatus() != null && order.getPayStatus() == 4) {
+            return order;
+        }
+        if (order.getPayStatus() == null || order.getPayStatus() != 2) {
             throw new BusinessException(ResultCode.PAYMENT_FAILED, "仅已成功支付的单据可退款");
+        }
+        BigDecimal payAmount = order.getPayAmount() == null ? BigDecimal.ZERO : order.getPayAmount();
+        BigDecimal refundAmount = amount == null ? payAmount : amount;
+        if (refundAmount.compareTo(BigDecimal.ZERO) <= 0 || refundAmount.compareTo(payAmount) > 0) {
+            throw new BusinessException(ResultCode.PAYMENT_FAILED, "退款金额非法：必须大于0且不超过支付金额");
+        }
+        // 原子抢占状态：仅已支付(2)可转已退款(4)，防并发重复退款
+        int claimed = baseMapper.update(null,
+                new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<PaymentOrder>()
+                        .eq("payment_no", paymentNo)
+                        .eq("pay_status", 2)
+                        .set("pay_status", 4));
+        if (claimed == 0) {
+            throw new BusinessException(ResultCode.PAYMENT_FAILED, "支付单状态已变化，请刷新后重试");
         }
         if (order.getBillNo() != null && !order.getBillNo().isBlank()) {
             checkBilling("账单回滚失败",
-                    () -> billingClient.rollback(order.getBillNo()));
+                    () -> billingClient.rollback(order.getBillNo(), refundAmount));
         }
-        order.setPayStatus(4);
-        this.updateById(order);
-        log.info("退款处理: paymentNo={}, amount={}", paymentNo, amount);
-        return order;
+        log.info("退款处理: paymentNo={}, amount={}", paymentNo, refundAmount);
+        return this.lambdaQuery().eq(PaymentOrder::getPaymentNo, paymentNo).one();
     }
 
     /**

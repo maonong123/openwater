@@ -22,6 +22,12 @@ public class FeignErrorDecoder {
 
             @Override
             public Exception decode(String methodKey, Response response) {
+                int status = response.status();
+                // 5xx 视为系统错误，保留原始状态码与默认异常，供调用方按可重试错误处理；
+                // 仅 4xx 才尝试解析远端 Result.message 作为业务失败（如"已存在"幂等判定）
+                if (status >= 500) {
+                    return FeignException.errorStatus(methodKey, response);
+                }
                 String body = null;
                 try {
                     if (response.body() != null) {

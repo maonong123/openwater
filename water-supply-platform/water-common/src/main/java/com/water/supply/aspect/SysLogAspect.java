@@ -20,6 +20,7 @@ import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * 操作日志切面。
@@ -32,6 +33,11 @@ import java.util.Map;
 public class SysLogAspect {
 
     private final SysLogMapper sysLogMapper;
+
+    /** 敏感字段脱敏正则：匹配 "password":"xxx" 形式，保留键名与引号，值替换为 *** */
+    private static final Pattern SENSITIVE_FIELD_PATTERN = Pattern.compile(
+            "(\"(?:password|pwd|oldPassword|newPassword|secret|token|accessToken|refreshToken)\"\\s*:\\s*\")(?:[^\"]*)",
+            Pattern.CASE_INSENSITIVE);
 
     @Pointcut("@annotation(com.water.supply.annotation.SysLog)")
     public void sysLogPointcut() {}
@@ -91,12 +97,9 @@ public class SysLogAspect {
     private OperatorInfo extractOperatorFromJwt() {
         try {
             ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-            log.info("[SysLog DEBUG] RequestContextHolder attrs={}, hasRequest={}",
-                    attrs != null, attrs != null && attrs.getRequest() != null);
             if (attrs == null) return OperatorInfo.anonymous();
             HttpServletRequest request = attrs.getRequest();
             String auth = request.getHeader("Authorization");
-            log.info("[SysLog DEBUG] Authorization={}", auth == null ? "null" : (auth.length() > 20 ? auth.substring(0, 20) + "..." : auth));
             if (StrUtil.isBlank(auth) || !auth.startsWith("Bearer ")) {
                 return OperatorInfo.anonymous();
             }
@@ -142,7 +145,9 @@ public class SysLogAspect {
     private String serializeArgs(Object[] args) {
         if (args == null || args.length == 0) return "";
         try {
-            return JSONUtil.toJsonStr(args);
+            String json = JSONUtil.toJsonStr(args);
+            // 脱敏密码/密钥/令牌等敏感字段，避免明文入库 t_sys_log
+            return SENSITIVE_FIELD_PATTERN.matcher(json).replaceAll("$1***$2");
         } catch (Exception e) {
             return "序列化失败: " + e.getMessage();
         }

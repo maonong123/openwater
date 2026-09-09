@@ -28,9 +28,9 @@ public interface BillingService extends IService<Bill> {
     Bill settleBill(String billNo, BigDecimal paidAmount);
 
     /**
-     * 回滚账单至未缴（退款联动）；账单不存在时静默成功返回 null
+     * 回滚账单（退款联动）：按退款金额递减已缴金额并重算状态；账单不存在时静默成功返回 null
      */
-    Bill rollbackBill(String billNo);
+    Bill rollbackBill(String billNo, BigDecimal refundAmount);
 
     /**
      * 导出账单列表（转为 Excel VO）

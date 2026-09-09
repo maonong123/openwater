@@ -68,9 +68,15 @@ public class UserServiceImpl implements UserService {
         Long userId = user.getId();
         StpUtil.login(userId);
         // 取当前用户角色列表（活跃角色），随 token 写入 roleKey/roleKeys claim
-        List<String> roleKeys = userRoleMapper.selectList(
+        List<Long> roleIds = userRoleMapper.selectList(
                         new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getUserId, userId)).stream()
-                .map(ur -> roleMapper.selectById(ur.getRoleId()))
+                .map(SysUserRole::getRoleId)
+                .collect(Collectors.toList());
+        java.util.Map<Long, SysRole> roleMap = roleIds.isEmpty() ? java.util.Collections.emptyMap()
+                : roleMapper.selectBatchIds(roleIds).stream()
+                        .collect(Collectors.toMap(SysRole::getId, r -> r, (a, b) -> a));
+        List<String> roleKeys = roleIds.stream()
+                .map(roleMap::get)
                 .filter(r -> r != null && r.getStatus() != null && r.getStatus() == 1)
                 .map(SysRole::getRoleKey)
                 .collect(Collectors.toList());
@@ -119,9 +125,15 @@ public class UserServiceImpl implements UserService {
         Long userId = StpUtil.getLoginIdAsLong();
         SysUser user = userMapper.selectById(userId);
         // 角色键（多角色取第一个），供前端权限展示与按钮控制
-        String roleKey = userRoleMapper.selectList(
+        List<Long> roleIds = userRoleMapper.selectList(
                         new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getUserId, userId)).stream()
-                .map(ur -> roleMapper.selectById(ur.getRoleId()))
+                .map(SysUserRole::getRoleId)
+                .collect(Collectors.toList());
+        java.util.Map<Long, SysRole> roleMap = roleIds.isEmpty() ? java.util.Collections.emptyMap()
+                : roleMapper.selectBatchIds(roleIds).stream()
+                        .collect(Collectors.toMap(SysRole::getId, r -> r, (a, b) -> a));
+        String roleKey = roleIds.stream()
+                .map(roleMap::get)
                 .filter(r -> r != null && r.getStatus() != null && r.getStatus() == 1)
                 .map(SysRole::getRoleKey)
                 .findFirst().orElse("");

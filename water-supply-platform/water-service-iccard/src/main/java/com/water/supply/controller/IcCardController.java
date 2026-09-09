@@ -10,6 +10,7 @@ import com.water.supply.excel.IcCardTransExcelVO;
 import com.water.supply.mapper.IcCardTransMapper;
 import com.water.supply.result.Result;
 import com.water.supply.security.InternalApi;
+import com.water.supply.security.RequireRoles;
 import com.water.supply.service.IcCardService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletResponse;
@@ -40,6 +41,7 @@ public class IcCardController {
         return Result.success(icCardService.openCard(card));
     }
 
+    @RequireRoles({"admin", "manager", "operator"})
     @SysLog(module = "IC卡管理", operation = "充值")
     @Operation(summary = "充值")
     @PostMapping("/recharge")
@@ -48,6 +50,7 @@ public class IcCardController {
         return Result.success(icCardService.recharge(cardNo, amount));
     }
 
+    @RequireRoles({"admin", "manager", "operator"})
     @SysLog(module = "IC卡管理", operation = "扣费")
     @Operation(summary = "消费/写卡扣费")
     @PostMapping("/consume")
@@ -56,6 +59,7 @@ public class IcCardController {
         return Result.success(icCardService.consume(cardNo, amount));
     }
 
+    @RequireRoles({"admin", "manager", "operator"})
     @SysLog(module = "IC卡管理", operation = "挂失")
     @Operation(summary = "挂失")
     @PostMapping("/report-loss")

@@ -29,7 +29,11 @@ public @interface RedisLock {
     /** 锁等待时间（默认 0，即不等待直接抢锁） */
     int waitTime() default 0;
 
-    /** 锁自动释放时间（默认 5 秒） */
+    /**
+     * 锁自动释放时间（默认 5 秒）。
+     * 注意：显式指定 leaseTime 后 Redisson 看门狗不会自动续期，
+     * 方法执行超过 leaseTime 锁将提前失效。涉及资金等长事务操作建议传 -1 启用看门狗自动续期。
+     */
     int leaseTime() default 5;
 
     /** 时间单位（默认秒） */

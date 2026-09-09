@@ -59,10 +59,13 @@ public class CompanyDataConsumer {
             KafkaTopicConstants.TOPIC_IC_CARD_RESULT
     }, groupId = KafkaTopicConstants.GROUP_DATA_CENTER)
     public void onMessage(String payload) {
-        log.info("收到数据接入消息: {}", payload);
         DataSyncRecord record = null;
+        String batchNo = null;
         try {
             CompanyDataDTO dto = objectMapper.readValue(payload, CompanyDataDTO.class);
+            batchNo = dto.getBatchNo();
+            // 仅打批次号/类型/体积，避免整包业务报文刷爆日志并泄漏敏感数据
+            log.info("收到数据接入消息: batchNo={}, dataType={}, size={}", batchNo, dto.getDataType(), payload.length());
             record = dataSyncService.findByBatchNo(dto.getBatchNo());
             if (record != null && Integer.valueOf(DataSyncStatusEnum.SUCCESS.getCode()).equals(record.getStatus())) {
                 log.info("批次已成功，跳过重投: batchNo={}", dto.getBatchNo());
@@ -74,7 +77,7 @@ public class CompanyDataConsumer {
             DispatchStat stat = dispatch(record, dto);
             dataSyncService.markResult(record.getId(), stat.getStatus(), stat.getFailReason());
         } catch (Exception e) {
-            log.error("消费/分发失败", e);
+            log.error("消费/分发失败: batchNo={}", batchNo, e);
             String reason = shorten(e);
             if (record != null) {
                 dataSyncService.markResult(record.getId(), DataSyncStatusEnum.FAILED.getCode(), reason);

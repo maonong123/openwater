@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -36,8 +37,10 @@ public class BillingServiceImpl extends ServiceImpl<BillMapper, Bill> implements
     private static final AtomicLong BILL_SEQ = new AtomicLong(System.currentTimeMillis() % 100000);
 
     private static String nextBillNo() {
+        // 追加 3 位随机段，降低多实例部署时进程内序列重复造成单号冲突的概率（数据库唯一约束最终兜底）
         return "BILL-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")) +
-                String.format("%05d", BILL_SEQ.incrementAndGet() % 100000);
+                String.format("%05d", BILL_SEQ.incrementAndGet() % 100000) +
+                String.format("%03d", ThreadLocalRandom.current().nextInt(1000));
     }
 
     private BigDecimal nvl(BigDecimal v) {
@@ -108,32 +111,39 @@ public class BillingServiceImpl extends ServiceImpl<BillMapper, Bill> implements
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Bill settleBill(String billNo, BigDecimal paidAmount) {
-        Bill bill = this.lambdaQuery().eq(Bill::getBillNo, billNo).one();
-        if (bill == null) {
+        if (paidAmount == null || paidAmount.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BusinessException(ResultCode.BILLING_FAILED, "核销金额不能为负");
+        }
+        // 原子累加核销金额，避免并发/多次部分缴费时 read-modify-write 相互覆盖
+        int rows = baseMapper.update(null,
+                new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Bill>()
+                        .eq("bill_no", billNo).eq("deleted", 0)
+                        .setSql("paid_amount = IFNULL(paid_amount, 0) + {0}", paidAmount)
+                        .setSql("status = CASE WHEN IFNULL(paid_amount, 0) + {0} >= IFNULL(total_amount, 0) THEN 1 ELSE 0 END", paidAmount));
+        if (rows == 0) {
             throw new BusinessException(ResultCode.BILLING_FAILED, "账单不存在：" + billNo);
         }
-        if (bill.getTotalAmount() == null) bill.setTotalAmount(BigDecimal.ZERO);
-        if (bill.getPaidAmount() == null) bill.setPaidAmount(BigDecimal.ZERO);
-        bill.setPaidAmount(paidAmount);
-        bill.setStatus(paidAmount.compareTo(bill.getTotalAmount()) >= 0 ? 1 : 0);
-        this.updateById(bill);
-        return bill;
+        return this.lambdaQuery().eq(Bill::getBillNo, billNo).one();
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Bill rollbackBill(String billNo) {
+    public Bill rollbackBill(String billNo, BigDecimal refundAmount) {
         Bill bill = this.lambdaQuery().eq(Bill::getBillNo, billNo).one();
         if (bill == null) {
             // 账单不存在时静默成功（直接支付场景），不抛异常阻断退款
             log.warn("回滚账单未找到(按成功处理): billNo={}", billNo);
             return null;
         }
-        bill.setPaidAmount(BigDecimal.ZERO);
-        bill.setStatus(0);
-        this.updateById(bill);
-        log.info("账单已回滚至未缴: billNo={}", billNo);
-        return bill;
+        BigDecimal amt = refundAmount == null ? BigDecimal.ZERO : refundAmount;
+        // 按退款金额递减已缴金额（此前清零会抹掉其他支付单的已缴记录）
+        baseMapper.update(null,
+                new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Bill>()
+                        .eq("bill_no", billNo).eq("deleted", 0)
+                        .setSql("paid_amount = GREATEST(IFNULL(paid_amount, 0) - {0}, 0)", amt)
+                        .setSql("status = CASE WHEN GREATEST(IFNULL(paid_amount, 0) - {0}, 0) >= IFNULL(total_amount, 0) THEN 1 ELSE 0 END", amt));
+        log.info("账单已回滚: billNo={}, refundAmount={}", billNo, amt);
+        return this.lambdaQuery().eq(Bill::getBillNo, billNo).one();
     }
 
     @Override

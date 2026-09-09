@@ -54,11 +54,12 @@ public class BillingController {
     }
 
     @SysLog(module = "账单管理", operation = "账单回滚")
-    @Operation(summary = "回滚账单至未缴（退款联动）")
+    @Operation(summary = "回滚账单（退款联动，按退款金额递减已缴）")
     @PostMapping("/rollback")
     @InternalApi
-    public Result<Bill> rollback(@RequestParam String billNo) {
-        return Result.success(billingService.rollbackBill(billNo));
+    public Result<Bill> rollback(@RequestParam String billNo,
+                                 @RequestParam(required = false) BigDecimal refundAmount) {
+        return Result.success(billingService.rollbackBill(billNo, refundAmount));
     }
 
     @SysLog(module = "账单管理", operation = "查询账单")

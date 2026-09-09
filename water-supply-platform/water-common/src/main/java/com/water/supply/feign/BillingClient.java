@@ -21,5 +21,6 @@ public interface BillingClient {
                      @RequestParam("paidAmount") BigDecimal paidAmount);
 
     @PostMapping("/billing/rollback")
-    Result<?> rollback(@RequestParam("billNo") String billNo);
+    Result<?> rollback(@RequestParam("billNo") String billNo,
+                       @RequestParam(value = "refundAmount", required = false) BigDecimal refundAmount);
 }
