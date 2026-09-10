@@ -2,6 +2,10 @@ package com.water.supply.controller;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.water.supply.dto.CompanyUsageDTO;
+import com.water.supply.dto.CountAmountDTO;
+import com.water.supply.dto.GroupCountDTO;
 import com.water.supply.entity.Bill;
 import com.water.supply.entity.IcCard;
 import com.water.supply.entity.MeterReadRecord;
@@ -10,6 +14,7 @@ import com.water.supply.mapper.BillMapper;
 import com.water.supply.mapper.IcCardMapper;
 import com.water.supply.mapper.MeterReadRecordMapper;
 import com.water.supply.mapper.PaymentOrderMapper;
+import com.water.supply.util.Aggregates;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,10 +24,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -45,31 +50,21 @@ public class DashboardController {
     public Map<String, Object> stats() {
         Map<String, Object> data = new LinkedHashMap<>();
 
-        // 1. 供水公司数量（后续可扩展具体统计）
         // 2. 设备数量（仪表总数）
         data.put("meterCount", meterReadRecordMapper.selectCount(null));
 
-        // 3. 账单数量 + 总金额
-        List<Bill> bills = billMapper.selectList(null);
-        data.put("billCount", bills.size());
-        BigDecimal totalBillAmount = bills.stream()
-                .map(Bill::getTotalAmount)
-                .filter(Objects::nonNull)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        data.put("totalBillAmount", totalBillAmount);
+        // 3. 账单数量 + 总金额（SQL 聚合）
+        CountAmountDTO bill = toCountAmount(billMapper.selectMaps(new QueryWrapper<Bill>()
+                .select("COUNT(*) AS cnt", "IFNULL(SUM(total_amount),0) AS amt")));
+        data.put("billCount", bill.count());
+        data.put("totalBillAmount", bill.amount());
 
-        // 4. 支付成功笔数 + 金额
-        List<PaymentOrder> payments = paymentOrderMapper.selectList(null);
-        long paidCount = payments.stream()
-                .filter(p -> p.getPayStatus() != null && p.getPayStatus() == 2)
-                .count();
-        BigDecimal totalPaidAmount = payments.stream()
-                .filter(p -> p.getPayStatus() != null && p.getPayStatus() == 2)
-                .map(PaymentOrder::getPayAmount)
-                .filter(Objects::nonNull)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        data.put("paidCount", paidCount);
-        data.put("totalPaidAmount", totalPaidAmount);
+        // 4. 支付成功笔数 + 金额（SQL 聚合）
+        CountAmountDTO pay = toCountAmount(paymentOrderMapper.selectMaps(new QueryWrapper<PaymentOrder>()
+                .select("COUNT(*) AS cnt", "IFNULL(SUM(pay_amount),0) AS amt")
+                .eq("pay_status", 2)));
+        data.put("paidCount", pay.count());
+        data.put("totalPaidAmount", pay.amount());
 
         // 5. IC 卡数量
         data.put("icCardCount", icCardMapper.selectCount(null));
@@ -117,32 +112,32 @@ public class DashboardController {
     @GetMapping("/trend")
     public Map<String, Object> trend() {
         LocalDate today = LocalDate.now();
+        LocalDateTime rangeStart = today.minusDays(6).atStartOfDay();
+        LocalDateTime rangeEnd = today.plusDays(1).atStartOfDay();
+
+        // 近7日抄表用量（按日 SQL 聚合，缺失日 Java 补零）
+        Map<String, BigDecimal> usageByDay = dailyMap(meterReadRecordMapper.selectMaps(
+                new QueryWrapper<MeterReadRecord>()
+                        .select("DATE_FORMAT(read_time,'%Y-%m-%d') AS d", "IFNULL(SUM(usage_amount),0) AS v")
+                        .ge("read_time", rangeStart).lt("read_time", rangeEnd)
+                        .eq("deleted", 0)
+                        .groupBy("d")));
+        // 近7日账单应收（按日 SQL 聚合）
+        Map<String, BigDecimal> billByDay = dailyMap(billMapper.selectMaps(
+                new QueryWrapper<Bill>()
+                        .select("DATE_FORMAT(create_time,'%Y-%m-%d') AS d", "IFNULL(SUM(total_amount),0) AS v")
+                        .ge("create_time", rangeStart).lt("create_time", rangeEnd)
+                        .eq("deleted", 0)
+                        .groupBy("d")));
+
         List<String> dates = new ArrayList<>();
         List<BigDecimal> usageList = new ArrayList<>();
         List<BigDecimal> billList = new ArrayList<>();
         for (int i = 6; i >= 0; i--) {
-            LocalDate day = today.minusDays(i);
-            LocalDateTime start = day.atStartOfDay();
-            LocalDateTime end = day.plusDays(1).atStartOfDay();
-            dates.add(day.toString());
-            // 当日抄表用量合计
-            List<MeterReadRecord> meters = meterReadRecordMapper.selectList(
-                    new LambdaQueryWrapper<MeterReadRecord>()
-                            .ge(MeterReadRecord::getReadTime, start)
-                            .lt(MeterReadRecord::getReadTime, end));
-            usageList.add(meters.stream()
-                    .map(MeterReadRecord::getUsageAmount)
-                    .filter(Objects::nonNull)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add));
-            // 当日账单应收合计
-            List<Bill> bills = billMapper.selectList(
-                    new LambdaQueryWrapper<Bill>()
-                            .ge(Bill::getCreateTime, start)
-                            .lt(Bill::getCreateTime, end));
-            billList.add(bills.stream()
-                    .map(Bill::getTotalAmount)
-                    .filter(Objects::nonNull)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add));
+            String day = today.minusDays(i).toString();
+            dates.add(day);
+            usageList.add(usageByDay.getOrDefault(day, BigDecimal.ZERO));
+            billList.add(billByDay.getOrDefault(day, BigDecimal.ZERO));
         }
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("dates", dates);
@@ -156,25 +151,29 @@ public class DashboardController {
      */
     @GetMapping("/bill-status")
     public Map<String, Object> billStatus() {
-        List<Bill> bills = billMapper.selectList(null);
-        Map<String, Object> data = new LinkedHashMap<>();
-        Map<Integer, List<Bill>> grouped = bills.stream()
-                .filter(b -> b.getStatus() != null)
-                .collect(Collectors.groupingBy(Bill::getStatus));
+        List<GroupCountDTO> groups = billMapper.selectMaps(new QueryWrapper<Bill>()
+                        .select("status", "COUNT(*) AS cnt", "IFNULL(SUM(total_amount),0) AS amt")
+                        .eq("deleted", 0)
+                        .groupBy("status")).stream()
+                .map(r -> new GroupCountDTO((int) Aggregates.asLong(r.get("status")),
+                        Aggregates.asLong(r.get("cnt")), Aggregates.asDecimal(r.get("amt"))))
+                .toList();
+        Map<Integer, GroupCountDTO> byStatus = new HashMap<>();
+        for (GroupCountDTO g : groups) {
+            byStatus.put(g.status(), g);
+        }
         List<Map<String, Object>> list = new ArrayList<>();
         String[] names = {"未缴", "已缴", "逾期", "作废"};
         for (int s = 0; s < 4; s++) {
+            GroupCountDTO g = byStatus.getOrDefault(s, new GroupCountDTO(s, 0L, BigDecimal.ZERO));
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("status", s);
             item.put("name", names[s]);
-            List<Bill> group = grouped.getOrDefault(s, List.of());
-            item.put("count", group.size());
-            item.put("amount", group.stream().map(Bill::getTotalAmount)
-                    .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add));
+            item.put("count", g.count());
+            item.put("amount", g.amount());
             list.add(item);
         }
-        data.put("items", list);
-        return Map.of("code", 200, "data", data);
+        return Map.of("code", 200, "data", Map.of("items", list));
     }
 
     /**
@@ -182,21 +181,21 @@ public class DashboardController {
      */
     @GetMapping("/company-usage")
     public Map<String, Object> companyUsage() {
-        List<MeterReadRecord> meters = meterReadRecordMapper.selectList(null);
-        Map<String, BigDecimal> byCompany = meters.stream()
-                .filter(m -> m.getCompanyCode() != null)
-                .collect(Collectors.groupingBy(
-                        MeterReadRecord::getCompanyCode,
-                        Collectors.reducing(BigDecimal.ZERO,
-                                m -> m.getUsageAmount() == null ? BigDecimal.ZERO : m.getUsageAmount(),
-                                BigDecimal::add)));
-        List<Map<String, Object>> list = byCompany.entrySet().stream()
-                .sorted((a, b) -> b.getValue().compareTo(a.getValue()))
-                .limit(10)
-                .map(e -> {
+        List<CompanyUsageDTO> top = meterReadRecordMapper.selectMaps(new QueryWrapper<MeterReadRecord>()
+                        .select("company_code", "IFNULL(SUM(usage_amount),0) AS v")
+                        .eq("deleted", 0)
+                        .isNotNull("company_code").ne("company_code", "")
+                        .groupBy("company_code")
+                        .orderByDesc("v")
+                        .last("LIMIT 10")).stream()
+                .map(r -> new CompanyUsageDTO(String.valueOf(r.get("company_code")),
+                        Aggregates.asDecimal(r.get("v"))))
+                .toList();
+        List<Map<String, Object>> list = top.stream()
+                .map(t -> {
                     Map<String, Object> m = new LinkedHashMap<>();
-                    m.put("companyCode", e.getKey());
-                    m.put("usage", e.getValue());
+                    m.put("companyCode", t.companyCode());
+                    m.put("usage", t.usage());
                     return m;
                 })
                 .collect(Collectors.toList());
@@ -208,16 +207,14 @@ public class DashboardController {
      */
     @GetMapping("/nrw")
     public Map<String, Object> nrw() {
-        List<MeterReadRecord> meters = meterReadRecordMapper.selectList(null);
-        BigDecimal supply = meters.stream()
-                .map(MeterReadRecord::getUsageAmount)
-                .filter(Objects::nonNull)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        List<Bill> bills = billMapper.selectList(null);
-        BigDecimal billed = bills.stream()
-                .map(Bill::getUsageAmount)
-                .filter(Objects::nonNull)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal supply = Aggregates.asDecimal(Aggregates.first(meterReadRecordMapper.selectMaps(
+                new QueryWrapper<MeterReadRecord>()
+                        .select("IFNULL(SUM(usage_amount),0) AS v")
+                        .eq("deleted", 0))).get("v"));
+        BigDecimal billed = Aggregates.asDecimal(Aggregates.first(billMapper.selectMaps(
+                new QueryWrapper<Bill>()
+                        .select("IFNULL(SUM(usage_amount),0) AS v")
+                        .eq("deleted", 0))).get("v"));
         BigDecimal loss = supply.subtract(billed).max(BigDecimal.ZERO);
         double rate = supply.compareTo(BigDecimal.ZERO) > 0
                 ? loss.divide(supply, 4, java.math.RoundingMode.HALF_UP).doubleValue() * 100
@@ -228,5 +225,25 @@ public class DashboardController {
         data.put("lossVolume", loss);
         data.put("nrwRate", rate);
         return Map.of("code", 200, "data", data);
+    }
+
+    private static CountAmountDTO toCountAmount(List<Map<String, Object>> rows) {
+        Map<String, Object> r = Aggregates.first(rows);
+        if (r == null) {
+            return new CountAmountDTO(0L, BigDecimal.ZERO);
+        }
+        return new CountAmountDTO(Aggregates.asLong(r.get("cnt")), Aggregates.asDecimal(r.get("amt")));
+    }
+
+    private static Map<String, BigDecimal> dailyMap(List<Map<String, Object>> rows) {
+        Map<String, BigDecimal> m = new HashMap<>();
+        if (rows != null) {
+            for (Map<String, Object> r : rows) {
+                if (r.get("d") != null) {
+                    m.put(String.valueOf(r.get("d")), Aggregates.asDecimal(r.get("v")));
+                }
+            }
+        }
+        return m;
     }
 }
