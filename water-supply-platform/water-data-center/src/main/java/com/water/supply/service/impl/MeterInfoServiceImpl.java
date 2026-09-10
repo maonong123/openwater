@@ -1,6 +1,7 @@
 package com.water.supply.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -11,6 +12,7 @@ import com.water.supply.mapper.MeterChangeMapper;
 import com.water.supply.mapper.MeterInfoMapper;
 import com.water.supply.result.ResultCode;
 import com.water.supply.service.MeterInfoService;
+import com.water.supply.util.Aggregates;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -176,10 +178,16 @@ public class MeterInfoServiceImpl extends ServiceImpl<MeterInfoMapper, MeterInfo
 
     @Override
     public Map<String, Object> stats() {
-        List<MeterInfo> all = this.lambdaQuery().eq(MeterInfo::getDeleted, 0).list();
+        // 按状态分组计数（SQL 聚合；status 为 null 归入 -1 组，与原实现口径一致）
         Map<Integer, Long> byStatus = new HashMap<>();
-        for (MeterInfo m : all) {
-            byStatus.merge(m.getStatus() == null ? -1 : m.getStatus(), 1L, Long::sum);
+        long total = 0;
+        for (Map<String, Object> r : this.listMaps(new QueryWrapper<MeterInfo>()
+                .select("COALESCE(status, -1) AS st", "COUNT(*) AS c")
+                .eq("deleted", 0)
+                .groupBy("st"))) {
+            long c = Aggregates.asLong(r.get("c"));
+            byStatus.put((int) Aggregates.asLong(r.get("st")), c);
+            total += c;
         }
         long inUse = byStatus.getOrDefault(MeterInfo.ST_IN_USE, 0L);
         long fault = byStatus.getOrDefault(MeterInfo.ST_FAULT, 0L);
@@ -188,7 +196,7 @@ public class MeterInfoServiceImpl extends ServiceImpl<MeterInfoMapper, MeterInfo
                 : BigDecimal.valueOf(fault).divide(BigDecimal.valueOf(inUse + fault), 4, RoundingMode.HALF_UP)
                 .multiply(BigDecimal.valueOf(100)).setScale(2, RoundingMode.HALF_UP);
         Map<String, Object> stats = new HashMap<>();
-        stats.put("total", all.size());
+        stats.put("total", total);
         stats.put("inUse", inUse);
         stats.put("suspended", byStatus.getOrDefault(MeterInfo.ST_SUSPENDED, 0L));
         stats.put("fault", fault);

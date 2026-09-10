@@ -2,6 +2,7 @@ package com.water.supply.controller;
 
 import com.alibaba.excel.EasyExcel;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.water.supply.annotation.SysLog;
 import com.water.supply.entity.Inspection;
@@ -12,6 +13,7 @@ import com.water.supply.mapper.InspectionMapper;
 import com.water.supply.result.Result;
 import com.water.supply.result.ResultCode;
 import com.water.supply.service.RepairOrderService;
+import com.water.supply.util.Aggregates;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -145,13 +147,22 @@ public class InspectionController {
     @Operation(summary = "巡检统计")
     @GetMapping("/stats")
     public Result<Map<String, Object>> stats() {
-        List<Inspection> all = inspectionMapper.selectList(
-                new LambdaQueryWrapper<Inspection>().eq(Inspection::getDeleted, 0));
+        // 按状态分组计数（SQL 聚合；status 为 null 归入 -1 组，不计入三个业务状态）
+        Map<Integer, Long> byStatus = new HashMap<>();
+        long total = 0;
+        for (Map<String, Object> r : inspectionMapper.selectMaps(new QueryWrapper<Inspection>()
+                .select("COALESCE(status, -1) AS st", "COUNT(*) AS c")
+                .eq("deleted", 0)
+                .groupBy("st"))) {
+            long c = Aggregates.asLong(r.get("c"));
+            byStatus.put((int) Aggregates.asLong(r.get("st")), c);
+            total += c;
+        }
         Map<String, Object> stats = new HashMap<>();
-        stats.put("total", all.size());
-        stats.put("pending", all.stream().filter(i -> i.getStatus() == Inspection.ST_PENDING).count());
-        stats.put("finished", all.stream().filter(i -> i.getStatus() == Inspection.ST_FINISHED).count());
-        stats.put("abnormal", all.stream().filter(i -> i.getStatus() == Inspection.ST_ABNORMAL).count());
+        stats.put("total", total);
+        stats.put("pending", byStatus.getOrDefault(Inspection.ST_PENDING, 0L));
+        stats.put("finished", byStatus.getOrDefault(Inspection.ST_FINISHED, 0L));
+        stats.put("abnormal", byStatus.getOrDefault(Inspection.ST_ABNORMAL, 0L));
         return Result.success(stats);
     }
 
@@ -163,21 +174,34 @@ public class InspectionController {
     public Result<List<Map<String, Object>>> trend(@RequestParam(name = "days", defaultValue = "14") int days) {
         int d = Math.min(Math.max(days, 7), 60);
         java.time.LocalDate start = java.time.LocalDate.now().minusDays(d - 1);
-        List<Inspection> all = inspectionMapper.selectList(
-                new LambdaQueryWrapper<Inspection>()
-                        .ge(Inspection::getCreateTime, start.atStartOfDay())
-                        .eq(Inspection::getDeleted, 0));
+
+        // 按日 SQL 聚合：当日新建 / 其中已完成 / 其中异常（口径与原实现一致：按 create_time 归日）
+        Map<String, Map<String, Long>> byDay = new HashMap<>();
+        for (Map<String, Object> r : inspectionMapper.selectMaps(new QueryWrapper<Inspection>()
+                .select("DATE_FORMAT(create_time,'%Y-%m-%d') AS d", "COUNT(*) AS total",
+                        "SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS finished",
+                        "SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END) AS abnormal")
+                .ge("create_time", start.atStartOfDay())
+                .eq("deleted", 0)
+                .groupBy("d"))) {
+            Map<String, Long> v = new HashMap<>();
+            v.put("total", Aggregates.asLong(r.get("total")));
+            v.put("finished", Aggregates.asLong(r.get("finished")));
+            v.put("abnormal", Aggregates.asLong(r.get("abnormal")));
+            byDay.put(String.valueOf(r.get("d")), v);
+        }
+
         var fmt = java.time.format.DateTimeFormatter.ofPattern("MM-dd");
         List<Map<String, Object>> rows = new ArrayList<>();
         for (int i = 0; i < d; i++) {
             java.time.LocalDate day = start.plusDays(i);
-            List<Inspection> created = all.stream()
-                    .filter(x -> x.getCreateTime() != null && x.getCreateTime().toLocalDate().equals(day)).toList();
+            Map<String, Long> v = byDay.getOrDefault(day.toString(),
+                    Map.of("total", 0L, "finished", 0L, "abnormal", 0L));
             Map<String, Object> row = new HashMap<>();
             row.put("date", day.format(fmt));
-            row.put("created", created.size());
-            row.put("finished", created.stream().filter(x -> x.getStatus() == Inspection.ST_FINISHED).count());
-            row.put("abnormal", created.stream().filter(x -> x.getStatus() == Inspection.ST_ABNORMAL).count());
+            row.put("created", v.get("total"));
+            row.put("finished", v.get("finished"));
+            row.put("abnormal", v.get("abnormal"));
             rows.add(row);
         }
         return Result.success(rows);

@@ -1,12 +1,14 @@
 package com.water.supply.controller;
 
 import com.alibaba.excel.EasyExcel;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.water.supply.annotation.SysLog;
 import com.water.supply.entity.RepairOrder;
 import com.water.supply.excel.WorkOrderExcelVO;
 import com.water.supply.result.Result;
 import com.water.supply.service.RepairOrderService;
+import com.water.supply.util.Aggregates;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -124,26 +126,44 @@ public class WorkOrderController {
             @RequestParam(name = "days", defaultValue = "14") int days) {
         int d = Math.min(Math.max(days, 7), 60);
         java.time.LocalDate start = java.time.LocalDate.now().minusDays(d - 1);
-        List<RepairOrder> all = repairOrderService.lambdaQuery()
-                .ge(RepairOrder::getCreateTime, start.atStartOfDay())
-                .eq(RepairOrder::getDeleted, 0)
-                .list();
+        java.time.LocalDateTime rangeStart = start.atStartOfDay();
+
+        // ① 按创建日计数（口径与原实现一致：create_time >= start，无上界）
+        Map<String, Long> createdByDay = new HashMap<>();
+        for (Map<String, Object> r : repairOrderService.listMaps(new QueryWrapper<RepairOrder>()
+                .select("DATE_FORMAT(create_time,'%Y-%m-%d') AS d", "COUNT(*) AS created")
+                .ge("create_time", rangeStart)
+                .eq("deleted", 0)
+                .groupBy("d"))) {
+            createdByDay.put(String.valueOf(r.get("d")), Aggregates.asLong(r.get("created")));
+        }
+
+        // ② 按完成日：完成数 + 当日完成工单平均完成时长
+        //    （原口径：create_time 与 finish_time 均在窗口内）
+        Map<String, Map<String, Object>> finishedByDay = new HashMap<>();
+        for (Map<String, Object> r : repairOrderService.listMaps(new QueryWrapper<RepairOrder>()
+                .select("DATE_FORMAT(finish_time,'%Y-%m-%d') AS d", "COUNT(*) AS finished",
+                        "IFNULL(AVG(TIMESTAMPDIFF(MINUTE, create_time, finish_time)) / 60.0, 0) AS avg_h")
+                .ge("create_time", rangeStart)
+                .ge("finish_time", rangeStart)
+                .isNotNull("finish_time").isNotNull("create_time")
+                .eq("deleted", 0)
+                .groupBy("d"))) {
+            finishedByDay.put(String.valueOf(r.get("d")), r);
+        }
+
         var fmt = java.time.format.DateTimeFormatter.ofPattern("MM-dd");
         List<Map<String, Object>> rows = new ArrayList<>();
         for (int i = 0; i < d; i++) {
             java.time.LocalDate day = start.plusDays(i);
-            List<RepairOrder> created = all.stream()
-                    .filter(o -> o.getCreateTime() != null && o.getCreateTime().toLocalDate().equals(day)).toList();
-            List<RepairOrder> finished = all.stream()
-                    .filter(o -> o.getFinishTime() != null && o.getFinishTime().toLocalDate().equals(day)).toList();
-            double avgHours = finished.stream()
-                    .filter(o -> o.getCreateTime() != null)
-                    .mapToDouble(o -> java.time.Duration.between(o.getCreateTime(), o.getFinishTime()).toMinutes() / 60.0)
-                    .average().orElse(0);
+            long created = createdByDay.getOrDefault(day.toString(), 0L);
+            Map<String, Object> fin = finishedByDay.get(day.toString());
+            long finished = fin == null ? 0L : Aggregates.asLong(fin.get("finished"));
+            double avgHours = fin == null ? 0.0 : Aggregates.asDecimal(fin.get("avg_h")).doubleValue();
             Map<String, Object> row = new HashMap<>();
             row.put("date", day.format(fmt));
-            row.put("created", created.size());
-            row.put("finished", finished.size());
+            row.put("created", created);
+            row.put("finished", finished);
             row.put("avgFinishHours", BigDecimal.valueOf(avgHours).setScale(1, RoundingMode.HALF_UP));
             rows.add(row);
         }
