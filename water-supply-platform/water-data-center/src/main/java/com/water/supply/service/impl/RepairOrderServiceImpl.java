@@ -1,6 +1,7 @@
 package com.water.supply.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.water.supply.entity.RepairOrder;
@@ -9,6 +10,7 @@ import com.water.supply.mapper.RepairOrderMapper;
 import com.water.supply.result.ResultCode;
 import com.water.supply.service.AlarmService;
 import com.water.supply.service.RepairOrderService;
+import com.water.supply.util.Aggregates;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -125,59 +127,64 @@ public class RepairOrderServiceImpl extends ServiceImpl<RepairOrderMapper, Repai
 
     @Override
     public Map<String, Object> stats() {
-        List<RepairOrder> all = this.lambdaQuery().eq(RepairOrder::getDeleted, 0).list();
-        long pending = all.stream().filter(o -> o.getStatus() == RepairOrder.ST_PENDING).count();
-        long processing = all.stream().filter(o -> o.getStatus() == RepairOrder.ST_PROCESSING).count();
-        long finished = all.stream().filter(o -> o.getStatus() == RepairOrder.ST_FINISHED).count();
-        String today = LocalDateTime.now().toLocalDate().toString();
-        long todayNew = all.stream()
-                .filter(o -> o.getCreateTime() != null && o.getCreateTime().toLocalDate().toString().equals(today))
-                .count();
+        // 按状态分组计数（SQL 聚合）
+        Map<Integer, Long> byStatus = new HashMap<>();
+        for (Map<String, Object> r : this.listMaps(new QueryWrapper<RepairOrder>()
+                .select("status", "COUNT(*) AS c")
+                .eq("deleted", 0)
+                .groupBy("status"))) {
+            if (r.get("status") != null) {
+                byStatus.put((int) Aggregates.asLong(r.get("status")), Aggregates.asLong(r.get("c")));
+            }
+        }
+        long todayNew = this.count(new LambdaQueryWrapper<RepairOrder>()
+                .eq(RepairOrder::getDeleted, 0)
+                .apply("DATE(create_time) = CURDATE()"));
         Map<String, Object> stats = new HashMap<>();
-        stats.put("pending", pending);
-        stats.put("processing", processing);
-        stats.put("finished", finished);
+        stats.put("pending", byStatus.getOrDefault(RepairOrder.ST_PENDING, 0L));
+        stats.put("processing", byStatus.getOrDefault(RepairOrder.ST_PROCESSING, 0L));
+        stats.put("finished", byStatus.getOrDefault(RepairOrder.ST_FINISHED, 0L));
         stats.put("todayNew", todayNew);
         return stats;
     }
 
     @Override
     public Map<String, Object> timeliness() {
-        List<RepairOrder> all = this.lambdaQuery().eq(RepairOrder::getDeleted, 0).list();
-        LocalDateTime now = LocalDateTime.now();
+        // ① 派单：有派单时间的平均派单时长（小时）
+        Map<String, Object> d = Aggregates.first(this.listMaps(new QueryWrapper<RepairOrder>()
+                .select("COUNT(*) AS dispatched",
+                        "IFNULL(AVG(TIMESTAMPDIFF(MINUTE, create_time, dispatch_time)) / 60.0, 0) AS avg_d")
+                .eq("deleted", 0)
+                .isNotNull("dispatch_time").isNotNull("create_time")));
+        long dispatchedCount = Aggregates.asLong(d.get("dispatched"));
+        BigDecimal avgDispatchHours = Aggregates.asDecimal(d.get("avg_d"));
 
-        // 平均派单时长（create → dispatch）
-        List<RepairOrder> dispatched = all.stream()
-                .filter(o -> o.getDispatchTime() != null && o.getCreateTime() != null).toList();
-        double avgDispatchHours = dispatched.stream()
-                .mapToDouble(o -> java.time.Duration.between(o.getCreateTime(), o.getDispatchTime()).toMinutes() / 60.0)
-                .average().orElse(0);
-
-        // 平均完成时长（create → finish）与 24h 完成率
-        List<RepairOrder> finished = all.stream()
-                .filter(o -> o.getFinishTime() != null && o.getCreateTime() != null).toList();
-        double avgFinishHours = finished.stream()
-                .mapToDouble(o -> java.time.Duration.between(o.getCreateTime(), o.getFinishTime()).toMinutes() / 60.0)
-                .average().orElse(0);
-        long within24 = finished.stream()
-                .filter(o -> java.time.Duration.between(o.getCreateTime(), o.getFinishTime()).toHours() <= 24)
-                .count();
-        BigDecimal within24Rate = finished.isEmpty() ? null
-                : BigDecimal.valueOf(within24).divide(BigDecimal.valueOf(finished.size()), 4, RoundingMode.HALF_UP)
+        // ② 完成：平均完成时长 + 24h 内完成数
+        Map<String, Object> f = Aggregates.first(this.listMaps(new QueryWrapper<RepairOrder>()
+                .select("COUNT(*) AS finished",
+                        "IFNULL(AVG(TIMESTAMPDIFF(MINUTE, create_time, finish_time)) / 60.0, 0) AS avg_f",
+                        "SUM(CASE WHEN TIMESTAMPDIFF(HOUR, create_time, finish_time) <= 24 THEN 1 ELSE 0 END) AS within24")
+                .eq("deleted", 0)
+                .isNotNull("finish_time").isNotNull("create_time")));
+        long finishedCount = Aggregates.asLong(f.get("finished"));
+        BigDecimal avgFinishHours = Aggregates.asDecimal(f.get("avg_f"));
+        long within24 = Aggregates.asLong(f.get("within24"));
+        BigDecimal within24Rate = finishedCount == 0 ? null
+                : BigDecimal.valueOf(within24).divide(BigDecimal.valueOf(finishedCount), 4, RoundingMode.HALF_UP)
                 .multiply(BigDecimal.valueOf(100)).setScale(1, RoundingMode.HALF_UP);
 
-        // 超48h未完成（待派单/处理中）
-        long over48Unfinished = all.stream()
-                .filter(o -> o.getStatus() != null && o.getStatus() != RepairOrder.ST_FINISHED
-                        && o.getCreateTime() != null
-                        && java.time.Duration.between(o.getCreateTime(), now).toHours() > 48)
-                .count();
+        // ③ 超48h未完成（待派单/处理中）
+        long over48Unfinished = this.count(new LambdaQueryWrapper<RepairOrder>()
+                .eq(RepairOrder::getDeleted, 0)
+                .isNotNull(RepairOrder::getStatus).ne(RepairOrder::getStatus, RepairOrder.ST_FINISHED)
+                .isNotNull(RepairOrder::getCreateTime)
+                .apply("TIMESTAMPDIFF(HOUR, create_time, NOW()) > 48"));
 
         Map<String, Object> result = new HashMap<>();
-        result.put("dispatchedCount", dispatched.size());
-        result.put("avgDispatchHours", BigDecimal.valueOf(avgDispatchHours).setScale(1, RoundingMode.HALF_UP));
-        result.put("finishedCount", finished.size());
-        result.put("avgFinishHours", BigDecimal.valueOf(avgFinishHours).setScale(1, RoundingMode.HALF_UP));
+        result.put("dispatchedCount", dispatchedCount);
+        result.put("avgDispatchHours", avgDispatchHours.setScale(1, RoundingMode.HALF_UP));
+        result.put("finishedCount", finishedCount);
+        result.put("avgFinishHours", avgFinishHours.setScale(1, RoundingMode.HALF_UP));
         result.put("within24Rate", within24Rate);
         result.put("over48Unfinished", over48Unfinished);
         return result;
