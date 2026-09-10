@@ -1,6 +1,7 @@
 package com.water.supply.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.water.supply.entity.Alarm;
@@ -17,6 +18,7 @@ import com.water.supply.mapper.ReconcileRecordMapper;
 import com.water.supply.mapper.SysUserMapper;
 import com.water.supply.service.AlarmService;
 import com.water.supply.service.UserRoleService;
+import com.water.supply.util.Aggregates;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -245,46 +247,54 @@ public class AlarmServiceImpl extends ServiceImpl<AlarmMapper, Alarm> implements
 
     @Override
     public Map<String, Object> timeliness() {
-        List<Alarm> all = this.lambdaQuery().list();
-        LocalDateTime now = LocalDateTime.now();
-        // 已闭环且有完整时间戳的报警
-        List<Alarm> handled = all.stream()
-                .filter(a -> a.getStatus() != null && a.getStatus() == 1
-                        && a.getHandleTime() != null && a.getCreateTime() != null)
-                .toList();
-        double avgHandleHours = handled.stream()
-                .mapToDouble(a -> java.time.Duration.between(a.getCreateTime(), a.getHandleTime()).toMinutes() / 60.0)
-                .average().orElse(0);
-        long within24 = handled.stream()
-                .filter(a -> java.time.Duration.between(a.getCreateTime(), a.getHandleTime()).toHours() <= 24)
-                .count();
-        BigDecimal within24Rate = handled.isEmpty() ? null
-                : BigDecimal.valueOf(within24).divide(BigDecimal.valueOf(handled.size()), 4, RoundingMode.HALF_UP)
+        // ① 已闭环报警：平均处理时长 + 24h 内闭环数（SQL 聚合）
+        Map<String, Object> h = Aggregates.first(this.listMaps(new QueryWrapper<Alarm>()
+                .select("COUNT(*) AS handled",
+                        "IFNULL(AVG(TIMESTAMPDIFF(MINUTE, create_time, handle_time)) / 60.0, 0) AS avg_h",
+                        "SUM(CASE WHEN TIMESTAMPDIFF(HOUR, create_time, handle_time) <= 24 THEN 1 ELSE 0 END) AS within24")
+                .eq("status", 1)
+                .isNotNull("handle_time").isNotNull("create_time")));
+        long handledCount = Aggregates.asLong(h.get("handled"));
+        long within24 = Aggregates.asLong(h.get("within24"));
+        BigDecimal within24Rate = handledCount == 0 ? null
+                : BigDecimal.valueOf(within24).divide(BigDecimal.valueOf(handledCount), 4, RoundingMode.HALF_UP)
                 .multiply(BigDecimal.valueOf(100)).setScale(1, RoundingMode.HALF_UP);
-        long over48Pending = all.stream()
-                .filter(a -> a.getStatus() != null && a.getStatus() == 0
-                        && a.getCreateTime() != null
-                        && java.time.Duration.between(a.getCreateTime(), now).toHours() > 48)
-                .count();
 
-        // 分级别平均处理时长
+        // ② 超48h未处理
+        long over48Pending = this.count(new LambdaQueryWrapper<Alarm>()
+                .eq(Alarm::getStatus, 0)
+                .isNotNull(Alarm::getCreateTime)
+                .apply("TIMESTAMPDIFF(HOUR, create_time, NOW()) > 48"));
+
+        // ③ 分级别平均处理时长
+        Map<Integer, Long> countByLevel = new HashMap<>();
+        Map<Integer, BigDecimal> avgByLevel = new HashMap<>();
+        for (Map<String, Object> r : this.listMaps(new QueryWrapper<Alarm>()
+                .select("level", "COUNT(*) AS c",
+                        "IFNULL(AVG(TIMESTAMPDIFF(MINUTE, create_time, handle_time)) / 60.0, 0) AS avg_h")
+                .eq("status", 1)
+                .isNotNull("handle_time").isNotNull("create_time")
+                .isNotNull("level")
+                .groupBy("level"))) {
+            int level = (int) Aggregates.asLong(r.get("level"));
+            countByLevel.put(level, Aggregates.asLong(r.get("c")));
+            avgByLevel.put(level, Aggregates.asDecimal(r.get("avg_h")));
+        }
+
         List<Map<String, Object>> byLevel = new java.util.ArrayList<>();
         for (int level : new int[]{Alarm.LEVEL_CRITICAL, Alarm.LEVEL_WARN, Alarm.LEVEL_INFO}) {
-            List<Alarm> lv = handled.stream().filter(a -> a.getLevel() != null && a.getLevel() == level).toList();
+            long cnt = countByLevel.getOrDefault(level, 0L);
             Map<String, Object> m = new HashMap<>();
             m.put("level", level);
             m.put("levelName", level == 3 ? "紧急" : level == 2 ? "重要" : "一般");
-            m.put("count", lv.size());
-            m.put("avgHours", lv.isEmpty() ? null
-                    : BigDecimal.valueOf(lv.stream()
-                            .mapToDouble(a -> java.time.Duration.between(a.getCreateTime(), a.getHandleTime()).toMinutes() / 60.0)
-                            .average().orElse(0)).setScale(1, RoundingMode.HALF_UP));
+            m.put("count", cnt);
+            m.put("avgHours", cnt == 0 ? null : avgByLevel.get(level).setScale(1, RoundingMode.HALF_UP));
             byLevel.add(m);
         }
 
         Map<String, Object> result = new HashMap<>();
-        result.put("handledCount", handled.size());
-        result.put("avgHandleHours", BigDecimal.valueOf(avgHandleHours).setScale(1, RoundingMode.HALF_UP));
+        result.put("handledCount", handledCount);
+        result.put("avgHandleHours", Aggregates.asDecimal(h.get("avg_h")).setScale(1, RoundingMode.HALF_UP));
         result.put("within24Rate", within24Rate);
         result.put("over48Pending", over48Pending);
         result.put("byLevel", byLevel);
