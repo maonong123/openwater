@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.water.supply.annotation.SysLog;
 import com.water.supply.entity.Bill;
 import com.water.supply.entity.MeterReadRecord;
+import com.water.supply.entity.RepairOrder;
 import com.water.supply.entity.WaterCompany;
 import com.water.supply.excel.ReportExcelVO;
 import com.water.supply.mapper.BillMapper;
@@ -11,6 +12,7 @@ import com.water.supply.mapper.MeterReadRecordMapper;
 import com.water.supply.mapper.WaterCompanyMapper;
 import com.water.supply.result.Result;
 import com.water.supply.service.RepairOrderService;
+import com.water.supply.util.Aggregates;
 import com.alibaba.excel.EasyExcel;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletResponse;
@@ -288,58 +290,67 @@ public class ReportController {
     public Result<Map<String, Object>> workorderReport(@RequestParam(name = "year") int year) {
         java.time.LocalDateTime start = java.time.LocalDate.of(year, 1, 1).atStartOfDay();
         java.time.LocalDateTime end = java.time.LocalDate.of(year + 1, 1, 1).atStartOfDay();
-        List<com.water.supply.entity.RepairOrder> all = repairOrderService.lambdaQuery()
-                .ge(com.water.supply.entity.RepairOrder::getCreateTime, start)
-                .lt(com.water.supply.entity.RepairOrder::getCreateTime, end)
-                .eq(com.water.supply.entity.RepairOrder::getDeleted, 0)
-                .list();
 
-        // 月度行：新增/完成/完成率
+        // 月度行：新增/完成（SQL 分组，Java 补齐 12 个月）
+        Map<String, long[]> byMonth = new HashMap<>();
+        long total = 0;
+        long finishedAll = 0;
+        for (Map<String, Object> r : repairOrderService.listMaps(new QueryWrapper<RepairOrder>()
+                .select("DATE_FORMAT(create_time,'%Y-%m') AS ym", "COUNT(*) AS created",
+                        "SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END) AS finished")
+                .ge("create_time", start).lt("create_time", end)
+                .eq("deleted", 0)
+                .groupBy("ym"))) {
+            long created = Aggregates.asLong(r.get("created"));
+            long finished = Aggregates.asLong(r.get("finished"));
+            byMonth.put(String.valueOf(r.get("ym")), new long[]{created, finished});
+            total += created;
+            finishedAll += finished;
+        }
         List<Map<String, Object>> rows = new ArrayList<>(12);
         for (int m = 1; m <= 12; m++) {
-            java.time.LocalDate monthStart = java.time.LocalDate.of(year, m, 1);
-            java.time.LocalDate monthEnd = monthStart.plusMonths(1);
-            List<com.water.supply.entity.RepairOrder> created = all.stream()
-                    .filter(o -> o.getCreateTime() != null
-                            && !o.getCreateTime().isBefore(monthStart.atStartOfDay())
-                            && o.getCreateTime().isBefore(monthEnd.atStartOfDay())).toList();
-            long finished = created.stream()
-                    .filter(o -> o.getStatus() != null && o.getStatus() == 2).count();
+            long[] v = byMonth.getOrDefault(String.format("%d-%02d", year, m), new long[]{0, 0});
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("month", String.format("%d-%02d", year, m));
-            row.put("created", created.size());
-            row.put("finished", finished);
-            row.put("finishRate", created.isEmpty() ? null
-                    : BigDecimal.valueOf(finished).divide(BigDecimal.valueOf(created.size()), 4, RoundingMode.HALF_UP)
+            row.put("created", v[0]);
+            row.put("finished", v[1]);
+            row.put("finishRate", v[0] == 0 ? null
+                    : BigDecimal.valueOf(v[1]).divide(BigDecimal.valueOf(v[0]), 4, RoundingMode.HALF_UP)
                     .multiply(BigDecimal.valueOf(100)).setScale(1, RoundingMode.HALF_UP));
             rows.add(row);
         }
 
-        // 类型分布
+        // 类型分布（口径与原实现一致：order_type 2 现场复核 / 3 催缴协办 / 其他(含null) 故障维修）
         Map<String, Long> byType = new HashMap<>();
-        Map<String, Long> bySource = new HashMap<>();
-        long total = all.size();
-        long finishedAll = all.stream().filter(o -> o.getStatus() != null && o.getStatus() == 2).count();
-        for (com.water.supply.entity.RepairOrder o : all) {
-            int type = o.getOrderType() == null ? 1 : o.getOrderType();
-            byType.merge(type == 2 ? "现场复核" : type == 3 ? "催缴协办" : "故障维修", 1L, Long::sum);
-            if (o.getAlarmId() != null) {
-                bySource.merge("报警转工单", 1L, Long::sum);
-            } else if (o.getTitle() != null && o.getTitle().startsWith("巡检异常")) {
-                bySource.merge("巡检转工单", 1L, Long::sum);
-            } else {
-                bySource.merge("手工创建", 1L, Long::sum);
-            }
+        for (Map<String, Object> r : repairOrderService.listMaps(new QueryWrapper<RepairOrder>()
+                .select("CASE WHEN order_type = 2 THEN '现场复核' WHEN order_type = 3 THEN '催缴协办' ELSE '故障维修' END AS t",
+                        "COUNT(*) AS c")
+                .ge("create_time", start).lt("create_time", end)
+                .eq("deleted", 0)
+                .groupBy("t"))) {
+            byType.put(String.valueOf(r.get("t")), Aggregates.asLong(r.get("c")));
         }
 
-        Map<String, Object> summary = new LinkedHashMap<>();
+        // 来源分布（alarm_id 非空=报警转；title 前缀"巡检异常"=巡检转；否则手工创建）
+        Map<String, Long> bySource = new HashMap<>();
+        for (Map<String, Object> r : repairOrderService.listMaps(new QueryWrapper<RepairOrder>()
+                .select("CASE WHEN alarm_id IS NOT NULL THEN '报警转工单' "
+                        + "WHEN title LIKE '巡检异常%' THEN '巡检转工单' ELSE '手工创建' END AS s",
+                        "COUNT(*) AS c")
+                .ge("create_time", start).lt("create_time", end)
+                .eq("deleted", 0)
+                .groupBy("s"))) {
+            bySource.put(String.valueOf(r.get("s")), Aggregates.asLong(r.get("c")));
+        }
+
+        Map<String, Object> summary = new HashMap<>();
         summary.put("total", total);
         summary.put("finished", finishedAll);
         summary.put("finishRate", total == 0 ? null
                 : BigDecimal.valueOf(finishedAll).divide(BigDecimal.valueOf(total), 4, RoundingMode.HALF_UP)
                 .multiply(BigDecimal.valueOf(100)).setScale(1, RoundingMode.HALF_UP));
 
-        Map<String, Object> result = new LinkedHashMap<>();
+        Map<String, Object> result = new HashMap<>();
         result.put("year", year);
         result.put("rows", rows);
         result.put("summary", summary);
