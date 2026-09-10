@@ -1,5 +1,6 @@
 package com.water.supply.kafka;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.water.supply.adapter.AdapterRegistry;
 import com.water.supply.adapter.FieldMappingApplier;
@@ -59,48 +60,27 @@ public class CompanyDataConsumer {
             KafkaTopicConstants.TOPIC_IC_CARD_RESULT
     }, groupId = KafkaTopicConstants.GROUP_DATA_CENTER)
     public void onMessage(String payload) {
-        DataSyncRecord record = null;
-        String batchNo = null;
+        CompanyDataDTO dto;
         try {
-            CompanyDataDTO dto = objectMapper.readValue(payload, CompanyDataDTO.class);
-            batchNo = dto.getBatchNo();
-            // 仅打批次号/类型/体积，避免整包业务报文刷爆日志并泄漏敏感数据
-            log.info("收到数据接入消息: batchNo={}, dataType={}, size={}", batchNo, dto.getDataType(), payload.length());
-            record = dataSyncService.findByBatchNo(dto.getBatchNo());
-            if (record != null && Integer.valueOf(DataSyncStatusEnum.SUCCESS.getCode()).equals(record.getStatus())) {
-                log.info("批次已成功，跳过重投: batchNo={}", dto.getBatchNo());
-                return;
-            }
-            if (record == null) {
-                record = dataSyncService.saveSyncRecord(dto);
-            }
-            DispatchStat stat = dispatch(record, dto);
-            dataSyncService.markResult(record.getId(), stat.getStatus(), stat.getFailReason());
-        } catch (Exception e) {
-            log.error("消费/分发失败: batchNo={}", batchNo, e);
-            String reason = shorten(e);
-            if (record != null) {
-                dataSyncService.markResult(record.getId(), DataSyncStatusEnum.FAILED.getCode(), reason);
-            } else {
-                trySaveFailed(payload, reason);
-            }
+            dto = objectMapper.readValue(payload, CompanyDataDTO.class);
+        } catch (JsonProcessingException e) {
+            // 不可恢复：直接抛出（配置为 notRetryable），由错误处理器送入死信主题
+            throw new IllegalArgumentException("消息反序列化失败", e);
         }
-    }
-
-    private void trySaveFailed(String payload, String reason) {
-        try {
-            CompanyDataDTO dto = objectMapper.readValue(payload, CompanyDataDTO.class);
-            if (dto.getBatchNo() == null) {
-                return;
-            }
-            DataSyncRecord existed = dataSyncService.findByBatchNo(dto.getBatchNo());
-            if (existed == null) {
-                existed = dataSyncService.saveSyncRecord(dto);
-            }
-            dataSyncService.markResult(existed.getId(), DataSyncStatusEnum.FAILED.getCode(), reason);
-        } catch (Exception ignored) {
-            log.error("回写失败批次失败", ignored);
+        String batchNo = dto.getBatchNo();
+        // 仅打批次号/类型/体积，避免整包业务报文刷爆日志并泄漏敏感数据
+        log.info("收到数据接入消息: batchNo={}, dataType={}, size={}", batchNo, dto.getDataType(), payload.length());
+        DataSyncRecord record = dataSyncService.findByBatchNo(batchNo);
+        if (record != null && Integer.valueOf(DataSyncStatusEnum.SUCCESS.getCode()).equals(record.getStatus())) {
+            log.info("批次已成功，跳过重投: batchNo={}", batchNo);
+            return;
         }
+        if (record == null) {
+            record = dataSyncService.saveSyncRecord(dto);
+        }
+        // 系统级异常（DB/网络等）直接抛出走 DefaultErrorHandler 重试；重试耗尽进入 DLT
+        DispatchStat stat = dispatch(record, dto);
+        dataSyncService.markResult(record.getId(), stat.getStatus(), stat.getFailReason());
     }
 
     public DispatchStat dispatch(DataSyncRecord record, CompanyDataDTO dto) {
