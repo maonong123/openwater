@@ -2,6 +2,7 @@ package com.water.supply.controller;
 
 import com.alibaba.excel.EasyExcel;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.water.supply.annotation.SysLog;
 import com.water.supply.entity.Bill;
@@ -9,11 +10,13 @@ import com.water.supply.entity.Customer;
 import com.water.supply.excel.UrgeExcelVO;
 import com.water.supply.mapper.BillMapper;
 import com.water.supply.mapper.CustomerMapper;
+import com.water.supply.util.Aggregates;
 import com.water.supply.result.Result;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import org.springframework.util.StringUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -97,16 +100,8 @@ public class UrgeController {
         Map<String, Object> data = new HashMap<>();
         data.put("records", rows);
         data.put("total", billPage.getTotal());
-        // 汇总：当前过滤条件下全部欠费
-        List<Bill> all = billMapper.selectList(buildWrapper(deadline, keyword, companyCode));
-        List<UrgeRow> allRows = toUrgeRows(all);
-        BigDecimal totalUnpaid = allRows.stream().map(UrgeRow::getUnpaidAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal totalLateFee = allRows.stream().map(UrgeRow::getLateFee).reduce(BigDecimal.ZERO, BigDecimal::add);
-        data.put("summary", Map.of(
-                "count", allRows.size(),
-                "totalUnpaid", totalUnpaid.setScale(2, RoundingMode.HALF_UP),
-                "totalLateFee", totalLateFee.setScale(2, RoundingMode.HALF_UP),
-                "totalDue", totalUnpaid.add(totalLateFee).setScale(2, RoundingMode.HALF_UP)));
+        // 汇总：当前过滤条件下全部欠费（SQL 聚合，不再全量拉取）
+        data.put("summary", summaryOf(deadline, keyword, companyCode));
         data.put("config", Map.of(
                 "overdueDays", overdueDays,
                 "lateFeeDailyRate", lateFeeDailyRate,
@@ -162,6 +157,34 @@ public class UrgeController {
                         .or().like(Bill::getCustomerName, keyword))
                 .orderByAsc(Bill::getGenerateTime);
         return w;
+    }
+
+    /** 当前过滤条件下逾期欠费汇总（SQL 聚合；违约金公式与 toUrgeRows 逐字段一致：unpaid×日费率×逾期天数，封顶本金） */
+    private Map<String, Object> summaryOf(LocalDateTime deadline, String keyword, String companyCode) {
+        String u = "ROUND(GREATEST(IFNULL(total_amount,0) - IFNULL(paid_amount,0), 0), 2)";
+        String days = "DATEDIFF(CURDATE(), DATE(IFNULL(generate_time, NOW())))";
+        String fee = "LEAST(ROUND(" + u + " * " + lateFeeDailyRate.toPlainString() + " * " + days + ", 2), " + u + ")";
+        QueryWrapper<Bill> w = new QueryWrapper<Bill>()
+                .select("COUNT(*) AS cnt",
+                        "IFNULL(SUM(" + u + "), 0) AS unpaid",
+                        "IFNULL(SUM(" + fee + "), 0) AS late_fee")
+                .eq("status", 0)
+                .lt("generate_time", deadline)
+                .eq("deleted", 0)
+                .eq(StringUtils.hasText(companyCode), "company_code", companyCode)
+                .and(StringUtils.hasText(keyword), wr -> wr
+                        .like("bill_no", keyword)
+                        .or().like("customer_no", keyword)
+                        .or().like("customer_name", keyword));
+        Map<String, Object> r = Aggregates.first(billMapper.selectMaps(w));
+        BigDecimal unpaid = Aggregates.asDecimal(r == null ? null : r.get("unpaid"));
+        BigDecimal lateFee = Aggregates.asDecimal(r == null ? null : r.get("late_fee"));
+        Map<String, Object> summary = new HashMap<>();
+        summary.put("count", r == null ? 0L : Aggregates.asLong(r.get("cnt")));
+        summary.put("totalUnpaid", unpaid.setScale(2, RoundingMode.HALF_UP));
+        summary.put("totalLateFee", lateFee.setScale(2, RoundingMode.HALF_UP));
+        summary.put("totalDue", unpaid.add(lateFee).setScale(2, RoundingMode.HALF_UP));
+        return summary;
     }
 
     /** 账单 → 催缴行（含违约金试算），并批量补齐客户地址 */
