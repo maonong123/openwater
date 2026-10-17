@@ -43,6 +43,14 @@
 
 
 
+## Task 15 决策留痕（Plan B #6 登录/auth，`6aeda82`）
+
+- **三段式闭环**：spec✅（骨架契约逐条、旧 port 四参数 [前缀平移/阈值5/15min 滑动窗/统一文案+429 TOO_MANY_REQUESTS] 逐一比中、63/63 独立复跑、禁区零触碰）+ quality Ready=Yes（0 Critical / 4 Important 全登记有去向 / Minor×7）。10 文件 +616：auth 包 5（AuthController/LoginService/LoginServiceImpl/dto record×2）+ service/PermsLoader + menu/MenuTreeVO + log/event/LoginLogEvent + SysRoleMapper(+selectRoleCodesByUserId) + LoginServiceImplTest(5 case)。**评审故障备案**：spec/quality 首发两轮 subagent 空响应（produce_empty），原 prompt 重发即成（与既往同模式）。
+- **裁定留痕（事前 R13~R24 + 事中申报 D1~D4）**：R13 selectRoleCodesByUserId 增 `r.status=1`（旧保真：停用角色不进 claim，旧为内存过滤）；R14 登录 selectOne wrapper（@TableLogic 自动注入；selectByUsername 保留未用未删）；R15 DTO 全 record；R16 logout 黑名单收敛 service（key 复用 filter 常量；31d > token 30d 无复活窗；重复 logout 实际不可达=幂等无新增防抖）；R17 防暴破旧保真（**骨架 persist() 永久锁语义弃用**——旧码 increment+expire(15min) 极限滑动窗、单一计数键即锁状态、锁定路径不触计数键→恰距第5次失败15min自然解锁、成功清键）；R18 成功路径 userId 回填、失败 null（DDL user_id NULL 合法；success ok?1:0 两分支恒显式）；R19 routeTreeOf=selectUserMenus 内存构树（menuType∈{DIR,MENU}/visible 不滤/断链与自指回退根/兄弟保全局 sort 序/nullsLast+null 分支纯防御）；R20 profile substring(5)；R21 EventPublisher=SpringEventPublisher→ApplicationEventPublisher.publishEvent 同线程语义实证（无监听器 no-op，Phase 1 无 MQ 基建安全）；R22 login permitAll=SecurityConfig 内置零 diff（未改 starter/yml，其余四端点落 /api/** authenticated）。申报：D1 骨架锁定检查前幻影 record 弃用→每确定结局恰一条 log（旧码无落库、骨架自创缺陷）；D2 Result.ok→Result.success（codebase 只有 success/failed 两族工厂，独立证实）；D3 停用双文案（骨架原文「账号停用」log/「账号已停用」异常）；D4 锁定命中也写 login_log（success=0）。
+- **⚠️ 下游交代（quality I-1~I-4 + Minor，执行时回收）**：I-1 SecurityContext principal 硬耦合（(Long) cast×3/credentials/substring(5)，跨模块无编译契约）→ Phase 2 SecurityUtils + 契约测试（**Task 16 PermissionService hasPermi 同受此约束**——(Long) cast 与 filter 契约绑定）；I-2 record() 无降级（DB 表级局部故障时 429/统一文案劣化 500"系统繁忙"，计数/锁不受影响）→ Phase 2 hardening best-effort try-catch；I-3 last_login updateById 并发静默 0 行（乐观锁，best-effort 审计列接受）→ Phase 2；I-4 防枚举 DoS（user==null 也计数可锁无辜用户 15min，旧保真）→ Phase 2 安全板（验证码/IP 限流）；**M3 routeTreeOf 两级环脏数据→children 互引序列化溢出 → Task 16 菜单 CRUD 必须拒环（前置校验义务）**；M1 LoginRequest.username null → login_log.username NOT NULL 挫 500（统一文案被绕过）→ 可在 Task 16 或 Phase 2 补 @NotBlank+@Valid；M5 测试盲区（matches==false 真用户错密分支未单测、expire(15min) 滑窗 TTL 无断言——Task 16 顺手可补）；M6 substring(5) 魔数/双文案字面/内联 FQ Wrappers（风格登记）；M7 ip=getRemoteAddr 直连口径正确（无 XFF，Phase 1 无代理），网关阶段须同步补（勿应用层盲吃头）。
+
+## Plan A Gate（验收，2026-10-17）
+
 - `mvn -f openwater-server/pom.xml clean verify`：9/9 模块 BUILD SUCCESS（25.077s，repackage 行在位）。
 - `git log --grep "phase1a #"`：9 任务 16 commit（实现+fixup）全部在 master。
 - Docker 冒烟（Task 9 交付）：`/actuator/health` UP + 无 token 403；`deploy-mysql-1`(healthy)/`deploy-redis-1` 保持 Up、volume `deploy_mysql-data` 持久化，供 Phase 1b 直接复用。
