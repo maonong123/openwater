@@ -8,5 +8,22 @@
     <relativePath>../../pom.xml</relativePath>
   </parent>
   <artifactId>openwater-starter-job</artifactId>
-  <!-- filled in Task N -->
+  <name>openwater-starter-job</name>
+  <description>调度启动器：Spring 调度线程池（默认即可用）；xxl-job 依赖 provided、默认关闭，Phase ④ 启用执行器</description>
+
+  <dependencies>
+    <!-- Spring Context（调度配置与任务线程池；版本由 SB BOM 管理） -->
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-context</artifactId>
+    </dependency>
+    <!--
+      XXL-Job（版本 2.4.1 与 provided scope 均由根 POM dependencyManagement 继承；provided=默认关闭，
+      仅落地依赖不写任何 xxl 类，Phase ④ 启用执行器时由根 POM 改 compile）。
+    -->
+    <dependency>
+      <groupId>com.xuxueli</groupId>
+      <artifactId>xxl-job-core</artifactId>
+    </dependency>
+  </dependencies>
 </project>

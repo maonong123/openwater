@@ -8,5 +8,24 @@
     <relativePath>../../pom.xml</relativePath>
   </parent>
   <artifactId>openwater-starter-mq</artifactId>
-  <!-- filled in Task N -->
+  <name>openwater-starter-mq</name>
+  <description>消息启动器：模块间事件总线（默认 Spring ApplicationEvent 实现；Kafka 由后续阶段的 profile 提供）</description>
+
+  <dependencies>
+    <!-- Spring Context（ApplicationEventPublisher 事件发布；版本由 SB BOM 管理） -->
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-context</artifactId>
+    </dependency>
+    <!--
+      Lombok（@RequiredArgsConstructor）。
+      偏差说明：plan 依赖清单未列 lombok，但 SpringEventPublisher 使用 @RequiredArgsConstructor，缺它编译失败，
+      机械延续 common/web/security/cache 既有定例（provided 只参与编译）。
+    -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
 </project>
