@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.openwater</groupId>
+    <artifactId>openwater-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <relativePath>../../pom.xml</relativePath><!-- modules/module-system 距 openwater-server/pom.xml 两级，默认 ../pom.xml 指向不存在的 modules/pom.xml；与 framework 两级目录模块同约定 -->
+  </parent>
+  <artifactId>openwater-module-system</artifactId>
+  <name>openwater-module-system</name>
+  <description>System module: user/role/menu/dept/dict/auth/log</description>
+
+  <dependencies>
+    <!-- 内部模块（版本由根 POM dependencyManagement 管理） -->
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-common</artifactId></dependency>
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-web</artifactId></dependency>
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-security</artifactId></dependency>
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-data</artifactId></dependency>
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-cache</artifactId></dependency>
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-mq</artifactId></dependency>
+  </dependencies>
+  <!-- filled in Task N -->
+</project>

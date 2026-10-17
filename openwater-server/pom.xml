@@ -61,6 +61,6 @@
     <module>framework/starter-job</module>
     <module>framework/starter-mq</module>
     <module>server</module>
+    <module>modules/module-system</module>
   </modules>
-  <!-- Phase 1b 在此处追加 <module>modules/module-system</module> -->
 </project>
