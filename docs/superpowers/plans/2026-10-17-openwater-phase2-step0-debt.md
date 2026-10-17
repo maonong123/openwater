@@ -598,15 +598,20 @@ PROGRESS 留痕与 Task 3 A 批合并为一个 docs commit（段名 `## Phase �
 - Modify: `framework/starter-data/pom.xml`、`config/MyMetaObjectHandler.java`
 - Create: `framework/starter-data/src/test/java/org/openwater/data/config/MyMetaObjectHandlerTest.java`
 
-- [ ] **Step 1: pom.xml `<dependencies>` 块末尾加测试依赖**（同 Task 2 Step 1 片段）。
+- [x] **Step 1: pom.xml `<dependencies>` 块末尾加测试依赖**（同 Task 2 Step 1 片段）。
 
-- [ ] **Step 2: 写失败测试**（现在 updateFill=strictUpdateFill 只填 null，覆盖断言不满足 → 红）
+- [x] **Step 2: 写失败测试**（现在 updateFill=strictUpdateFill 只填 null，覆盖断言不满足 → 红）
 
 ```java
 package org.openwater.data.config;
 
-import org.apache.ibatis.reflection.MetaObject;
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.apache.ibatis.reflection.SystemMetaObject;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -619,13 +624,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Step 0 裁定 D-S0-2 单测：updateFill 无条件覆填 updateTime
  * （strictUpdateFill 官方语义=仅 null 填充，载实体工作流下永不触发——Task 17 smoke 实证缺陷）。
+ *
+ * <p>strict 系 API 为注解感知（真环境 TableInfo 由 mapper 初始化注册），故 fixture 须带
+ * @TableField(fill) 注解并经 TableInfoHelper.initTableInfo 显式注册（MP 官方单测同法）。
+ * 控制者修正 D-S0-4：plan §Task 4 初版裸 POJO 触发 strictInsertFill TableInfo NPE，
+ * 属 plan 假设缺陷非实现缺陷（dir - 仅 fixture 与 @BeforeAll 为增补，断言与类名逐字保持）。
  */
 class MyMetaObjectHandlerTest {
 
     /** 与 MpBaseEntity 基列同形的最小 POJO（starter-data 不依赖 lombok，手写访问器）。 */
     public static class Row {
+        @TableField(fill = FieldFill.INSERT)
         private LocalDateTime createTime;
+        @TableField(fill = FieldFill.INSERT_UPDATE)
         private LocalDateTime updateTime;
+        @TableField(fill = FieldFill.INSERT)
         private Integer deleted;
 
         public LocalDateTime getCreateTime() { return createTime; }
@@ -634,6 +647,13 @@ class MyMetaObjectHandlerTest {
         public void setUpdateTime(LocalDateTime v) { this.updateTime = v; }
         public Integer getDeleted() { return deleted; }
         public void setDeleted(Integer v) { this.deleted = v; }
+    }
+
+    @BeforeAll
+    static void registerTableInfo() {
+        // strict 系 API 需要 TableInfo（真环境随 mapper 初始化注册；单测显式注册）
+        MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, Row.class);
     }
 
     @Test
@@ -676,8 +696,8 @@ class MyMetaObjectHandlerTest {
 }
 ```
 
-- [ ] **Step 3: `mvn test -pl framework/starter-data -am -q`** —— 预期第 1 个 case 红。
-- [ ] **Step 4: 修改 updateFill（整方法替换）**
+- [x] **Step 3: `mvn test -pl framework/starter-data -am -q`** —— 预期第 1 个 case 红。
+- [x] **Step 4: 修改 updateFill（整方法替换）**
 
 ```java
     /**
@@ -695,8 +715,8 @@ class MyMetaObjectHandlerTest {
 
 类 javadoc 的 `自动填充` 行追加说明：「updateTime 在 update 时无条件覆填（D-S0-2，区别于 strict 仅 null 语义）」。
 
-- [ ] **Step 5: `mvn test -pl framework/starter-data -am -q`** —— 全绿（+3 case：第 2/3 case 原行为即绿）。
-- [ ] **Step 6: 定点 commit**
+- [x] **Step 5: `mvn test -pl framework/starter-data -am -q`** —— 全绿（+3 case：第 2/3 case 原行为即绿）。
+- [x] **Step 6: 定点 commit**
 
 ```powershell
 git add openwater-server/framework/starter-data/pom.xml openwater-server/framework/starter-data/src/main/java/org/openwater/data/config/MyMetaObjectHandler.java openwater-server/framework/starter-data/src/test/java/org/openwater/data/config/MyMetaObjectHandlerTest.java
@@ -704,7 +724,7 @@ git status --short
 git commit -m "feat(starter-data): updateFill 无条件覆填 updateTime (D-S0-2) + handler 单测"
 ```
 
-- [ ] **Step 7: PROGRESS 留痕（标注对 Task 13/15/16 语义影响面：updateById 流程 update_time 恒前移；version 语义不变）**，docs commit。
+- [x] **Step 7: PROGRESS 留痕（标注对 Task 13/15/16 语义影响面：updateById 流程 update_time 恒前移；version 语义不变）**，docs commit。
 
 ---
 
