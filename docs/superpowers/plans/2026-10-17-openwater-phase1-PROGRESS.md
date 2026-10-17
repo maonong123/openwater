@@ -10,7 +10,7 @@
 | 2 | openwater-common 内核 port（Result/PageResult/BusinessException/枚举/Jackson雪花ID字符串 等） | ✅ 完成（spec✅ / quality✅ 复审 Approved） | `e4edfd5` + `0f84fa6` |
 | 3 | starter-web（Jackson 雪花ID→String + GlobalExceptionHandler + OpenAPI） | ✅ 完成（spec✅ / quality✅ 可合并） | `ce6b8fd` |
 | 4 | starter-security（SS6+JWT） | ✅ 完成（spec✅ / quality✅ 复审 Approved；18 用例） | `90fb093`+`35e05bb`+`f24a506` |
-| 5 | starter-cache | ⏳ 未开始 | — |
+| 5 | starter-cache | ✅ 完成（spec✅ / quality✅ 复审 Approved；7 用例） | `686aa65`+`fdfde02`（另根 POM infra `9dab3db`） |
 | 6 | starter-data | ⏳ 未开始 | — |
 | 7 | starter-mq / starter-job | ⏳ 未开始 | — |
 | 8 | server 启动模块（env 必填 yml + spring-boot-maven-plugin 带版本——plan 已修正） | ⏳ 未开始 | — |
@@ -32,6 +32,13 @@
 - **评审 Important-2（已回写 plan Task 8）**：springdoc/knife4j 文档暴露默认全关（SPRINGDOC_ENABLED/KNIFE4J_ENABLE env 门控），沿袭旧系统保守姿态；Task 4 SecurityConfig 对 /v3/api-docs、/doc.html 的 permitAll 与门控并存（关了自然 404/ CantReach）。
 - Minor 记录：日志 CRLF 伪造（Phase 2+ 结构化日志议题）；springdoc 文档 schema 里 Long 仍为 integer 文档与运行时不一致（Phase 2+ 可做 springdoc schema 定制）；OpenApiConfig version 硬编码 0.1.0（Phase 2+ 从 build 元数据推导）。
 - 方法论补强：reviewer 用 javap 实证 MethodArgumentNotValidException extends BindException 于 spring-web 6.1.13 仍成立（port 依据留痕）。
+
+## Task 5 决策留痕（后续任务遵守）
+
+- **根 POM 已补 `<maven.compiler.parameters>true</maven.compiler.parameters>`**（commit `9dab3db`）：Spring 6.1 移除字节码局部变量表参数名发现器，SpEL `#param` 与 @RequestParam 按名绑定必需；`spring-boot-starter-parent` 默认开此项，我们用 BOM import 时被丢——旧平台根 POM 有显式配置，现已还原。业务代码可用 `#cardNo` 风格 SpEL。
+- starter-cache 补显式依赖 `jackson-datatype-jsr310`（RedisConfig 用 JavaTimeModule；旧环境靠 web starter 传递，本模块无 web），SB BOM 管，pom 注释留痕。
+- **Phase 1b 消费者须知（缓存序列化契约）**：`activateDefaultTyping(NON_FINAL)` 下——顶层缓存值应为**非 final DTO 类或其 List**（嵌套字段按声明类型还原）；record/顶层 LocalDateTime/裸 String 反序列化到 `Object` 会成为 LinkedHashMap/ArrayList/原样 String（业务直接 ClassCastException）；缓存数值 ID 不受 web 的 Long→String 影响（缓存 ObjectMapper 独立构建）。
+- **Phase 2+ 登记**：① Jackson default typing 信任边界=谁可写 Redis 谁可注入 gadget（加固方向：按 DTO 定型序列化器/子类型白名单/部署检查清单写入 Redis 必须鉴权+仅可信写方）；② Redisson 手写配置只认 host/port/password/database 四项——HA/TLS/ACL 由 spring.data.redis 配置时会出现 Lettuce/Redisson 脑裂，Phase 2 改为注入 RedisProperties 或删手写配置；③ `StandardEvaluationContext` 硬化为 SimpleEvaluationContext（表达式来源当前为受控注解常量，非洞）；④ 缓存 key 的包重构敏感（@class 载荷），Phase 2 引入 key 版本化规范；⑤ 与旧系统共租 Redis 时 `@class com.water.supply.*` 载荷会硬反序列化失败——共租前必须分 db/命名空间。
 
 ## Task 3+4 决策留痕（后续任务遵守）
 
