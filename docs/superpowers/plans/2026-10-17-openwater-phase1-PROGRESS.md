@@ -27,6 +27,13 @@
 - **⚠️ V2 冻结裁定**：V2__seed.sql 已应用到开发库——**与 V1 同受冻结原则**（编辑已应用迁移=checksum 失效）。质量评审 5 条 Minor 的去向：① `t_sys_user_role` 无列清单 INSERT → V1.1 批改不可行（V1/V2 均冻结）→ 登记为 V3+ 新风格约定；② 种子小 ID 保留段约定（1001–5002 低值段，业务走雪花 ASSIGN_ID）→ V3+ migration 头注释成文；③ PasswordHashPrinter javadoc "本类标 @Disabled" 措辞与实际方法级注解不符 → 登记顺手项（前知晓即可）；④ `*:delete` 尾缀约定对未来 `*:batchDelete` 失效 → V3+ 菜单约定沿用尾缀；⑤ README 默认账号提醒 + admin 强改密流 → 开源打磨批（改密/锁定属 Task 6 范围）。
 - **运营 runbook 登记**：① compose 用 `-f/--project-directory` 时必须显式 `--env-file openwater-server/deploy/.env`（v2.x quirk）；② reactor 定向测试须 `-Dsurefire.failIfNoSpecifiedTests=false`；③ starter-test 不可传递——新模块写测试必须显式声明（module-system pom 已加）。
 
+## Task 13 决策留痕（Plan B #4 实体，`9a75271`）
+
+- **三段式闭环**：spec✅（9/9 表逐列投影零缺失零多余、注解口径逐字、禁区零触碰、`-pl modules/module-system -am compile` 8/8）；quality Ready=Yes（0 Critical / 2 Important / 2 Minor；`mvn clean verify` 10/10 模块 58 测试全绿零回归）。交付 12 文件：`entity/MpBaseEntity` + `entity/enums/MenuType` + 9 实体（user/role/userRole/menu/dept/dict/loginLog/operLog/roleMenu）+ module-system pom（+lombok provided）。
+- **裁定留痕（继承壳层变更）**：plan §Task 4「继承 common BaseEntity」改为「继承模块本地 `org.openwater.system.entity.MpBaseEntity`」——根因：Java 注解只能标在字段声明处，common BaseEntity 为纯 POJO（Task 2 冻结决策），fill/@TableLogic/@Version 在被继承字段上无法生效。MpBaseEntity 5 注解：@TableId(ASSIGN_ID) id、fill=INSERT createTime、fill=INSERT_UPDATE updateTime、@TableLogic+fill=INSERT deleted（激活 handler strictFill("deleted",0) 三重兜底）、@Version version（OptimisticLockerInnerInterceptor 已在位实证）。common BaseEntity 保持纯 POJO 契约型不动。
+- **记录决策**：① SysOperLog 一并新建（plan 清单漏列，Task 4 收口后 9/9 表全有实体）；② t_sys_user_role/t_sys_role_menu DDL 实为联合主键两列无基列 → 两实体平铺纯 POJO 无 @TableId（**Task 5 mapper 必须显式 SQL，禁依赖 byId 系**）；③ plan §Task 4 投影清单漏 SysMenu.status（DDL 有列）→ 按 DDL 补齐；投影清单例举的旧字段 `old_company_level` 实为旧实体 `companyCode` → **口径：列真相一律以 V1 DDL 为准**；④ 本任务零新增测试（纯数据类无行为，理由留痕，58 基线维持）。
+- **⚠️ 下游交代（执行时回收）**：① MenuType JSON 契约未定：Boot 3.2 Jackson 默认序列化 name（"DIR"/"MENU"/"BUTTON"），DB 侧 @EnumValue 落 1/2/3，V2 种子字典 menu_type 值为 '1'/'2'/'3' → **Task 15/16 定契**（推荐 name 通道；需数字则 MenuType 加 @JsonValue 一行）；② @Version 静默降级：entity.version 为 null 的 update 无锁化 → **Task 5/16 成文「乐观锁必须先查载 version，wrapper-only 更新无效」**；③ SysLoginLog.success 插入必须显式赋值（DDL 无 DEFAULT，实体 javadoc 已成文）→ **Task 6 登录链路必传**；④ t_sys_dict.value 近保留字前瞻（本实例非严格模式无碍，Task 7+ 若报错加 @TableField 反引号）；⑤ Minor×2 登记：子实体 toString 不含基类 5 列（可选 @ToString(callSuper=true)，Task 16 顺手）、5 子实体未显式 serialVersionUID（无 JDK 序列化消费面，登记）。
+
 ## Plan A Gate（验收，2026-10-17）
 
 - `mvn -f openwater-server/pom.xml clean verify`：9/9 模块 BUILD SUCCESS（25.077s，repackage 行在位）。
