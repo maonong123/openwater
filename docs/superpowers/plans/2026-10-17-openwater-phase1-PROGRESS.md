@@ -170,3 +170,12 @@ Task 4（`90fb093`→`35e05bb`→`f24a506`，终审 Approved）：
 
 - **构建**：`mvn clean package "-pl" "server" "-am" "-DskipTests"` BUILD SUCCESS，10/10 模块 21.8s（本任务不改 Java 代码，按 plan 未跑测试；gate Task 7 另行 verify）。
 - **commit**：代码 `ffa3882`（定点 add 恰 2 文件：M application.yml +1 行 / A V3__adjust_system.sql，12 insertions）；docs 留痕本 commit（plan 勾选 + 本段追加，同样定点 add）。
+
+## Phase ② Step 0 Task 2 决策留痕（HTTP 分型出口，`0e26cc8`）
+
+- **范围**：仅 Task 2（step0-debt plan §Task 2）——代码改动恰 3 文件：`framework/starter-web/pom.xml`（+`spring-boot-starter-test` scope test）、`advice/GlobalExceptionHandler.java` 整文件替换、新增 `src/test/java/org/openwater/web/advice/GlobalExceptionHandlerTest.java`（5 case）。
+- **API 实况核对（plan 假设 vs 真实代码）**：`ResultCode` 枚举真实值与计划假设**逐一对中零修正**（FAILED=500 / VALIDATE_FAILED=400 / UNAUTHORIZED=401 / FORBIDDEN=403 / NOT_FOUND=404 / DATA_ALREADY_EXISTS=409 / TOO_MANY_REQUESTS=429 / BIZ_ERROR=1000，及既有 SUCCESS=200）；`switch case` 字面量 400/401/403/404/409/429 即枚举即实值。`BusinessException(ResultCode)` / `(ResultCode, String)` / `(String)`（默认 BIZ_ERROR=1000）三构造器、`Result.failed(int,String)` / `failed(ResultCode[,String])` 重载均与 plan 用法吻合。common 模块实际位于 `framework/openwater-common`（任务提示所给 `openwater-server\openwater-common` 路径不存在，仅陈述偏差不影响代码）。
+- **TDD 红绿实录**：红 = `mvn test -pl framework/starter-web -am -q` testCompile 失败 exit 1（Result 无法转 ResponseEntity / `getStatusCode()` 找不到符号 ×6 / `handleMethodNotSupported` 方法不存在），与 plan 预期逐字吻合；绿 = 同命令 exit 0，`Tests run: 5, Failures: 0, Errors: 0, Skipped: 0`（surefire txt/xml 双证）。starter-web 测试 0 → 5。
+- **commit**：`0e26cc8`（定点 add 恰 3 文件：2M+1A，`git status --short` staged 复核后提交，136 insertions/11 deletions）。
+- **对 Task 17 smoke 登记项 429/200/405 现状变化比对**：① 错密锁定原登记「body code=429、HTTP 层 200（GlobalExceptionHandler 无 @ResponseStatus）」→ 现 **HTTP 429 同码**（业务异常协议级映射生效）；② method-not-supported 原登记「405 兜 500」→ 现 **HTTP 405 + body code=405「请求方式不支持」**（新增专 Handler，不再走 Exception 兜底）；③ 未知异常原为 HTTP 200 + body 500 → 现按协议面 **HTTP 500 + 统一吞错文案**；④ 校验失败原 HTTP 200 + body 400 → 现 **HTTP 400 + message 取字段错误**；⑤ 无 token→403 空体条目本任务不涉及（401/403 JSON 出口属 starter-security，Task 3 兑现后 Gate 收口）。
+- **语义边界声明（供评审/下游）**：`httpStatusOf` default → 200 与 `SUCCESS(200)` 分支语义重叠但无断口；`IllegalArgumentException` 分支现以 HTTP 400 出口（原 HTTP 200）——本仓当前无测试触达该分支，运行级复证随 Task 7 Gate 矩阵。

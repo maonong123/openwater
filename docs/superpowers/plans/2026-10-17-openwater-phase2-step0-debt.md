@@ -111,7 +111,7 @@ git commit -m "feat(server): V3__adjust_system (idx_sys_user_dept + menu 列注�
 - Modify: `openwater-server/framework/starter-web/pom.xml`（+test dep）、`advice/GlobalExceptionHandler.java`
 - Create: `framework/starter-web/src/test/java/org/openwater/web/advice/GlobalExceptionHandlerTest.java`
 
-- [ ] **Step 1: pom.xml 加测试依赖（`<dependencies>` 块末尾、`</dependencies>` 前）**
+- [x] **Step 1: pom.xml 加测试依赖（`<dependencies>` 块末尾、`</dependencies>` 前）**
 
 ```xml
     <!-- 测试（Step 0：本模块首次落地单测；版本由 SB BOM 管理） -->
@@ -122,7 +122,7 @@ git commit -m "feat(server): V3__adjust_system (idx_sys_user_dept + menu 列注�
     </dependency>
 ```
 
-- [ ] **Step 2: 写失败测试**（先于改实现；此时 handleBusinessException 返回 Result 非 ResponseEntity，编译不过即红）
+- [x] **Step 2: 写失败测试**（先于改实现；此时 handleBusinessException 返回 Result 非 ResponseEntity，编译不过即红）
 
 ```java
 package org.openwater.web.advice;
@@ -211,9 +211,9 @@ class GlobalExceptionHandlerTest {
 }
 ```
 
-- [ ] **Step 3: `mvn test -pl framework/starter-web -am -q`** —— 预期编译失败（新方法签名不存在）= 红。
+- [x] **Step 3: `mvn test -pl framework/starter-web -am -q`** —— 预期编译失败（新方法签名不存在）= 红。
 
-- [ ] **Step 4: 重写 GlobalExceptionHandler（整文件替换为）**
+- [x] **Step 4: 重写 GlobalExceptionHandler（整文件替换为）**
 
 ```java
 package org.openwater.web.advice;
@@ -297,8 +297,8 @@ public class GlobalExceptionHandler {
 }
 ```
 
-- [ ] **Step 5: `mvn test -pl framework/starter-web -am -q`** —— 全绿（+5 case）。
-- [ ] **Step 6: 定点 commit**
+- [x] **Step 5: `mvn test -pl framework/starter-web -am -q`** —— 全绿（+5 case）。
+- [x] **Step 6: 定点 commit**
 
 ```powershell
 git add openwater-server/framework/starter-web/pom.xml openwater-server/framework/starter-web/src/main/java/org/openwater/web/advice/GlobalExceptionHandler.java openwater-server/framework/starter-web/src/test/java/org/openwater/web/advice/GlobalExceptionHandlerTest.java
@@ -306,7 +306,7 @@ git status --short
 git commit -m "feat(starter-web): HTTP 分型出口统一 (协议级同码/业务级200/405/500, D-S0-1)"
 ```
 
-- [ ] **Step 7: PROGRESS 留痕（D-S0-1 定案 + 比对 Task 17 smoke 登记项 429/200/405 现状变化）**，docs commit。
+- [x] **Step 7: PROGRESS 留痕（D-S0-1 定案 + 比对 Task 17 smoke 登记项 429/200/405 现状变化）**，docs commit。
 
 ---
 
