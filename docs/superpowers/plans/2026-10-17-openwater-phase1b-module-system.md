@@ -63,6 +63,13 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
+
+mybatis-plus:
+  global-config:
+    db-config:
+      logic-delete-field: deleted     # 与旧系统各服务 yml 同款口径；实体 @TableLogic 由 Task 4 落
+      logic-delete-value: 1
+      logic-not-delete-value: 0
 ```
 
 - Modify: `server/pom.xml`：dependencies 增 `org.flywaydb:flyway-core`、`org.flywaydb:flyway-mysql`（版本由 SB 3.2.10 BOM 管理）
@@ -279,9 +286,10 @@ INSERT INTO t_sys_user_role VALUES (5001,2001),(5002,2002);
 - Port（包替换后 `com.water.supply.` → `org.openwater.`）：
   - `SysUser.java` ← `water-common/.../entity/SysUser.java`（对齐 DDL 列名；多余字段如 old_company_level 删除；补充 dept_id/last_login_time）
   - `SysRole.java`、`SysUserRole.java`（water-common 同目录）
-- New（DDL 投影，注解风格与 BaseEntity 一致：`@TableName`+逻辑删除+乐观锁）：
+- New（DDL 投影）。**注解口径（Phase 1a Task 6 评审登记，必须落实）**：`@TableName`、`@TableLogic` 于 `deleted`、`@Version` 于 `version`、`@TableField(fill = FieldFill.INSERT)` 于 `createTime`、`@TableField(fill = FieldFill.INSERT_UPDATE)` 于 `updateTime`—— starter-data 的 MyMetaObjectHandler 只 strictFill 带 fill 注解的字段，漏注解则填充静默失效：
   - `SysMenu{id,parentId,name,path,component,icon,sort,menuType(MenuType枚举),perm,visible}`、`SysDept{parentId,name,sort,status}`、`SysDict{dictType,label,value,sort,status}`、`SysLoginLog{userId,username,ip,success,message}`、`SysRoleMenu{roleId,menuId}`
-  - 所有实体继承 `org.openwater.common.entity.BaseEntity`（Phase 1a 已核对其列定义，若 BaseEntity 与本 DDL 基列不一致，以 BaseEntity 为准微调 DDL → 修正走新 Flyway `V1.1` 而非改 V1）
+  - **SysUser/SysRole/SysUserRole + 五实体继承** `org.openwater.common.entity.BaseEntity`（Phase 1a 已核对其列定义，若 BaseEntity 与本 DDL 基列不一致，以 BaseEntity 为准微调 DDL → 修正走新 Flyway `V1.1` 而非改 V1）
+  - **例外（延续 Task 2 决策：未知列地雷）**：`SysLoginLog`/`SysOperLog` 的 DDL 为追加型（仅 id+业务列+create_time，无 update_time/deleted/version）→ **不继承 BaseEntity**，独立实体平铺字段（`@TableId id` + `@TableField(fill = FieldFill.INSERT)` createTime + 业务列）
 
 - [ ] **Step 1**: port SysUser/SysRole/SysUserRole + 新建五实体（`MenuType` 枚举放 `org.openwater.system.entity.enums.MenuType{DIR,MENU,BUTTON}`，值 1/2/3）
 - [ ] **Step 2**: `mvn -pl modules/module-system -am compile`（SUCCESS）
@@ -563,8 +571,12 @@ POST /api/system/auth/login {operator, wrong-pass} ×5 → 第 6 次 "账号已�
 无 token GET /api/system/user/page                  → 401
 ```
 
-- [ ] **Step 3**: `mvn -f openwater-server/pom.xml clean verify`（全绿收口）
-- [ ] **Step 4**: 更新 Plan A gate 勾选 + `git commit -m "openwater: phase1b #8 smoke matrix passed"`
+- [ ] **Step 3**: 源自 Task 6 评审登记的运行时数据机制验证（三件套之③）：
+  - ① fill 生效：任一 insert 后 `mysql … -e "SELECT create_time IS NOT NULL AS ok FROM t_sys_user WHERE username='<新建用户>'"` 得 `ok=1`（内存实体也拿到时间值：响应体审计时间非空）
+  - ② 逻辑删除：触发一次删除类操作后断言行仍在且 `deleted=1`（非物理 DELETE）
+  - ③ 乐观锁：对同一行并发/两次带旧 version 的 UPDATE 抛 `OptimisticLockerException`（集成测试或手动 SQL 证据均可，验收时留痕）
+- [ ] **Step 4**: `mvn -f openwater-server/pom.xml clean verify`（全绿收口）
+- [ ] **Step 5**: 更新 Plan A gate 勾选 + `git commit -m "openwater: phase1b #8 smoke matrix passed"`
 
 ---
 

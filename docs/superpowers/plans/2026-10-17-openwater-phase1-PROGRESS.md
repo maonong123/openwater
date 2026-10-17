@@ -11,7 +11,7 @@
 | 3 | starter-web（Jackson 雪花ID→String + GlobalExceptionHandler + OpenAPI） | ✅ 完成（spec✅ / quality✅ 可合并） | `ce6b8fd` |
 | 4 | starter-security（SS6+JWT） | ✅ 完成（spec✅ / quality✅ 复审 Approved；18 用例） | `90fb093`+`35e05bb`+`f24a506` |
 | 5 | starter-cache | ✅ 完成（spec✅ / quality✅ 复审 Approved；7 用例） | `686aa65`+`fdfde02`（另根 POM infra `9dab3db`） |
-| 6 | starter-data | ⏳ 未开始 | — |
+| 6 | starter-data | ✅ 完成（spec✅ / quality✅ Ready=Yes；port 字节级验证） | `c64bed2` |
 | 7 | starter-mq / starter-job | ⏳ 未开始 | — |
 | 8 | server 启动模块（env 必填 yml + spring-boot-maven-plugin 带版本——plan 已修正） | ⏳ 未开始 | — |
 | 9 | docker-compose 极简化（MySQL+Redis）+ 冒烟 health UP（MYSQL_ROOT_PASSWORD 必填） | ⏳ 未开始 | — |
@@ -32,6 +32,16 @@
 - **评审 Important-2（已回写 plan Task 8）**：springdoc/knife4j 文档暴露默认全关（SPRINGDOC_ENABLED/KNIFE4J_ENABLE env 门控），沿袭旧系统保守姿态；Task 4 SecurityConfig 对 /v3/api-docs、/doc.html 的 permitAll 与门控并存（关了自然 404/ CantReach）。
 - Minor 记录：日志 CRLF 伪造（Phase 2+ 结构化日志议题）；springdoc 文档 schema 里 Long 仍为 integer 文档与运行时不一致（Phase 2+ 可做 springdoc schema 定制）；OpenApiConfig version 硬编码 0.1.0（Phase 2+ 从 build 元数据推导）。
 - 方法论补强：reviewer 用 javap 实证 MethodArgumentNotValidException extends BindException 于 spring-web 6.1.13 仍成立（port 依据留痕）。
+
+## Task 6 决策留痕（后续任务遵守）
+
+- MybatisPlusConfig/MyMetaObjectHandler 逐字 port（仅 package 行 + `@MapperScan("org.openwater.**.mapper")` 包替换；Ant 语义 `**` 可匹配零层，覆盖扁平与嵌套 mapper 包）。MP 3.5.5→3.5.7 经 changelog 核为 fix-only 安全（3.5.9 才把 jsqlparser 拆独立构件，3.5.7 恰好避开）；未额外引 mybatis/mybatis-spring（官方指引）。
+- `version` 无 insert 填充为正确决策（DDL NOT NULL DEFAULT 0 供基线，运行时由乐观锁插件接管）。
+- **⚠️ Phase 1b 三件套登记（Task 6 评审揪出的计划级缺口，1b 必须落实）**：
+  1. **fill 注解约定**：新 BaseEntity 是纯 POJO，`strictInsertFill/strictUpdateFill` 只作用于带 `@TableField(fill=...)` 的字段——1b 实体任务必须明确 @TableField(fill)/@Version 注解口径（或在 starter-data 落注解基实体），否则 handler 首为静默 no-op（目前被 DDL DEFAULT/ON UPDATE 兜底掩盖，但内存实体拿不到时间值）。
+  2. **逻辑删除全局配置**：`mybatis-plus.global-config.db-config.logic-delete-field: deleted` 必须写入 1b server application.yml——1b 实体未带 @TableLogic 时纯配置驱动（`logicDeleteValue`/`logicNotDeleteValue` 缺省即 1/0 同旧系统），漏配则 deleteById 静默变物理 DELETE。
+  3. **运行时验证入收口矩阵**：1b Task 17 需补——插入后 create_time/update_time/deleted 落值、`deleteById` 产生 `UPDATE ... SET deleted=1`、version 冲突抛 OptimisticLockerException（Testcontainers 或模块联测冒烟）。
+- MP handler 单测延期理由成立（TableInfoHelper 脚手架可测但现在只断言 no-op）——并入上面第 3 条运行时验证。
 
 ## Task 5 决策留痕（后续任务遵守）
 

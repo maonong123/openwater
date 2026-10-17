@@ -416,7 +416,7 @@ public class SecurityConfig {
 - Modify: `starter-data/pom.xml`（dependencies：mybatis-plus-spring-boot3-starter、openwater-common）
 - Create: `.../org/openwater/data/config/MybatisPlusConfig.java` ← port 自 `water-common/.../config/MybatisPlusConfig.java`
 - Create: `.../org/openwater/data/config/MyMetaObjectHandler.java` ← port 自 `water-common/.../config/MyMetaObjectHandler.java`
-- (审计填充/逻辑删除/乐观锁均随旧配置生效——Phase 1b 的 DDL 落这些列)
+- (注意：MyMetaObjectHandler 只对实体上带 `@TableField(fill=...)` 的字段生效——新 BaseEntity 是纯 POJO 无注解，所以本 starter 落地后 handler 为"接线就绪待激活"状态。激活口径由 Phase 1b Task 4 落实：实体层 @TableField(fill)/@TableLogic/@Version；逻辑删除还需全局配置——1b Task 2 的 server yml 已补 `mybatis-plus.global-config.db-config.logic-delete-field`；运行时验证入 1b Task 8。Phase 1b DDL 落这些列。)
 
 - [ ] **Step 1: port + 包替换 + 删除类内对 Kafka/Feign 的残引（应无）**
 - [ ] **Step 2: 编译** `mvn -pl framework/starter-data -am package`
