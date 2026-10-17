@@ -9,7 +9,7 @@
   <description>Open-source water utility billing &amp; customer-service platform (模块化单体).</description>
 
   <properties>
-    <java.version>17</java.version>
+    <maven.compiler.release>17</maven.compiler.release><!-- release 优先于 source/target；java.version 属性仅 starter-parent 约定才消费，勿误用 -->
     <maven.compiler.source>17</maven.compiler.source>
     <maven.compiler.target>17</maven.compiler.target>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -38,7 +38,8 @@
       <dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-jackson</artifactId><version>${jjwt.version}</version><scope>runtime</scope></dependency>
       <dependency><groupId>com.github.xiaoymin</groupId><artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId><version>${knife4j.version}</version></dependency>
       <dependency><groupId>cn.hutool</groupId><artifactId>hutool-core</artifactId><version>${hutool.version}</version></dependency>
-      <dependency><groupId>com.xuxueli</groupId><artifactId>xxl-job-core</artifactId><version>${xxl-job.version}</version><scope>provided</scope></dependency>
+      <dependency><groupId>cn.hutool</groupId><artifactId>hutool-json</artifactId><version>${hutool.version}</version></dependency><!-- 旧代码 SysLogAspect 等用到 JSONUtil；OperLogAspect 若走 Jackson 则不依赖它 -->
+      <dependency><groupId>com.xuxueli</groupId><artifactId>xxl-job-core</artifactId><version>${xxl-job.version}</version><scope>provided</scope></dependency><!-- provided=默认关闭 XXL-Job；Phase ④ 启用执行器时需改 compile 并单测，否则 fat jar 缺类 NoClassDefFoundError -->
       <!-- 内部模块（供下游依赖声明使用） -->
       <dependency><groupId>org.openwater</groupId><artifactId>openwater-common</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-web</artifactId><version>${project.version}</version></dependency>

@@ -494,7 +494,7 @@ public class SchedulingConfig {
   <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-validation</artifactId></dependency>
 </dependencies>
 <build><plugins>
-  <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId>
+  <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId><version>${spring-boot.version}</version><!-- dependencyManagement 的 BOM import 不携带 pluginManagement，插件必须显式给版本 -->
     <executions><execution><goals><goal>repackage</goal></goals></execution></executions>
     <configuration><skip>false</skip></configuration>
   </plugin>
