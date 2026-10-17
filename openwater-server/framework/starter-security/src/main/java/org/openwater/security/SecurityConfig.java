@@ -1,6 +1,5 @@
 package org.openwater.security;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,12 +21,10 @@ import java.util.List;
 @Configuration
 @EnableMethodSecurity
 @EnableConfigurationProperties(JwtProperties.class)
-@RequiredArgsConstructor
 public class SecurityConfig {
 
-    private final JwtUtil jwtUtil;
-    private final StringRedisTemplate redisTemplate;
-
+    // 评审 follow-up：不持有 JwtUtil/redisTemplate 字段（构造注入会产生 SecurityConfig↔JwtUtilBean 自引用循环，
+    // 启动时 BeanCurrentlyInCreationException）；二者由 securityFilterChain 方法参数注入。
     @Bean
     public JwtUtil jwtUtil(JwtProperties props) { return new JwtUtil(props); }
 
@@ -46,7 +43,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtUtil jwtUtil, StringRedisTemplate redisTemplate) throws Exception {
         http.csrf(c -> c.disable())
             .cors(c -> c.configurationSource(corsConfigurationSource()))
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
