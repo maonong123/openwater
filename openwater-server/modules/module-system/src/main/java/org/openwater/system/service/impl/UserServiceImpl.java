@@ -38,8 +38,10 @@ import java.util.List;
  *       （申报 new-open：旧删除端点不存在，先见 Kimi 平移保护语义）；</li>
  *   <li>R35：重置密码接 newPassword（旧管理员流程是固定值重置无 oldPassword；
  *       ≥6 位长度 = 旧自改密码最小长度策略平移），BCrypt 编码后 updateById；</li>
- *   <li>乐观锁：update/reset 均<b>先 selectById 载实体（带 version）</b>再 updateById
- *       —— wrapper-only update 不带锁（starter-data 事实源）；</li>
+ *   <li>乐观锁分口径：update = <b>先 selectById 载实体（带 version）</b>再 updateById
+ *       （乐观锁生效；wrapper-only update 不带锁，starter-data 事实源）；reset =
+ *       存在性 selectById + fresh-entity updateById（无 version，旧 port 惯用法
+ *       last-write-wins，无锁）；</li>
  *   <li>create 不携带 roleIds（旧 port 无此入参，R30 沿旧语义申报）。</li>
  * </ul>
  */
