@@ -8,5 +8,49 @@
     <relativePath>../../pom.xml</relativePath>
   </parent>
   <artifactId>openwater-starter-cache</artifactId>
-  <!-- filled in Task N -->
+  <name>openwater-starter-cache</name>
+  <description>缓存启动器：Redis 连接、JSON 序列化 RedisTemplate、Redisson 客户端与 @RedisLock 分布式锁切面</description>
+
+  <dependencies>
+    <!-- Spring Data Redis（RedisTemplate 序列化配置用；版本由 SB BOM 管理；starter-security 亦引入 data-redis 属已知重复，待评审收敛） -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-redis</artifactId>
+    </dependency>
+    <!-- Redisson（RedissonClient 单机配置与 @RedisLock 锁切面；版本由根 POM dependencyManagement 管理） -->
+    <dependency>
+      <groupId>org.redisson</groupId>
+      <artifactId>redisson-spring-boot-starter</artifactId>
+    </dependency>
+    <!-- AspectJ（@RedisLock 的 @Around 切面；版本由 SB BOM 管理） -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-aop</artifactId>
+    </dependency>
+    <!--
+      Jackson JSR-310（RedisConfig 注册 JavaTimeModule 于 LocalDateTime 等；版本由 SB BOM 管理）。
+      偏差说明：旧 water-common 的 jsr310 由 web starter 传递引入，本模块无 web 故显式声明，无语义变化。
+    -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.datatype</groupId>
+      <artifactId>jackson-datatype-jsr310</artifactId>
+    </dependency>
+    <!-- 内部模块（版本由根 POM dependencyManagement 管理；切面使用 RedisKeyConstants/BusinessException/ResultCode） -->
+    <dependency>
+      <groupId>org.openwater</groupId>
+      <artifactId>openwater-common</artifactId>
+    </dependency>
+    <!-- Lombok（@RequiredArgsConstructor/@Slf4j） -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- 测试 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
 </project>
