@@ -22,7 +22,8 @@ import static org.mockito.Mockito.when;
 
 /**
  * @RedisLock 切面护栏测试：不依赖真实 Redis（mock RedissonClient/RLock），经 AspectJProxyFactory 走真实代理调用。
- * SpEL key 用常量表达式，避免依赖 -parameters 编译参数（Spring 6.1 已移除字节码局变量表发现器，父 POM 未开 -parameters）。
+ * SpEL key 用常量表达式属历史：初版编写时父 POM 未开 -parameters（Spring 6.1 已移除字节码局变量表发现器）；
+ * 现根 POM 已补 maven.compiler.parameters=true（commit 9dab3db），#paramSpEL 风格可用，新用例不再受限。
  */
 class RedisLockAspectTest {
 
@@ -43,6 +44,11 @@ class RedisLockAspectTest {
         @RedisLock(key = "'x'")
         String defaultLock() {
             return "ok";
+        }
+
+        @RedisLock(key = "'abc'", prefix = "boom")
+        String boom() {
+            throw new IllegalStateException("boom");
         }
     }
 
@@ -78,6 +84,26 @@ class RedisLockAspectTest {
 
         assertTrue(target.invoked, "抢锁成功后目标方法应被执行");
         verify(client).getLock("water:lock:demo:abc");
+        verify(rLock).tryLock(0L, 5L, TimeUnit.SECONDS);
+        verify(rLock).unlock();
+    }
+
+    @Test
+    void unlockInFinallyWhenTargetThrows() throws Exception {
+        RLock rLock = mock(RLock.class);
+        when(rLock.tryLock(anyLong(), anyLong(), eq(TimeUnit.SECONDS))).thenReturn(true);
+        when(rLock.isHeldByCurrentThread()).thenReturn(true);
+        RedissonClient client = mock(RedissonClient.class);
+        when(client.getLock("water:lock:boom:abc")).thenReturn(rLock);
+
+        AspectJProxyFactory factory = new AspectJProxyFactory(new Target());
+        factory.addAspect(new RedisLockAspect(client));
+        Target boomProxy = factory.getProxy();
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, boomProxy::boom,
+                "业务异常应原样抛出，不被吞掉或二次包装");
+        assertEquals("boom", ex.getMessage(), "异常不用换包装");
+        verify(client).getLock("water:lock:boom:abc");
         verify(rLock).tryLock(0L, 5L, TimeUnit.SECONDS);
         verify(rLock).unlock();
     }
@@ -120,10 +146,9 @@ class RedisLockAspectTest {
 
     @Test
     void nullSpelKeyThrowsFailedBeforeTryLock() throws Exception {
+        // null-SpEL 在解析阶段抛 FAILED，先于 getLock/tryLock —— 此处用 verify-never 固化该顺序
         RLock rLock = mock(RLock.class);
-        when(rLock.isHeldByCurrentThread()).thenReturn(false);
         RedissonClient client = mock(RedissonClient.class);
-        when(client.getLock("water:lock:trade:null")).thenReturn(rLock);
 
         AspectJProxyFactory factory = new AspectJProxyFactory(new NullKeyTarget());
         factory.addAspect(new RedisLockAspect(client));
@@ -131,6 +156,7 @@ class RedisLockAspectTest {
         NullKeyTarget proxy = factory.getProxy();
         BusinessException ex = assertThrows(BusinessException.class, proxy::trade);
         assertEquals(ResultCode.FAILED.getCode(), ex.getCode());
+        verify(client, never()).getLock(any(String.class));
         verify(rLock, never()).tryLock(anyLong(), anyLong(), any(TimeUnit.class));
     }
 }
