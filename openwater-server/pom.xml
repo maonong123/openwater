@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.openwater</groupId>
+  <artifactId>openwater-parent</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>OpenWater</name>
+  <description>Open-source water utility billing &amp; customer-service platform (模块化单体).</description>
+
+  <properties>
+    <java.version>17</java.version>
+    <maven.compiler.source>17</maven.compiler.source>
+    <maven.compiler.target>17</maven.compiler.target>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <spring-boot.version>3.2.10</spring-boot.version>
+    <mybatis-plus.version>3.5.7</mybatis-plus.version>
+    <redisson.version>3.27.2</redisson.version>
+    <jjwt.version>0.12.6</jjwt.version>
+    <knife4j.version>4.5.0</knife4j.version>
+    <hutool.version>5.8.32</hutool.version>
+    <xxl-job.version>2.4.1</xxl-job.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-dependencies</artifactId>
+        <version>${spring-boot.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency><groupId>com.baomidou</groupId><artifactId>mybatis-plus-spring-boot3-starter</artifactId><version>${mybatis-plus.version}</version></dependency>
+      <dependency><groupId>org.redisson</groupId><artifactId>redisson-spring-boot-starter</artifactId><version>${redisson.version}</version></dependency>
+      <dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-api</artifactId><version>${jjwt.version}</version></dependency>
+      <dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-impl</artifactId><version>${jjwt.version}</version><scope>runtime</scope></dependency>
+      <dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-jackson</artifactId><version>${jjwt.version}</version><scope>runtime</scope></dependency>
+      <dependency><groupId>com.github.xiaoymin</groupId><artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId><version>${knife4j.version}</version></dependency>
+      <dependency><groupId>cn.hutool</groupId><artifactId>hutool-core</artifactId><version>${hutool.version}</version></dependency>
+      <dependency><groupId>com.xuxueli</groupId><artifactId>xxl-job-core</artifactId><version>${xxl-job.version}</version><scope>provided</scope></dependency>
+      <!-- 内部模块（供下游依赖声明使用） -->
+      <dependency><groupId>org.openwater</groupId><artifactId>openwater-common</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-web</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-security</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-data</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-cache</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-job</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-mq</artifactId><version>${project.version}</version></dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <modules>
+    <module>framework/openwater-common</module>
+    <module>framework/starter-web</module>
+    <module>framework/starter-security</module>
+    <module>framework/starter-data</module>
+    <module>framework/starter-cache</module>
+    <module>framework/starter-job</module>
+    <module>framework/starter-mq</module>
+    <module>server</module>
+  </modules>
+  <!-- Phase 1b 在此处追加 <module>modules/module-system</module> -->
+</project>
