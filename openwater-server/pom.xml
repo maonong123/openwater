@@ -10,6 +10,7 @@
 
   <properties>
     <maven.compiler.release>17</maven.compiler.release><!-- release 优先于 source/target；java.version 属性仅 starter-parent 约定才消费，勿误用 -->
+    <maven.compiler.parameters>true</maven.compiler.parameters><!-- -parameters：Spring 6.1 起移除局部变量表参数名发现，SpEL #param 与 @RequestParam 按名绑定必需（旧平台根 POM 同配置） -->
     <maven.compiler.source>17</maven.compiler.source>
     <maven.compiler.target>17</maven.compiler.target>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
