@@ -22,5 +22,11 @@
       <groupId>org.openwater</groupId>
       <artifactId>openwater-common</artifactId>
     </dependency>
+    <!-- 测试（Step 0：本模块首次落地单测；版本由 SB BOM 管理） -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 </project>
