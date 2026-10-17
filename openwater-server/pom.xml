@@ -49,6 +49,8 @@
       <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-cache</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-job</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-mq</artifactId><version>${project.version}</version></dependency>
+      <!-- 内部模块（供下游依赖声明使用）：module-system 随 R26 捎带纳入 server 依赖;缺此行则 server 的无版本兄弟风格声明无法解析 -->
+      <dependency><groupId>org.openwater</groupId><artifactId>openwater-module-system</artifactId><version>${project.version}</version></dependency>
     </dependencies>
   </dependencyManagement>
 
