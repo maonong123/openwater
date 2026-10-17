@@ -24,4 +24,4 @@ openwater:
   jwt:
     secret: ${WATER_JWT_SECRET}
 logging.level.org.openwater: INFO
-management.endpoints.web.exposure.include: health,info
+management.endpoints.web.exposure.include: health   # info 无构建元数据且未放行白名单，暴露即 403 矛盾面（评审 follow-up）
