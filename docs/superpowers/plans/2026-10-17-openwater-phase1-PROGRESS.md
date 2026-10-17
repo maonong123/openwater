@@ -15,13 +15,17 @@
 | 7 | starter-mq / starter-job | ✅ 完成（spec✅ / quality✅ Ready=Yes；零代码缺陷） | `fc8293e` |
 | 8 | server 启动模块（env 必填 yml + spring-boot-maven-plugin 带版本——plan 已修正） | ✅ 完成（spec✅ / quality✅ 复审 Approved；fixup `4bdfded`） | `904881f`+`4bdfded` |
 | 9 | docker-compose 极简化（MySQL+Redis）+ 冒烟 health UP（MYSQL_ROOT_PASSWORD 必填） | ✅ 完成（spec✅ / quality✅ 复审 Approved；实测 UP + 403 安全链证据） | `1f36de8`+`b6a09cd` |
-| 10~17 | module-system（Flyway V1/V2、实体、Mapper、登录+auth、@ss.hasPermi+CRUD、收口矩阵） | Task 10 ✅（spec✅/quality✅ Ready）；Task 11 #2 Flyway V1 ✅ `bf07348`（spec✅/quality✅ Ready=Yes）；12~17 ⏳ | Plan B #1：`f2d6f8a` |
+| 10~17 | module-system（Flyway V1/V2、实体、Mapper、登录+auth、@ss.hasPermi+CRUD、收口矩阵） | Task 10 ✅ `f2d6f8a`；Task 11 #2 Flyway ✅ `bf07348`；Task 12 #3 Seed ✅ `b32d3b2`（spec✅/quality✅ Ready=Yes；58 绿+10模块 verify）；13~17 ⏳ | Plan B：见下 |
 
 ## Plan B 决策留痕（逐任务追加）
 
 - **Task 10（#1 接线，`f2d6f8a`）**：spec 16/16 独立核验 ✅；quality Ready=Yes。**已实证并回写 plan**：`modules/module-system` 距根 POM 两级，`<relativePath>../../pom.xml</relativePath>` 必须放在 `<parent>` 块内（缺省 parent 解析 FATAL；plan 模板原来根本没写）。Minor 顺手修（本会话 commit）：占位注释具体化为 Task 3 提示（starter-test test scope——starter-test 不可传递，Task 3 登录测试需显式加）；description 改中文领起（对齐 7 兄弟）。
 - **⚠️ Plan B 结构缺口（登记，Task 7 一并处理）**：plan Task 8 冒烟矩阵要求 `java -jar server/…jar` 跑通 `/api/system/auth/**`，但 plan 任何任务都没在 **server pom** 里加 `openwater-module-system` 依赖——缺它 Task 8 必全 404。回写 plan Task 8 Files：由 Task 7 执行时捎带 server pom 增加该依赖（+ Feynman 验证 reactor 依赖方向 server→module-*）。
 - **Task 11（#2 Flyway V1，`bf07348`）**：spec✅ 14 项（plan SQL 逐行 0 diff；flyway 两依赖无版本；yml 物理合并保住 spring 全部键 + 文件尾顶层 mybatis-plus 块；运行时三断言 A 首启 applied 1 migration / B 10 表+history success=1 / C 二次启动 up to date 幂等复证）；quality Ready=Yes（无 Critical/Important）。质量要点：跨 6 张软删表基列逐列一致；ENGINE/CHARSET 逐表自包含声明（对 collation_server 差异免疫）；HEX 验证注释无 mojibake；Flyway 9.22.3 由 SB BOM；无 baseline 行（全新库路径正确）。**Minor 归档（各自去向）**：① `idx_sys_user_dept(dept_id)` 缺失 → 攒 V1.1 批补；② menu visible/status 双开关无注释 → Task 4 SysMenu javadoc（或 V1.1 补列注释）；③ uk×软删交互口径（停用≠删除、软删后同名不复用）→ Task 4 用户/角色 service 注释成文；④ `baseline-on-migrate: true` 的 dump-恢复休眠语义 → V2 落地/首 release 前重判（当前零实害）；⑤ (dict_type,value) 应用层查重 → Task 4 字典逻辑；⑥ 运行时推理：Flyway initializer 单例期先于一切业务 mapper 首查——**未来启动期 DB 访问必须显式 `@DependsOnDatabaseInitialization`**（全仓 @PostConstruct 仅 SecretValidator，无 DB 访问）。环境事实：openwater 库现含 10 表（9 业务+history）。
+
+- **Task 12（#3 Seed，`b32d3b2`）**：spec✅（V2 与 plan 51/53 行逐字、两哈希归一化相等、`<HASH_` 零残留；唯一偏差=V2:49 注释因规格自含 `<HASH_` 字面量与硬性"零残留"矛盾而改写，内容更优）；quality Ready=Yes——独立沙库验证 7 项计数 + operator 18 行逐行清单（resetPassword 未误伤）+ `BCrypt.checkpw` 交叉复核（admin↔admin123=行, operator↔123456=行、互斥）+ fat jar 端到端首启 2 migrations + 二次启动校验不重放；`mvn clean verify` 10/10 模块 58 测试全绿（printer @Disabled skip）。
+- **⚠️ V2 冻结裁定**：V2__seed.sql 已应用到开发库——**与 V1 同受冻结原则**（编辑已应用迁移=checksum 失效）。质量评审 5 条 Minor 的去向：① `t_sys_user_role` 无列清单 INSERT → V1.1 批改不可行（V1/V2 均冻结）→ 登记为 V3+ 新风格约定；② 种子小 ID 保留段约定（1001–5002 低值段，业务走雪花 ASSIGN_ID）→ V3+ migration 头注释成文；③ PasswordHashPrinter javadoc "本类标 @Disabled" 措辞与实际方法级注解不符 → 登记顺手项（前知晓即可）；④ `*:delete` 尾缀约定对未来 `*:batchDelete` 失效 → V3+ 菜单约定沿用尾缀；⑤ README 默认账号提醒 + admin 强改密流 → 开源打磨批（改密/锁定属 Task 6 范围）。
+- **运营 runbook 登记**：① compose 用 `-f/--project-directory` 时必须显式 `--env-file openwater-server/deploy/.env`（v2.x quirk）；② reactor 定向测试须 `-Dsurefire.failIfNoSpecifiedTests=false`；③ starter-test 不可传递——新模块写测试必须显式声明（module-system pom 已加）。
 
 ## Plan A Gate（验收，2026-10-17）
 
