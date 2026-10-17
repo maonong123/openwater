@@ -19,6 +19,17 @@
     <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-data</artifactId></dependency>
     <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-cache</artifactId></dependency>
     <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-mq</artifactId></dependency>
+    <!--
+      Lombok（@Data/@EqualsAndHashCode 等实体注解）。
+      偏差说明：plan §Task 4 文件清单未列 lombok，但 MpBaseEntity 与 9 张表层实体均使用
+      lombok 注解，缺它编译失败，机械延续 common/web/security/cache/mq 既有定例
+      （provided 只参与编译；common 的 lombok 不可传递，故本 pom 须自行声明）。
+    -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <scope>provided</scope>
+    </dependency>
     <!-- 测试（test scope）：starter-test 不可传递，登录测试等首个消费者须得显式依赖；版本由 SB BOM 管 -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
