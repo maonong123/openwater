@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -114,5 +115,17 @@ class JwtAuthenticationFilterTest {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         assertEquals(42L, authentication.getPrincipal());
         assertTrue(authentication.getAuthorities().isEmpty());
+    }
+
+    @Test
+    void redisFailureOnBlacklistCheckShouldFailClosedAndProceedChain() throws Exception {
+        String token = jwtUtil.sign(42L, "zhangsan", List.of("admin"));
+        when(redisTemplate.hasKey(anyString())).thenThrow(new DataAccessResourceFailureException("redis down"));
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(bearer(token), new MockHttpServletResponse(), chain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication()); // fail-closed：按拒绝处理
+        assertNotNull(chain.getRequest());
     }
 }
