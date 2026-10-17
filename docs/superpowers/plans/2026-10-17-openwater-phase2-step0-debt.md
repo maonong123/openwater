@@ -503,6 +503,93 @@ git commit -m "feat(security): 401/403 JSON 出口 (JsonAuthEntryPoint/JsonAcces
 
 - [ ] **Step 6: PROGRESS 留痕**，docs commit。
 
+#### Task 3 增补 B 批（Task 2 quality 评审 M2/M3/M4/S1/S3 收口，控制者裁定：随 Task 3 同轮实现）
+
+**Files（B 批）：**
+- Modify: `framework/starter-web/src/main/java/org/openwater/web/advice/GlobalExceptionHandler.java`
+- Modify: `framework/starter-web/src/test/java/org/openwater/web/advice/GlobalExceptionHandlerTest.java`
+
+**B1: rethrow handler（插在 `handleMethodNotSupported` 与 `handleException` 之间）**
+
+```java
+    @ExceptionHandler(AccessDeniedException.class)
+    public void rethrowAccessDenied(AccessDeniedException e) throws AccessDeniedException {
+        // Task 2 quality M2：@ss.hasPermi / @PreAuthorize 拒绝抛出的 AccessDeniedException
+        // 发生在方法拦截器（DispatcherServlet 内部），不走 Security 过滤链
+        // ExceptionTranslationFilter——原样 rethrow 交还过滤器链 → JsonAccessDeniedHandler
+        // （403 JSON）。resolver 不消费该异常（方法自身抛出）即向上传播。
+        throw e;
+    }
+```
+
+新增 import：`org.springframework.security.access.AccessDeniedException`。
+
+**B2: httpStatusOf 改包级可见（S1 守卫直测前提）**
+
+`private static int httpStatusOf` → `static int httpStatusOf`（javadoc 同句加「包级可见=测试守卫直测」）。
+
+**B3: 测试增补（GlobalExceptionHandlerTest 末尾追加 + 强化首 case）**
+
+import 增补：`org.springframework.security.access.AccessDeniedException`、
+static `org.junit.jupiter.api.Assertions.assertThrows`。
+
+```java
+    @Test
+    @DisplayName("IllegalArgumentException -> HTTP 400 + code=400（M3 收口）")
+    void illegalArgumentMapsTo400() {
+        ResponseEntity<Result<Void>> resp =
+                handler.handleIllegalArgument(new IllegalArgumentException("非法参数"));
+        assertEquals(400, resp.getStatusCode().value());
+        assertEquals(ResultCode.VALIDATE_FAILED.getCode(), resp.getBody().getCode());
+        assertEquals("非法参数", resp.getBody().getMessage());
+    }
+
+    @Test
+    @DisplayName("AccessDeniedException 经 advice 原样上抛（M2：交还 security 链裁 403 JSON）")
+    void accessDeniedRethrownUnmodified() {
+        AccessDeniedException denied = new AccessDeniedException("no");
+        assertThrows(AccessDeniedException.class, () -> handler.rethrowAccessDenied(denied));
+    }
+
+    @Test
+    @DisplayName("校验失败无 fieldError -> 兜底 VALIDATE_FAILED 默认文案（M4）")
+    void validationWithoutFieldErrorFallsBackToDefaultMessage() {
+        BeanPropertyBindingResult br = new BeanPropertyBindingResult(new Object(), "req");
+        ResponseEntity<Result<Void>> resp = handler.handleValidException(new BindException(br));
+        assertEquals(400, resp.getStatusCode().value());
+        assertEquals(ResultCode.VALIDATE_FAILED.getMessage(), resp.getBody().getMessage());
+    }
+
+    @Test
+    @DisplayName("守卫（S1）：协议级 ResultCode 恒同码 / 业务级恒 200，防新增枚举静默漂移")
+    void protocolLevelGuardNeverDrifts() {
+        ResultCode[] protocolCodes = {ResultCode.VALIDATE_FAILED, ResultCode.UNAUTHORIZED,
+                ResultCode.FORBIDDEN, ResultCode.NOT_FOUND, ResultCode.DATA_ALREADY_EXISTS,
+                ResultCode.TOO_MANY_REQUESTS};
+        for (ResultCode rc : protocolCodes) {
+            assertEquals(rc.getCode(), handler.httpStatusOf(rc.getCode()), rc.name());
+        }
+        // 业务级采样：资金/通用业务码必须保持 HTTP 200（D-S0-1 口径，Step 2 S4 无涉）
+        assertEquals(200, handler.httpStatusOf(ResultCode.FAILED.getCode()));
+        assertEquals(200, handler.httpStatusOf(ResultCode.PAYMENT_FAILED.getCode()));
+    }
+```
+
+**B4: 强化首 case（S3）**——`protocolLevelCodesMapToSameHttpStatus` 的六条断言各补一行 body code 校验（`assertEquals(<码>, resp.getBody().getCode())`；实现时将每次 handler 调用收窄为局部变量）。
+
+**B5: commit 与验证**
+
+- `mvn test -pl framework/starter-web -am -q` → 全绿（9 case = 5 + 4）。
+- 定点 commit（B 批恰 2 文件 + 无 docs）：
+
+```powershell
+git add openwater-server/framework/starter-web/src/main/java/org/openwater/web/advice/GlobalExceptionHandler.java openwater-server/framework/starter-web/src/test/java/org/openwater/web/advice/GlobalExceptionHandlerTest.java
+git status --short
+git commit -m "test(starter-web): AccessDeniedException rethrow (M2) + IllegalArgument/兜底/守卫 case (M3/M4/S1/S3)"
+```
+
+PROGRESS 留痕与 Task 3 A 批合并为一个 docs commit（段名 `## Phase ② Step 0 Task 3 决策留痕（401/403 JSON 出口 + rethrow，<hashA> + <hashB>`）`）。
+
 ---
 
 ### Task 4: starter-data——updateFill 无条件覆填 updateTime + 单测
@@ -1061,7 +1148,7 @@ git commit -m "fix(system): dict patch hasText 口径(M-3) + TreeBuilder 单测 
 
 - [ ] **Step 1: `mvn clean verify`（openwater-server 根目录）**
 
-预期：BUILD SUCCESS，10/10 模块；测试 **95/95**（common 33 / starter-security 20 / starter-cache 7 / starter-web 5 / starter-data 3 / module-system 27；starter-job/starter-mq/server 0）。
+预期：BUILD SUCCESS，10/10 模块；测试 **99/99**（common 33 / starter-security 20 / starter-cache 7 / starter-web 9 / starter-data 3 / module-system 27；starter-job/starter-mq/server 0）。
 
 - [ ] **Step 2: 启动应用（Task 1 Step 3 同一管道），运行级分型矩阵**
 
@@ -1130,6 +1217,7 @@ docker exec ... "SELECT update_time, version FROM t_sys_dict WHERE id=<id>;"
 | MenuType JSON 数字通道 | T13 ① | **关**（name 通道已定，@JsonValue 不引入） |
 | PasswordHashPrinter javadoc 措辞 | T15 Minor③ | **关**（无消费面，登记即可） |
 | XFF 网关口径 | T15 M7 | **关-延**（Roadmap：网关部署期复核） |
+| HTTP 协议面补齐（HttpMessageNotReadable→400 / MethodArgumentTypeMismatch→400 / HttpMediaTypeNotSupported→415 / NoResourceFound→404） | T2 quality S4 | **延**（→ Phase ② Step 2/6 web 集成前收口） |
 
 - [ ] **Step 6: plan 文件 checkbox 逐项勾选 + 定点 commit**
 
