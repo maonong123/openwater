@@ -11,7 +11,10 @@ spring:
     host: ${REDIS_HOST:localhost}
     port: ${REDIS_PORT:6379}
     password: ${REDIS_PASSWORD:}
-  flyway.enabled: false   # Phase 1b 打开
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
   jackson.time-zone: Asia/Shanghai
 springdoc:
   api-docs:
@@ -25,3 +28,9 @@ openwater:
     secret: ${WATER_JWT_SECRET}
 logging.level.org.openwater: INFO
 management.endpoints.web.exposure.include: health   # info 无构建元数据且未放行白名单，暴露即 403 矛盾面（评审 follow-up）
+mybatis-plus:
+  global-config:
+    db-config:
+      logic-delete-field: deleted     # 与旧系统各服务 yml 同款口径；实体 @TableLogic 由 Task 4 落
+      logic-delete-value: 1
+      logic-not-delete-value: 0
