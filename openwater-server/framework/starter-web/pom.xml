@@ -8,5 +8,35 @@
     <relativePath>../../pom.xml</relativePath>
   </parent>
   <artifactId>openwater-starter-web</artifactId>
-  <!-- filled in Task N -->
+  <name>openwater-starter-web</name>
+  <description>Web 启动器：Spring MVC、Jackson Long→String 序列化定制、全局异常处理、Knife4j/OpenAPI</description>
+
+  <dependencies>
+    <!-- Spring MVC（含 spring-web/mvc 与 starter-json/jackson；版本由 SB BOM 管理） -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <!-- Jackson（JacksonConfig 直接使用 ToStringSerializer；版本由 SB BOM 管理） -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
+    <!-- Knife4j / OpenAPI（OpenApiConfig 使用 io.swagger.v3.oas.models；版本由根 POM dependencyManagement 管理） -->
+    <dependency>
+      <groupId>com.github.xiaoymin</groupId>
+      <artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
+    </dependency>
+    <!-- 内部模块（版本由根 POM dependencyManagement 管理） -->
+    <dependency>
+      <groupId>org.openwater</groupId>
+      <artifactId>openwater-common</artifactId>
+    </dependency>
+    <!-- Lombok（GlobalExceptionHandler @Slf4j） -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
 </project>
