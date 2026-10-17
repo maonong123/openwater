@@ -34,7 +34,14 @@
 - **记录决策**：① SysOperLog 一并新建（plan 清单漏列，Task 4 收口后 9/9 表全有实体）；② t_sys_user_role/t_sys_role_menu DDL 实为联合主键两列无基列 → 两实体平铺纯 POJO 无 @TableId（**Task 5 mapper 必须显式 SQL，禁依赖 byId 系**）；③ plan §Task 4 投影清单漏 SysMenu.status（DDL 有列）→ 按 DDL 补齐；投影清单例举的旧字段 `old_company_level` 实为旧实体 `companyCode` → **口径：列真相一律以 V1 DDL 为准**；④ 本任务零新增测试（纯数据类无行为，理由留痕，58 基线维持）。
 - **⚠️ 下游交代（执行时回收）**：① MenuType JSON 契约未定：Boot 3.2 Jackson 默认序列化 name（"DIR"/"MENU"/"BUTTON"），DB 侧 @EnumValue 落 1/2/3，V2 种子字典 menu_type 值为 '1'/'2'/'3' → **Task 15/16 定契**（推荐 name 通道；需数字则 MenuType 加 @JsonValue 一行）；② @Version 静默降级：entity.version 为 null 的 update 无锁化 → **Task 5/16 成文「乐观锁必须先查载 version，wrapper-only 更新无效」**；③ SysLoginLog.success 插入必须显式赋值（DDL 无 DEFAULT，实体 javadoc 已成文）→ **Task 6 登录链路必传**；④ t_sys_dict.value 近保留字前瞻（本实例非严格模式无碍，Task 7+ 若报错加 @TableField 反引号）；⑤ Minor×2 登记：子实体 toString 不含基类 5 列（可选 @ToString(callSuper=true)，Task 16 顺手）、5 子实体未显式 serialVersionUID（无 JDK 序列化消费面，登记）。
 
-## Plan A Gate（验收，2026-10-17）
+## Task 14 决策留痕（Plan B #5 mappers，`ee80e5e`）
+
+- **三段式闭环**：spec✅（9 文件精确 add 全为 create mode；SysMenuMapper SQL 与 plan §Task 5 样例逐字 0 差；selectByUsername `username = #{username}` 与 R9 模板空格差异为 cosmetic 登记；plan Step1「如上九包 Mapper」疑为「九个」笔误，按语义执行）；quality Ready=Yes（0 Critical / 4 Important 全下游 / 3 Minor；`mvn clean verify` 10/10 模块 58 测试全绿零回归）。9 接口零 XML、零 Spring 注解（@MapperScan 覆盖）。
+- **运行时实证（quality 用真实 MP 3.5.7 管线探针）**：两无主键实体 Mapper 的 byId 系 mapped statement **根本不注册**（调用即 IllegalArgumentException——比坏 SQL 更安全）；insert 全参 `INSERT INTO t_sys_user_role (user_id, role_id)` 合法；注册期每实体 2 条 MP WARN 属预期噪声（logback 勿当异常告警）；MybatisConfiguration 默认 mapUnderscoreToCamelCase=true（javap 字节码 + 运行时探针双证）→ `SELECT *` 到实体的驼峰映射成立。
+- **R9 fallback 落定**：旧仓 SysUserMapper（water-service-user / water-data-center 两处，加全仓 byUsername grep 0 命中）均为空壳 → 预授权新建 `selectByUsername`（`SELECT * FROM t_sys_user WHERE username = #{username} AND deleted = 0`），Task 15 登录用。
+- **⚠️ 下游交代（执行时回收）**：① 自定义 @Select **不走 @TableLogic 自动注入**——deleted=0 必须手写，Task 6/7 续写 SQL 严禁「优化」掉该条件；② selectByUsername 返回实体含 password（SELECT *）→ **Task 15/16 必须 DTO/脱敏出口，禁实体直通 JSON**；③ ORDER BY m.sort 全局排序非树内 + seed sort 平局 → 菜单树 Task 16 Service 按 parent 自排；④ perm 空串穿透 IS NOT NULL（当前 seed 零空串，维护期风险）→ Task 16 hasPermi 拼装补过滤；⑤ 关联表 insert 必两列齐填（欠参由 DB NOT NULL 兜底报错）；⑥ 两复合主键 Mapper 上 byId 系禁用（编译过、运行时炸）→ Task 6/7 service 代码 grep 检查无调用点；⑦ Minor：SysMenuMapper/SysUserMapper 契约风险最大却零 javadoc → Task 16 动工时补警告性 javadoc；⑧ 本任务零新增测试（纯接口声明无行为，理由留痕）。
+
+
 
 - `mvn -f openwater-server/pom.xml clean verify`：9/9 模块 BUILD SUCCESS（25.077s，repackage 行在位）。
 - `git log --grep "phase1a #"`：9 任务 16 commit（实现+fixup）全部在 master。
