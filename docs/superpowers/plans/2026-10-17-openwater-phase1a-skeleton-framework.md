@@ -255,7 +255,7 @@ public class JwtUtil {
 ```
 
 - Create: `.../org/openwater/security/SecretValidator.java` ← port 自 `water-common/.../security/SecretValidator.java`（密钥强度/必填校验，配置前缀同步改；把它注册为 `@Component` 对 both inner-secret & jwt secret 的校验在旧版已含逻辑——仅去掉内部密钥不再存在的分支）
-- Create: `.../org/openwater/security/JwtAuthenticationFilter.java`
+- Create: `.../org/openwater/security/JwtAuthenticationFilter.java`（评审 follow-up I-1/I-2：链路单一调用点 + Redis 故障可见性）
 
 ```java
 package org.openwater.security;
@@ -266,6 +266,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -275,6 +277,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.List;
 
+@Slf4j
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     public static final String BEARER = "Bearer ";
@@ -291,21 +294,32 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = auth.substring(BEARER.length());
             try {
                 Claims claims = jwtUtil.verify(token);
-                if (Boolean.TRUE.equals(redisTemplate.hasKey(BLACKLIST_PREFIX + token))) {
-                    chain.doFilter(req, resp);
-                    return;
+                try {
+                    if (Boolean.TRUE.equals(redisTemplate.hasKey(BLACKLIST_PREFIX + token))) {
+                        log.warn("[安全] 黑名单 token 请求，按匿名处理（不打印 token）");
+                    } else {
+                        setAuthentication(claims);
+                    }
+                } catch (DataAccessException e) {
+                    // Redis 故障：黑名单无法校验，fail-closed 不放行，但必须有日志可见性（评审 follow-up I-2）
+                    log.error("[安全] 黑名单校验 Redis 异常，按拒绝处理", e);
                 }
-                List<String> roles = claims.get("roles", List.class);
-                var authorities = (roles == null ? List.<String>of() : roles).stream()
-                    .map(r -> new SimpleGrantedAuthority("ROLE_" + r)).toList();
-                var authentication = new UsernamePasswordAuthenticationToken(
-                    Long.valueOf(claims.getSubject()), claims.get("username", String.class), authorities);
-                SecurityContextHolder.getContext().setAuthentication(authentication);
-            } catch (Exception ignored) {
-                // 无效 token 按匿名处理，由授权规则统一 401
+            } catch (Exception e) {
+                // 无效 token（篡改/过期/malformed/subject 异常）按匿名处理，由授权规则统一拒绝
+                log.debug("Bearer token 验证失败: {}", e.getClass().getSimpleName());
             }
         }
+        // 全程仅一处 chain 调用点（评审 follow-up I-1：防止黑名单命中路径链路二次执行）
         chain.doFilter(req, resp);
+    }
+
+    private void setAuthentication(Claims claims) {
+        List<String> roles = claims.get("roles", List.class);
+        var authorities = (roles == null ? List.<String>of() : roles).stream()
+            .map(r -> new SimpleGrantedAuthority("ROLE_" + r)).toList();
+        var authentication = new UsernamePasswordAuthenticationToken(
+            Long.valueOf(claims.getSubject()), claims.get("username", String.class), authorities);
+        SecurityContextHolder.getContext().setAuthentication(authentication);
     }
 }
 ```
@@ -375,7 +389,7 @@ public class SecurityConfig {
 }
 ```
 
-- Create: 测试 `src/test/java/org/openwater/security/JwtUtilTest.java`、`JwtAuthenticationFilterTest.java`（token 往返/篡改拒识/黑名单拒识/roles→authorities 映射；StringRedisTemplate 用 Mockito stub）
+- Create: 测试 `src/test/java/org/openwater/security/JwtUtilTest.java`、`JwtAuthenticationFilterTest.java`（token 往返/篡改拒识/黑名单拒识/roles→authorities 映射；StringRedisTemplate 用 Mockito stub）、`SecretValidatorTest.java`（null/blank 拒、<32 拒、历史弱默认/泄露值命中拒、正常 32+ 字符通过——评审 follow-up I-3）
 - [ ] **Step 1-4: 新建与 port 如上（port JwtUtil 旧文件仅保留作对照，新代码以上定稿）**
 - [ ] **Step 5: 测试** `mvn -pl framework/starter-security test`（预期：PASS）
 - [ ] **Step 6: Commit** `git commit -m "openwater: phase1a #4 starter-security (SS6+JWT/blacklist/cors)"`
