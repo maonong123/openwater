@@ -8,7 +8,7 @@
 |------|------|------|--------|
 | 1 | 骨架 + 根 POM | ✅ 完成（spec✅ / quality✅ Ready） | `91bc453` |
 | 2 | openwater-common 内核 port（Result/PageResult/BusinessException/枚举/Jackson雪花ID字符串 等） | ✅ 完成（spec✅ / quality✅ 复审 Approved） | `e4edfd5` + `0f84fa6` |
-| 3 | starter-web（web 骨架配置） | ⏳ 未开始 | — |
+| 3 | starter-web（Jackson 雪花ID→String + GlobalExceptionHandler + OpenAPI） | ✅ 完成（spec✅ / quality✅ 可合并） | `ce6b8fd` |
 | 4 | starter-security（SS6+JWT） | ⏳ 未开始 | — |
 | 5 | starter-cache | ⏳ 未开始 | — |
 | 6 | starter-data | ⏳ 未开始 | — |
@@ -24,6 +24,14 @@
 - ResultCode 的 1001/1002/1003 旧业务码保留为固定词汇表（避免破坏 1b 引用面）。
 - Redis key 字面量保留 `water:` 前缀（运行时语义不变），Phase 2 前统一做 `openwater:` 重命名决策。
 - 评审确认：ResultJson 静态 ObjectMapper 只读线程安全；与 Task 3 的 JacksonConfig Long→String 无冲突冗余。
+
+## Task 3 决策留痕（后续任务遵守）
+
+- port 类型等价红线达标：JacksonConfig/GlobalExceptionHandler 除 package/imports 外逐字等价；异常 4 分支（Business/校验/IllegalArgument/兜底）保留；Long.class+Long.TYPE 双 serializer 保留。
+- **评审 Important-1（已回写 plan Task 8）**：OpenWaterApplication 必须 `scanBasePackages = "org.openwater"`——裸 @SpringBootApplication 扫不到 starter 配置包（org.openwater.web 等），否则启动静默失效。Task 4/5/7 的配置类同受此保护。
+- **评审 Important-2（已回写 plan Task 8）**：springdoc/knife4j 文档暴露默认全关（SPRINGDOC_ENABLED/KNIFE4J_ENABLE env 门控），沿袭旧系统保守姿态；Task 4 SecurityConfig 对 /v3/api-docs、/doc.html 的 permitAll 与门控并存（关了自然 404/ CantReach）。
+- Minor 记录：日志 CRLF 伪造（Phase 2+ 结构化日志议题）；springdoc 文档 schema 里 Long 仍为 integer 文档与运行时不一致（Phase 2+ 可做 springdoc schema 定制）；OpenApiConfig version 硬编码 0.1.0（Phase 2+ 从 build 元数据推导）。
+- 方法论补强：reviewer 用 javap 实证 MethodArgumentNotValidException extends BindException 于 spring-web 6.1.13 仍成立（port 依据留痕）。
 
 ## 评审收尾修正记录（Task 1 follow-up）
 

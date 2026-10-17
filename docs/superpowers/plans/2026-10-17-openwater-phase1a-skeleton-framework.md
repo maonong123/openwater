@@ -509,7 +509,9 @@ package org.openwater.server;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-@SpringBootApplication
+// scanBasePackages 必须覆盖 org.openwater 全根：starter-web/security/data/cache/mq/job 的配置类
+// 位于 org.openwater.*（不在 org.openwater.server 下），裸 @SpringBootApplication 会静默漏扫（评审 follow-up）。
+@SpringBootApplication(scanBasePackages = "org.openwater")
 public class OpenWaterApplication {
     public static void main(String[] args) {
         SpringApplication.run(OpenWaterApplication.class, args);
@@ -535,8 +537,13 @@ spring:
     password: ${REDIS_PASSWORD:}
   flyway.enabled: false   # Phase 1b 打开
   jackson.time-zone: Asia/Shanghai
-springdoc.api-docs.path: /v3/api-docs
-knife4j.enable: true
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    enabled: ${SPRINGDOC_ENABLED:false}
+  swagger-ui:
+    enabled: ${SPRINGDOC_ENABLED:false}
+knife4j.enable: ${KNIFE4J_ENABLE:false}   # 文档暴露默认全关（评审 follow-up：旧系统默认关闭，保守姿态沿袭）
 openwater:
   jwt:
     secret: ${WATER_JWT_SECRET}
