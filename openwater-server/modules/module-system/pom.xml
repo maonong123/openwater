@@ -19,6 +19,11 @@
     <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-data</artifactId></dependency>
     <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-cache</artifactId></dependency>
     <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-mq</artifactId></dependency>
+    <!-- 测试（test scope）：starter-test 不可传递，登录测试等首个消费者须得显式依赖；版本由 SB BOM 管 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
-  <!-- Task 3: dependencies 增 spring-boot-starter-test（test scope，同 framework 惯例——starter-test 不可传递，登录测试首个消费者） -->
 </project>
