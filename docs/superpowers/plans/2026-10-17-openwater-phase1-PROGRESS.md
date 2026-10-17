@@ -15,12 +15,13 @@
 | 7 | starter-mq / starter-job | ✅ 完成（spec✅ / quality✅ Ready=Yes；零代码缺陷） | `fc8293e` |
 | 8 | server 启动模块（env 必填 yml + spring-boot-maven-plugin 带版本——plan 已修正） | ✅ 完成（spec✅ / quality✅ 复审 Approved；fixup `4bdfded`） | `904881f`+`4bdfded` |
 | 9 | docker-compose 极简化（MySQL+Redis）+ 冒烟 health UP（MYSQL_ROOT_PASSWORD 必填） | ✅ 完成（spec✅ / quality✅ 复审 Approved；实测 UP + 403 安全链证据） | `1f36de8`+`b6a09cd` |
-| 10~17 | module-system（Flyway V1/V2、实体、Mapper、登录+auth、@ss.hasPermi+CRUD、收口矩阵） | Task 10 ✅（spec✅/quality✅ Ready=Yes）；11~17 ⏳ | Plan B #1：`f2d6f8a` |
+| 10~17 | module-system（Flyway V1/V2、实体、Mapper、登录+auth、@ss.hasPermi+CRUD、收口矩阵） | Task 10 ✅（spec✅/quality✅ Ready）；Task 11 #2 Flyway V1 ✅ `bf07348`（spec✅/quality✅ Ready=Yes）；12~17 ⏳ | Plan B #1：`f2d6f8a` |
 
 ## Plan B 决策留痕（逐任务追加）
 
 - **Task 10（#1 接线，`f2d6f8a`）**：spec 16/16 独立核验 ✅；quality Ready=Yes。**已实证并回写 plan**：`modules/module-system` 距根 POM 两级，`<relativePath>../../pom.xml</relativePath>` 必须放在 `<parent>` 块内（缺省 parent 解析 FATAL；plan 模板原来根本没写）。Minor 顺手修（本会话 commit）：占位注释具体化为 Task 3 提示（starter-test test scope——starter-test 不可传递，Task 3 登录测试需显式加）；description 改中文领起（对齐 7 兄弟）。
 - **⚠️ Plan B 结构缺口（登记，Task 7 一并处理）**：plan Task 8 冒烟矩阵要求 `java -jar server/…jar` 跑通 `/api/system/auth/**`，但 plan 任何任务都没在 **server pom** 里加 `openwater-module-system` 依赖——缺它 Task 8 必全 404。回写 plan Task 8 Files：由 Task 7 执行时捎带 server pom 增加该依赖（+ Feynman 验证 reactor 依赖方向 server→module-*）。
+- **Task 11（#2 Flyway V1，`bf07348`）**：spec✅ 14 项（plan SQL 逐行 0 diff；flyway 两依赖无版本；yml 物理合并保住 spring 全部键 + 文件尾顶层 mybatis-plus 块；运行时三断言 A 首启 applied 1 migration / B 10 表+history success=1 / C 二次启动 up to date 幂等复证）；quality Ready=Yes（无 Critical/Important）。质量要点：跨 6 张软删表基列逐列一致；ENGINE/CHARSET 逐表自包含声明（对 collation_server 差异免疫）；HEX 验证注释无 mojibake；Flyway 9.22.3 由 SB BOM；无 baseline 行（全新库路径正确）。**Minor 归档（各自去向）**：① `idx_sys_user_dept(dept_id)` 缺失 → 攒 V1.1 批补；② menu visible/status 双开关无注释 → Task 4 SysMenu javadoc（或 V1.1 补列注释）；③ uk×软删交互口径（停用≠删除、软删后同名不复用）→ Task 4 用户/角色 service 注释成文；④ `baseline-on-migrate: true` 的 dump-恢复休眠语义 → V2 落地/首 release 前重判（当前零实害）；⑤ (dict_type,value) 应用层查重 → Task 4 字典逻辑；⑥ 运行时推理：Flyway initializer 单例期先于一切业务 mapper 首查——**未来启动期 DB 访问必须显式 `@DependsOnDatabaseInitialization`**（全仓 @PostConstruct 仅 SecretValidator，无 DB 访问）。环境事实：openwater 库现含 10 表（9 业务+history）。
 
 ## Plan A Gate（验收，2026-10-17）
 
@@ -100,15 +101,6 @@ Task 4（`90fb093`→`35e05bb`→`f24a506`，终审 Approved）：
 - Phase 2+ 登记：黑名单 key 改 SHA-256 摘要+写侧 TTL≤token 剩余有效期（1b 登出任务一并定）、expireDays @Min(1)、CORS origin 白名单 env 化、openwater-common 死依赖（若 401 JSON Response 回 Result 则保留）、SecretValidator trim/熵增强、401 entrypoint。
 - 测试：security 18（JwtUtil 6 / Filter 6 / SecretValidatorTest 6），含 MockFilterChain 单次性反证守护 I-1。
 - 命中修复的文档回写 commit：`049dd99`（bean-cycle 参数注入）`13da601`（passwordEncoder 去重）`2a983db`（filter 定稿+SecretValidatorTest）。
-
-## Plan B 决策留痕（后续任务遵守）
-
-- **#1 接线（f2d6f8a）**：module-system 两级目录必须 parent 块内 relativePath ../../pom.xml（plan XML 已修正）；6 依赖无 starter-job；placeholder 注释已具体化为「Task 3 补 spring-boot-starter-test（test scope，不可传递）」；description 中文领起。
-- **⚠️ Plan 级缺口登记（Task 7 捎带处理）**：server pom 需补 `openwater-module-system` 依赖（plan B 无任务列此修改，不加则 Task 8 jar 冒烟必 404）。
-- **#2 Flyway V1（bf07348）**：V1 与 plan SQL 逐字 0 diff、9 表+history 落库、Flyway 幂等实证（二次启动 up to date）；yml 物理合并保住 spring 块全部键 + 顶层 mybatis-plus 块；flyway 9.22.3（SB BOM）；无 baseline 行（全新库路径正确）。
-- **#2 评审 Minor 归档（不阻塞，各自去向）**：① `idx_sys_user_dept(dept_id)` → 攒 V1.1 批补；② menu visible/status 双开关注释缺失 → Task 4 SysMenu javadoc 落（或 V1.1 MODIFY COLUMN 补）；③ uk×软删交互（停用≠删除、软删后同名不复用）→ Task 4 用户/角色 service 注释成文；④ `baseline-on-migrate: true` 的 dump-恢复休眠语义 → V2 落地排序后/首 release 前重判（当前零实害）；⑤ (dict_type,value) 查重 → Task 4 字典逻辑应用层防重；⑥ 证据文件 assertB 残留 ERROR 1054 行属验证 SQL 笔误（非提交内容）。
-- 运行时推理记录：Flyway initializer 在单例期先于一切业务 mapper 首查——**未来任何启动期 DB 访问必须显式 `@DependsOnDatabaseInitialization`**（@PostConstruct 全仓静态扫描仅 SecretValidator，无 DB 访问）。
-- 环境事实：deploy-mysql-1(healthy)/deploy-redis-1 常驻 Up；openwater 库现含 10 表（9业务+history）。
 
 ## 评审收尾修正记录（Task 1 follow-up）
 
