@@ -8,5 +8,31 @@
     <relativePath>../../pom.xml</relativePath>
   </parent>
   <artifactId>openwater-common</artifactId>
-  <!-- filled in Task N -->
+  <name>openwater-common</name>
+  <description>公共内核：统一返回体、异常、基础实体、常量（纯 POJO，无 Spring 运行时依赖）</description>
+
+  <dependencies>
+    <!-- Hutool 工具（版本由根 POM dependencyManagement 管理） -->
+    <dependency>
+      <groupId>cn.hutool</groupId>
+      <artifactId>hutool-core</artifactId>
+    </dependency>
+    <!-- Jackson（仅 ResultJson 解析内部 HTTP JSON 需要；版本由 SB BOM 管理） -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
+    <!-- Lombok -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- 测试 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
 </project>
