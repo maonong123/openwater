@@ -7,7 +7,7 @@
 | Task | 内容 | 状态 | Commit |
 |------|------|------|--------|
 | 1 | 骨架 + 根 POM | ✅ 完成（spec✅ / quality✅ Ready） | `91bc453` |
-| 2 | openwater-common 内核 port（Result/PageResult/BusinessException/枚举/Jackson雪花ID字符串 等） | ⏳ 未开始 | — |
+| 2 | openwater-common 内核 port（Result/PageResult/BusinessException/枚举/Jackson雪花ID字符串 等） | ✅ 完成（spec✅ / quality✅ 复审 Approved） | `e4edfd5` + `0f84fa6` |
 | 3 | starter-web（web 骨架配置） | ⏳ 未开始 | — |
 | 4 | starter-security（SS6+JWT） | ⏳ 未开始 | — |
 | 5 | starter-cache | ⏳ 未开始 | — |
@@ -16,6 +16,14 @@
 | 8 | server 启动模块（env 必填 yml + spring-boot-maven-plugin 带版本——plan 已修正） | ⏳ 未开始 | — |
 | 9 | docker-compose 极简化（MySQL+Redis）+ 冒烟 health UP（MYSQL_ROOT_PASSWORD 必填） | ⏳ 未开始 | — |
 | 10~17 | module-system（Flyway V1/V2、实体、Mapper、登录+auth、@ss.hasPermi+CRUD、收口矩阵） | ⏳ 未开始 | — |
+
+## Task 2 决策留痕（后续任务遵守）
+
+- BaseEntity 最终 5 字段 = 1b DDL 基准列（id/create_time/update_time/deleted/version）；旧审计字段 createBy/updateBy 已删除并在 javadoc 留痕。
+- hutool-core 为计划规定依赖但当前零引用——待首个实际使用者出现再决定去留。
+- ResultCode 的 1001/1002/1003 旧业务码保留为固定词汇表（避免破坏 1b 引用面）。
+- Redis key 字面量保留 `water:` 前缀（运行时语义不变），Phase 2 前统一做 `openwater:` 重命名决策。
+- 评审确认：ResultJson 静态 ObjectMapper 只读线程安全；与 Task 3 的 JacksonConfig Long→String 无冲突冗余。
 
 ## 评审收尾修正记录（Task 1 follow-up）
 
