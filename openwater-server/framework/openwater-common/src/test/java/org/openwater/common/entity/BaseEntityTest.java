@@ -17,16 +17,12 @@ class BaseEntityTest {
         entity.setId(1L);
         entity.setCreateTime(now);
         entity.setUpdateTime(now);
-        entity.setCreateBy(100L);
-        entity.setUpdateBy(200L);
         entity.setDeleted(0);
         entity.setVersion(0);
 
         assertEquals(1L, entity.getId());
         assertEquals(now, entity.getCreateTime());
         assertEquals(now, entity.getUpdateTime());
-        assertEquals(100L, entity.getCreateBy());
-        assertEquals(200L, entity.getUpdateBy());
         assertEquals(0, entity.getDeleted());
         assertEquals(0, entity.getVersion());
     }

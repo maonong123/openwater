@@ -10,6 +10,9 @@ import java.time.LocalDateTime;
  *
  * <p>纯 POJO：MyBatis-Plus 注解（@TableId/@TableField/@Version 等）不在此处使用，
  * 由 starter-data 及业务实体层按需标注。
+ *
+ * <p>审计字段 createBy/updateBy（旧 BaseEntity 曾有）已随新 DDL 设计裁剪，
+ * 新基准列仅 id/create_time/update_time/deleted/version。
  */
 @Data
 public class BaseEntity implements Serializable {
@@ -30,16 +33,6 @@ public class BaseEntity implements Serializable {
      * 更新时间
      */
     private LocalDateTime updateTime;
-
-    /**
-     * 创建人
-     */
-    private Long createBy;
-
-    /**
-     * 更新人
-     */
-    private Long updateBy;
 
     /**
      * 逻辑删除：0-未删除 1-已删除

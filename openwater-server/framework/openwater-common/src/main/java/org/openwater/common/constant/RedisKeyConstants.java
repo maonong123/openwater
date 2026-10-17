@@ -2,7 +2,7 @@ package org.openwater.common.constant;
 
 /**
  * Redis Key 常量（Phase 1a 内核仅保留当前用得到的 Key；
- * Kafka / 数据同步 / 公司层级相关常量已随旧代码裁剪，后续需要时再增补）
+ * 公司层级常量已随多级公司设计裁剪；Kafka/数据同步常量属旧 KafkaTopicConstants，本项目未移植）
  */
 public interface RedisKeyConstants {
 
