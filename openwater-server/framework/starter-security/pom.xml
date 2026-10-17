@@ -8,5 +8,63 @@
     <relativePath>../../pom.xml</relativePath>
   </parent>
   <artifactId>openwater-starter-security</artifactId>
-  <!-- filled in Task N -->
+  <name>openwater-starter-security</name>
+  <description>安全启动器：Spring Security 6 无状态 JWT 鉴权、黑名单、CORS、BCrypt、密钥强度启动校验</description>
+
+  <dependencies>
+    <!-- Spring MVC（CORS/HttpSecurity 相关再依赖；版本由 SB BOM 管理） -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <!-- Spring Security 6（SecurityFilterChain/BCrypt/@EnableMethodSecurity；版本由 SB BOM 管理） -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+    <!-- Bean 校验（JwtProperties @NotBlank+@Validated；版本由 SB BOM 管理） -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+    <!--
+      Redis（JwtAuthenticationFilter 黑名单用 StringRedisTemplate；版本由 SB BOM 管理）。
+      偏差说明：plan 依赖清单为 starter-cache[Task 5]，但 Task 5 尚未落地，本任务直接引入
+      spring-boot-starter-data-redis；Task 5 落地后如产生重复依赖由下个任务评审裁决。
+    -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-redis</artifactId>
+    </dependency>
+    <!-- JJWT 0.12 三件套（版本由根 POM dependencyManagement 管理；impl/jackson managed scope=runtime） -->
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-impl</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-jackson</artifactId>
+    </dependency>
+    <!-- 内部模块（版本由根 POM dependencyManagement 管理） -->
+    <dependency>
+      <groupId>org.openwater</groupId>
+      <artifactId>openwater-common</artifactId>
+    </dependency>
+    <!-- Lombok（@RequiredArgsConstructor/@Slf4j/@Data） -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- 测试 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
 </project>
