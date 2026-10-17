@@ -53,6 +53,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/system/auth/login").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().authenticated())
+            // Step 0：401/403 JSON 出口（Http403ForbiddenEntryPoint 空体修复，Task 17 登记）
+            .exceptionHandling(eh -> eh
+                .authenticationEntryPoint(new JsonAuthEntryPoint())
+                .accessDeniedHandler(new JsonAccessDeniedHandler()))
             .addFilterBefore(new JwtAuthenticationFilter(jwtUtil, redisTemplate),
                 UsernamePasswordAuthenticationFilter.class);
         return http.build();
