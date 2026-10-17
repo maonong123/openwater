@@ -555,8 +555,8 @@ public class PermissionService {
 
 **Files:** 无新增；运行验收任务
 
-- [ ] **Step 1**: compose up（新库重建 → Flyway 2 个 migration）；`mvn -f openwater-server/pom.xml clean package`；`java -jar server/target/…jar`
-- [ ] **Step 2**: curl 验收矩阵（预期逐项）：
+- [x] **Step 1**: compose up（新库重建 → Flyway 2 个 migration）；`mvn -f openwater-server/pom.xml clean package`；`java -jar server/target/…jar`
+- [x] **Step 2**: curl 验收矩阵（预期逐项）：
 
 ```
 POST /api/system/auth/login {admin,admin123}      → 200 accessToken
@@ -571,12 +571,12 @@ POST /api/system/auth/login {operator, wrong-pass} ×5 → 第 6 次 "账号已�
 无 token GET /api/system/user/page                  → 401
 ```
 
-- [ ] **Step 3**: 源自 Task 6 评审登记的运行时数据机制验证（三件套之③）：
+- [x] **Step 3**: 源自 Task 6 评审登记的运行时数据机制验证（三件套之③）：
   - ① fill 生效：任一 insert 后 `mysql … -e "SELECT create_time IS NOT NULL AS ok FROM t_sys_user WHERE username='<新建用户>'"` 得 `ok=1`（内存实体也拿到时间值：响应体审计时间非空）
   - ② 逻辑删除：触发一次删除类操作后断言行仍在且 `deleted=1`（非物理 DELETE）
   - ③ 乐观锁：对同一行并发/两次带旧 version 的 UPDATE 抛 `OptimisticLockerException`（集成测试或手动 SQL 证据均可，验收时留痕）
-- [ ] **Step 4**: `mvn -f openwater-server/pom.xml clean verify`（全绿收口）
-- [ ] **Step 5**: 更新 Plan A gate 勾选 + `git commit -m "openwater: phase1b #8 smoke matrix passed"`
+- [x] **Step 4**: `mvn -f openwater-server/pom.xml clean verify`（全绿收口）
+- [x] **Step 5**: 更新 Plan A gate 勾选 + `git commit -m "openwater: phase1b #8 smoke matrix passed"`
 
 ---
 
