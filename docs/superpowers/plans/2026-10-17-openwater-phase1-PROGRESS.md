@@ -14,7 +14,7 @@
 | 6 | starter-data | ✅ 完成（spec✅ / quality✅ Ready=Yes；port 字节级验证） | `c64bed2` |
 | 7 | starter-mq / starter-job | ✅ 完成（spec✅ / quality✅ Ready=Yes；零代码缺陷） | `fc8293e` |
 | 8 | server 启动模块（env 必填 yml + spring-boot-maven-plugin 带版本——plan 已修正） | ✅ 完成（spec✅ / quality✅ 复审 Approved；fixup `4bdfded`） | `904881f`+`4bdfded` |
-| 9 | docker-compose 极简化（MySQL+Redis）+ 冒烟 health UP（MYSQL_ROOT_PASSWORD 必填） | ⏳ 未开始 | — |
+| 9 | docker-compose 极简化（MySQL+Redis）+ 冒烟 health UP（MYSQL_ROOT_PASSWORD 必填） | ✅ 完成（spec✅ / quality✅ 复审 Approved；实测 UP + 403 安全链证据） | `1f36de8`+`b6a09cd` |
 | 10~17 | module-system（Flyway V1/V2、实体、Mapper、登录+auth、@ss.hasPermi+CRUD、收口矩阵） | ⏳ 未开始 | — |
 
 ## Task 2 决策留痕（后续任务遵守）
@@ -32,6 +32,14 @@
 - **评审 Important-2（已回写 plan Task 8）**：springdoc/knife4j 文档暴露默认全关（SPRINGDOC_ENABLED/KNIFE4J_ENABLE env 门控），沿袭旧系统保守姿态；Task 4 SecurityConfig 对 /v3/api-docs、/doc.html 的 permitAll 与门控并存（关了自然 404/ CantReach）。
 - Minor 记录：日志 CRLF 伪造（Phase 2+ 结构化日志议题）；springdoc 文档 schema 里 Long 仍为 integer 文档与运行时不一致（Phase 2+ 可做 springdoc schema 定制）；OpenApiConfig version 硬编码 0.1.0（Phase 2+ 从 build 元数据推导）。
 - 方法论补强：reviewer 用 javap 实证 MethodArgumentNotValidException extends BindException 于 spring-web 6.1.13 仍成立（port 依据留痕）。
+
+## Task 9 决策留痕（后续任务遵守）
+
+- compose 终态（`1f36de8`→`b6a09cd` fixup）：mysql/redis 双 `127.0.0.1:` loopback 绑定；redis 宿主端口 `${REDIS_PORT:-6379}`（可移植默认，与 app yml 对齐）；mysql healthcheck 为唯一就绪事实源（`docker compose ps` 显示 healthy）；.env 只存本地不入库。
+- **本机环境事实（不入仓库）**：宿主 6379 被 yuxi-dev 全栈占用 → 本机 `deploy/.env` 4 键（MYSQL_USER=water/MYSQL_PASSWORD/MYSQL_ROOT_PASSWORD/REDIS_PORT=16379）；Docker Desktop 本机已装但需手动启动；Docker Hub 不可达（走 docker.1panel.live mirror 拉 mysql:8.0/redis:7 后 retag）。
+- 冒烟证据：`Started OpenWaterApplication in 11.009s`；`/actuator/health` → `{"status":"UP"}`；无 token `/api/system/user/page` → 403（安全链未放行的证据）；容器 `deploy-mysql-1`/`deploy-redis-1` 保持 Up 供 Plan B 复用（volume `deploy_mysql-data` 持久化）。
+- **Plan 修订项（已同步 plan）**：plan Step 4「401/404 皆可接受」→ 实测为 HTTP 200 + body code 500（NoResourceFoundException 被 GlobalExceptionHandler 统一包装），spec 评审裁定满足验收意图、属 plan 措辞修订非实现缺陷。
+- **Phase 1b 登记项**：① NoResourceFoundException 建议映射回 HTTP 404（API 客户端语义，随 1b 异常任务顺手）；② redis requirepass 拉入密码分发链（破坏 clone 即冒烟 DX），Phase 1b/Phase2 联调复用时再决策。
 
 ## Task 8 决策留痕（后续任务遵守）
 

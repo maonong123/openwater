@@ -592,11 +592,16 @@ services:
       MYSQL_USER: ${MYSQL_USER:?required}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required}
-    ports: ["3306:3306"]
+    healthcheck:   # 冒烟就绪轮询的唯一事实源（勿另写 README 双份漂移）
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost --silent -uroot -p\"$$MYSQL_ROOT_PASSWORD\""]
+      interval: 10s
+      retries: 5
+      start_period: 30s
+    ports: ["127.0.0.1:3306:3306"]
     volumes: ["mysql-data:/var/lib/mysql"]
   redis:
     image: redis:7
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]   # loopback 绑定；宿主端口冲突者在本地 .env 设 REDIS_PORT（不入库），默认 6379 与 app yml 对齐
 volumes:
   mysql-data:
 ```
@@ -604,7 +609,7 @@ volumes:
 然后执行：`docker compose -f openwater-server/deploy/docker-compose.yml up -d mysql redis`（`.env` 放 deploy/.env，加入 .gitignore）
 - [ ] **Step 2**: `export WATER_JWT_SECRET=$(openssl rand -hex 32) MYSQL_USER=water MYSQL_PASSWORD=$(openssl rand -hex 16) MYSQL_ROOT_PASSWORD=$(openssl rand -hex 16) MYSQL_HOST=127.0.0.1`
 - [ ] **Step 3**: `java -jar openwater-server/server/target/openwater-server-0.1.0-SNAPSHOT.jar`
-- [ ] **Step 4**: 验收期望：日志 `Started OpenWaterApplication`；`curl http://127.0.0.1:8080/actuator/health` 返回 `{"status":"UP","groups":["ready"]}` 或 `{"status":"UP"}`；`curl -X POST http://127.0.0.1:8080/api/system/auth/login` 返回 **401/404 皆可接受的当前阶段**（端点属 Phase 1b），但 `/api/system/anything` 不得静默放行（安全链生效证据）
+- [ ] **Step 4**: 验收期望：日志 `Started OpenWaterApplication`；`curl http://127.0.0.1:8080/actuator/health` 返回 `{"status":"UP"}`；`curl -X POST http://127.0.0.1:8080/api/system/auth/login` 返回**任何非静默放行、无堆栈泄漏的失败形态皆可接受**（端点属 Phase 1b；实测形态=HTTP 200+统一 Result 包装 code 500，见评审裁定）；但 `GET /api/system/user/page`（无 token）必须 **403/401 拦截**（安全链生效证据）
 - [ ] **Step 5**: Commit（docker-compose.yml）：`git commit -m "openwater: phase1a #9 minimal dev compose (mysql+redis)"`
 
 ---
