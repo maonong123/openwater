@@ -76,7 +76,7 @@ mvn clean package "-pl" "server" "-am" "-DskipTests"
 # 环境注入沿用 Task 17 实录管道：从 deploy/.env 取 MYSQL_*/REDIS_*（不回显），
 # REDIS_PORT 强制 16379（.env 的 compose 端口映射），WATER_JWT_SECRET 现场生成 64 hex：
 #   $env:WATER_JWT_SECRET = -join ((1..64) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
-java -jar server\target\server-0.1.0-SNAPSHOT.jar
+java -jar server\target\openwater-server-0.1.0-SNAPSHOT.jar
 ```
 
 断言（应用日志）：
@@ -87,7 +87,9 @@ java -jar server\target\server-0.1.0-SNAPSHOT.jar
 ```powershell
 docker exec deploy-mysql-1 mysql -u"<MYSQL_USER>" -p"<MYSQL_PASSWORD>" openwater -e "SHOW INDEX FROM t_sys_user WHERE Key_name='idx_sys_user_dept'; SHOW FULL COLUMNS FROM t_sys_menu WHERE Field IN ('visible','status');"
 ```
-预期：idx_sys_user_dept 行存在（Non_unique=0? no=1 非唯一，Cardinality>0）；两列 Comment 分别为 `是否可见(1=显示 0=隐藏)` / `1启用 0停用`。
+
+（执行时凭据经 docker exec -e 展开，不落命令行/日志：先从 `deploy/.env` 读入会话变量，再以 `docker exec -e MYSQL_PWD="$mysqlPwd" deploy-mysql-1 mysql -u"$mysqlUser" openwater -e "..."` 形式调用。）
+预期：idx_sys_user_dept 行存在（Non_unique=1 非唯一索引，Cardinality>0）；两列 Comment 分别为 `是否可见(1=显示 0=隐藏)` / `1启用 0停用`。
 
 - [x] **Step 4: 定点 commit**
 
@@ -1085,6 +1087,7 @@ curl.exe -s -i -X DELETE http://localhost:8080/api/system/user/9999 -H "Authoriz
 ```powershell
 # 1) 取种子字典行基线（id 现场取自查询，不得假设）
 docker exec deploy-mysql-1 mysql -u"<U>" -p"<P>" openwater -e "SELECT id, create_time, update_time, version FROM t_sys_dict LIMIT 2;"
+# 复查（同上用 docker exec -e MYSQL_PWD 口径，不落凭据）
 # 2) admin PUT 字典（body.id 必填）
 curl.exe -s -X PUT http://localhost:8080/api/system/dict -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{\"id\":<id>,\"label\":\"查询前标签\"}'
 # 3) 复查：update_time 相对 create_time 前移 + version 0→1
