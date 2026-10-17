@@ -12,7 +12,7 @@
 | 4 | starter-security（SS6+JWT） | ✅ 完成（spec✅ / quality✅ 复审 Approved；18 用例） | `90fb093`+`35e05bb`+`f24a506` |
 | 5 | starter-cache | ✅ 完成（spec✅ / quality✅ 复审 Approved；7 用例） | `686aa65`+`fdfde02`（另根 POM infra `9dab3db`） |
 | 6 | starter-data | ✅ 完成（spec✅ / quality✅ Ready=Yes；port 字节级验证） | `c64bed2` |
-| 7 | starter-mq / starter-job | ⏳ 未开始 | — |
+| 7 | starter-mq / starter-job | ✅ 完成（spec✅ / quality✅ Ready=Yes；零代码缺陷） | `fc8293e` |
 | 8 | server 启动模块（env 必填 yml + spring-boot-maven-plugin 带版本——plan 已修正） | ⏳ 未开始 | — |
 | 9 | docker-compose 极简化（MySQL+Redis）+ 冒烟 health UP（MYSQL_ROOT_PASSWORD 必填） | ⏳ 未开始 | — |
 | 10~17 | module-system（Flyway V1/V2、实体、Mapper、登录+auth、@ss.hasPermi+CRUD、收口矩阵） | ⏳ 未开始 | — |
@@ -32,6 +32,13 @@
 - **评审 Important-2（已回写 plan Task 8）**：springdoc/knife4j 文档暴露默认全关（SPRINGDOC_ENABLED/KNIFE4J_ENABLE env 门控），沿袭旧系统保守姿态；Task 4 SecurityConfig 对 /v3/api-docs、/doc.html 的 permitAll 与门控并存（关了自然 404/ CantReach）。
 - Minor 记录：日志 CRLF 伪造（Phase 2+ 结构化日志议题）；springdoc 文档 schema 里 Long 仍为 integer 文档与运行时不一致（Phase 2+ 可做 springdoc schema 定制）；OpenApiConfig version 硬编码 0.1.0（Phase 2+ 从 build 元数据推导）。
 - 方法论补强：reviewer 用 javap 实证 MethodArgumentNotValidException extends BindException 于 spring-web 6.1.13 仍成立（port 依据留痕）。
+
+## Task 7 决策留痕（后续任务遵守）
+
+- starter-mq：spring-context + lombok(provided, pom 注释留痕)；starter-job：spring-context + xxl-job-core（无 scope 声明，继承根 POM dependencyManagement 的 2.4.1 + provided；`dependency:tree` 复核通过）。
+- 调度基座运作机制（字节码级核实）：自定 `openwaterTaskScheduler` 使 Boot TaskSchedulingAutoConfiguration 干净退避（@ConditionalOnMissingBean(TaskScheduler.class)），Spring 6.1 TaskSchedulerRouter 取上下文唯一 TaskScheduler → @Scheduled 任务落在 `openwater-job-` 前缀 4 线程池。
+- **plan carry-over（Phase 1b/④ 回写 plan）**：① `SchedulingConfig` 手动 `s.initialize()` 冗余（InitializingBean 无条件回调，会创建两个 executor，其一为孤儿对象——本接线孤儿池零线程无泄漏，但规范写法应删）；② `spring.task.scheduling.*` 配置项对自定 bean 静默失效（想留属性通道时用 ThreadPoolTaskSchedulerBuilder 重建）；③ Phase ④ Kafka profile 切换建议：`@ConditionalOnProperty(openwater.events.type=kafka)` 的 @Primary KafkaEventPublisher + SpringEventPublisher 加 @ConditionalOnMissingBean(EventPublisher.class) 兜底，接口签名不变；④ EventPublisher javadoc 建议补语义两行（当前=同线程同步、listener 异常上传播布者；Kafka=异步投递失败语义翻转）。
+- 测试裁量：SpringEventPublisher 的 ApplicationContext 往返测试（事件到达基准）可在 Phase 1b 集成阶段补；SchedulingConfig 不建议单测（价值在 Phase ④）。
 
 ## Task 6 决策留痕（后续任务遵守）
 
