@@ -38,6 +38,12 @@
       <artifactId>lombok</artifactId>
       <scope>provided</scope>
     </dependency>
+    <!-- Spring Security core（GlobalExceptionHandler AccessDeniedException rethrow 接线 B1；
+         纯类型/异常库，不引入安全过滤链；版本由 SB BOM 管理） -->
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-core</artifactId>
+    </dependency>
     <!-- 测试（Step 0：本模块首次落地单测；版本由 SB BOM 管理） -->
     <dependency>
       <groupId>org.springframework.boot</groupId>

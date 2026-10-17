@@ -12,6 +12,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.security.access.AccessDeniedException;
 
 /**
  * 全局异常处理器（Phase ② Step 0 统一 HTTP 分型，裁定 D-S0-1）：
@@ -58,6 +59,15 @@ public class GlobalExceptionHandler {
                 .body(Result.failed(HttpStatus.METHOD_NOT_ALLOWED.value(), "请求方式不支持"));
     }
 
+    @ExceptionHandler(AccessDeniedException.class)
+    public void rethrowAccessDenied(AccessDeniedException e) throws AccessDeniedException {
+        // Task 2 quality M2：@ss.hasPermi / @PreAuthorize 拒绝抛出的 AccessDeniedException
+        // 发生在方法拦截器（DispatcherServlet 内部），不走 Security 过滤链
+        // ExceptionTranslationFilter——原样 rethrow 交还过滤器链 → JsonAccessDeniedHandler
+        // （403 JSON）。resolver 不消费该异常（方法自身抛出）即向上传播。
+        throw e;
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Result<Void>> handleException(Exception e) {
         log.error("系统异常", e);
@@ -68,8 +78,9 @@ public class GlobalExceptionHandler {
     /**
      * 协议级错误码 → HTTP 同码；其余（FAILED=500 / BIZ_ERROR=1000 / 业务 1xxx）→ HTTP 200。
      * case 字面量来源即 ResultCode 枚举（int case 需编译期常量，方法调用不可用）。
+     * 包级可见=测试守卫直测。
      */
-    private static int httpStatusOf(int code) {
+    static int httpStatusOf(int code) {
         return switch (code) {
             // VALIDATE_FAILED, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, DATA_ALREADY_EXISTS, TOO_MANY_REQUESTS
             case 400, 401, 403, 404, 409, 429 -> code;

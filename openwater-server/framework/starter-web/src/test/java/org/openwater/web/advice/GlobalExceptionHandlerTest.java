@@ -6,12 +6,14 @@ import org.openwater.common.exception.BusinessException;
 import org.openwater.common.result.Result;
 import org.openwater.common.result.ResultCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * HTTP 分型出口单测（Step 0 裁定 D-S0-1）：
@@ -25,18 +27,35 @@ class GlobalExceptionHandlerTest {
     @Test
     @DisplayName("协议级错误码 400/401/403/404/409/429 -> HTTP 同码")
     void protocolLevelCodesMapToSameHttpStatus() {
-        assertEquals(429, handler.handleBusinessException(
-                new BusinessException(ResultCode.TOO_MANY_REQUESTS, "锁定")).getStatusCode().value());
-        assertEquals(401, handler.handleBusinessException(
-                new BusinessException(ResultCode.UNAUTHORIZED)).getStatusCode().value());
-        assertEquals(403, handler.handleBusinessException(
-                new BusinessException(ResultCode.FORBIDDEN)).getStatusCode().value());
-        assertEquals(400, handler.handleBusinessException(
-                new BusinessException(ResultCode.VALIDATE_FAILED, "x")).getStatusCode().value());
-        assertEquals(404, handler.handleBusinessException(
-                new BusinessException(ResultCode.NOT_FOUND, "x")).getStatusCode().value());
-        assertEquals(409, handler.handleBusinessException(
-                new BusinessException(ResultCode.DATA_ALREADY_EXISTS, "x")).getStatusCode().value());
+        ResponseEntity<Result<Void>> tooMany = handler.handleBusinessException(
+                new BusinessException(ResultCode.TOO_MANY_REQUESTS, "锁定"));
+        assertEquals(429, tooMany.getStatusCode().value());
+        assertEquals(ResultCode.TOO_MANY_REQUESTS.getCode(), tooMany.getBody().getCode());
+
+        ResponseEntity<Result<Void>> unauthorized = handler.handleBusinessException(
+                new BusinessException(ResultCode.UNAUTHORIZED));
+        assertEquals(401, unauthorized.getStatusCode().value());
+        assertEquals(ResultCode.UNAUTHORIZED.getCode(), unauthorized.getBody().getCode());
+
+        ResponseEntity<Result<Void>> forbidden = handler.handleBusinessException(
+                new BusinessException(ResultCode.FORBIDDEN));
+        assertEquals(403, forbidden.getStatusCode().value());
+        assertEquals(ResultCode.FORBIDDEN.getCode(), forbidden.getBody().getCode());
+
+        ResponseEntity<Result<Void>> validateFailed = handler.handleBusinessException(
+                new BusinessException(ResultCode.VALIDATE_FAILED, "x"));
+        assertEquals(400, validateFailed.getStatusCode().value());
+        assertEquals(ResultCode.VALIDATE_FAILED.getCode(), validateFailed.getBody().getCode());
+
+        ResponseEntity<Result<Void>> notFound = handler.handleBusinessException(
+                new BusinessException(ResultCode.NOT_FOUND, "x"));
+        assertEquals(404, notFound.getStatusCode().value());
+        assertEquals(ResultCode.NOT_FOUND.getCode(), notFound.getBody().getCode());
+
+        ResponseEntity<Result<Void>> alreadyExists = handler.handleBusinessException(
+                new BusinessException(ResultCode.DATA_ALREADY_EXISTS, "x"));
+        assertEquals(409, alreadyExists.getStatusCode().value());
+        assertEquals(ResultCode.DATA_ALREADY_EXISTS.getCode(), alreadyExists.getBody().getCode());
     }
 
     @Test
@@ -80,5 +99,45 @@ class GlobalExceptionHandlerTest {
         assertEquals(500, resp.getStatusCode().value());
         assertEquals(ResultCode.FAILED.getCode(), resp.getBody().getCode());
         assertEquals("系统繁忙，请稍后重试", resp.getBody().getMessage());
+    }
+
+    @Test
+    @DisplayName("IllegalArgumentException -> HTTP 400 + code=400（M3 收口）")
+    void illegalArgumentMapsTo400() {
+        ResponseEntity<Result<Void>> resp =
+                handler.handleIllegalArgument(new IllegalArgumentException("非法参数"));
+        assertEquals(400, resp.getStatusCode().value());
+        assertEquals(ResultCode.VALIDATE_FAILED.getCode(), resp.getBody().getCode());
+        assertEquals("非法参数", resp.getBody().getMessage());
+    }
+
+    @Test
+    @DisplayName("AccessDeniedException 经 advice 原样上抛（M2：交还 security 链裁 403 JSON）")
+    void accessDeniedRethrownUnmodified() {
+        AccessDeniedException denied = new AccessDeniedException("no");
+        assertThrows(AccessDeniedException.class, () -> handler.rethrowAccessDenied(denied));
+    }
+
+    @Test
+    @DisplayName("校验失败无 fieldError -> 兜底 VALIDATE_FAILED 默认文案（M4）")
+    void validationWithoutFieldErrorFallsBackToDefaultMessage() {
+        BeanPropertyBindingResult br = new BeanPropertyBindingResult(new Object(), "req");
+        ResponseEntity<Result<Void>> resp = handler.handleValidException(new BindException(br));
+        assertEquals(400, resp.getStatusCode().value());
+        assertEquals(ResultCode.VALIDATE_FAILED.getMessage(), resp.getBody().getMessage());
+    }
+
+    @Test
+    @DisplayName("守卫（S1）：协议级 ResultCode 恒同码 / 业务级恒 200，防新增枚举静默漂移")
+    void protocolLevelGuardNeverDrifts() {
+        ResultCode[] protocolCodes = {ResultCode.VALIDATE_FAILED, ResultCode.UNAUTHORIZED,
+                ResultCode.FORBIDDEN, ResultCode.NOT_FOUND, ResultCode.DATA_ALREADY_EXISTS,
+                ResultCode.TOO_MANY_REQUESTS};
+        for (ResultCode rc : protocolCodes) {
+            assertEquals(rc.getCode(), handler.httpStatusOf(rc.getCode()), rc.name());
+        }
+        // 业务级采样：资金/通用业务码必须保持 HTTP 200（D-S0-1 口径，Step 2 S4 无涉）
+        assertEquals(200, handler.httpStatusOf(ResultCode.FAILED.getCode()));
+        assertEquals(200, handler.httpStatusOf(ResultCode.PAYMENT_FAILED.getCode()));
     }
 }
