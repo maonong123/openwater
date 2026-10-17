@@ -17,6 +17,14 @@
 | 9 | docker-compose 极简化（MySQL+Redis）+ 冒烟 health UP（MYSQL_ROOT_PASSWORD 必填） | ✅ 完成（spec✅ / quality✅ 复审 Approved；实测 UP + 403 安全链证据） | `1f36de8`+`b6a09cd` |
 | 10~17 | module-system（Flyway V1/V2、实体、Mapper、登录+auth、@ss.hasPermi+CRUD、收口矩阵） | ⏳ 未开始 | — |
 
+## Plan A Gate（验收，2026-10-17）
+
+- `mvn -f openwater-server/pom.xml clean verify`：9/9 模块 BUILD SUCCESS（25.077s，repackage 行在位）。
+- `git log --grep "phase1a #"`：9 任务 16 commit（实现+fixup）全部在 master。
+- Docker 冒烟（Task 9 交付）：`/actuator/health` UP + 无 token 403；`deploy-mysql-1`(healthy)/`deploy-redis-1` 保持 Up、volume `deploy_mysql-data` 持久化，供 Phase 1b 直接复用。
+- 测试基线：common 33 + security 18 + cache 7 = 58 全绿。
+- **Gate 结论：✅ 通过，进入 Plan B（module-system）。**
+
 ## Task 2 决策留痕（后续任务遵守）
 
 - BaseEntity 最终 5 字段 = 1b DDL 基准列（id/create_time/update_time/deleted/version）；旧审计字段 createBy/updateBy 已删除并在 javadoc 留痕。
