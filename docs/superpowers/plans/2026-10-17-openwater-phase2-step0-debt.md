@@ -40,7 +40,7 @@
 - Modify: `openwater-server/server/src/main/resources/application.yml`（spring 块内加 1 行）
 - 留痕: `docs/superpowers/plans/2026-10-17-openwater-phase1-PROGRESS.md`（Task 1 段）
 
-- [ ] **Step 1: 写 V3 迁移 SQL**
+- [x] **Step 1: 写 V3 迁移 SQL**
 
 ```sql
 -- V3__adjust_system.sql —— Phase ② Step 0 债务回收（phase1 PROGRESS Task 11 Minor ①/②）
@@ -56,7 +56,7 @@ ALTER TABLE t_sys_menu
     MODIFY COLUMN status TINYINT NOT NULL DEFAULT 1 COMMENT '1启用 0停用';
 ```
 
-- [ ] **Step 2: application.yml 排除 dev 密码横幅自动配置**
+- [x] **Step 2: application.yml 排除 dev 密码横幅自动配置**
 
 在 `spring:` 块内 `application.name` 行后插入（保持现有 2 空格缩进风格）：
 
@@ -68,7 +68,7 @@ spring:
 
 （依据 Task 17 smoke 运行级候选清单：启停类未用自动装配会打 `Using generated security password` 横幅；排除后横幅消失，且用户体系全由 module-system LoginService 承担，不损失任何能力。）
 
-- [ ] **Step 3: 构建并启动验证（Flyway + 横幅断言）**
+- [x] **Step 3: 构建并启动验证（Flyway + 横幅断言）**
 
 ```powershell
 cd D:\shuiwu\openwater-server
@@ -89,7 +89,7 @@ docker exec deploy-mysql-1 mysql -u"<MYSQL_USER>" -p"<MYSQL_PASSWORD>" openwater
 ```
 预期：idx_sys_user_dept 行存在（Non_unique=0? no=1 非唯一，Cardinality>0）；两列 Comment 分别为 `是否可见(1=显示 0=隐藏)` / `1启用 0停用`。
 
-- [ ] **Step 4: 定点 commit**
+- [x] **Step 4: 定点 commit**
 
 ```powershell
 git add openwater-server/server/src/main/resources/db/migration/V3__adjust_system.sql openwater-server/server/src/main/resources/application.yml
@@ -97,7 +97,7 @@ git status --short   # staged 恰 2 文件
 git commit -m "feat(server): V3__adjust_system (idx_sys_user_dept + menu 列注释) + 排除 UserDetailsService 密码横幅"
 ```
 
-- [ ] **Step 5: PROGRESS 留痕（决定：修级条目 ①② 落地；④/⑥ 关闭留待 release 前重判）**
+- [x] **Step 5: PROGRESS 留痕（决定：修级条目 ①② 落地；④/⑥ 关闭留待 release 前重判）**
 
 追加 `## Phase ② Step 0 Task 1 决策留痕（V3 + 横幅排除，<hash>`）` 段：Flyway 3 migrations 实录、SQL 与 plan 逐行 0 diff 断言、横幅缺席断言；`git add docs/... && git commit -m "docs: step0 task1 留痕"`。
 

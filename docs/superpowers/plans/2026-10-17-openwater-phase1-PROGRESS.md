@@ -157,3 +157,16 @@ Task 4（`90fb093`→`35e05bb`→`f24a506`，终审 Approved）：
 - `.gitignore`：补 `Thumbs.db`、`.flattened-pom.xml`。
 - 后续任务须保留：7 个 framework 模块 pom 的 `<relativePath>../../pom.xml</relativePath>`；根 POM description 的 `&amp;` 转义。
 - 待后续阶段吸收：插件版本钉死（pluginManagement，可与 Phase ④/开源化批处理合并）、目录名↔artifactId 映射写入根 README、依赖方向 enforcer 校验、POM 开源元数据（licenses/developers/scm）随开源卫生文件批次一起补。
+
+## Phase ② Step 0 Task 1 决策留痕（V3 + 横幅排除，`ffa3882`）
+
+- **范围**：仅 Task 1（`docs/superpowers/plans/2026-10-17-openwater-phase2-step0-debt.md` §Task 1）——代码改动恰 2 文件：新增 `server/src/main/resources/db/migration/V3__adjust_system.sql`、`application.yml` spring 块内 1 行 `autoconfigure.exclude`（UserDetailsServiceAutoConfiguration）；V1/V2 冻结零触碰。
+- **决定（Step 0 债务裁决）**：Task 11 Minor ①（`idx_sys_user_dept(dept_id)`）、②（t_sys_menu visible/status 双开关列 COMMENT）经 V3 **落地**；Minor ④（`baseline-on-migrate: true` dump-恢复休眠语义）、⑥（Flyway initializer 先于 mapper 首查的告知义务）**关闭留待首个 release 前重判**（当前零实害，V3 引入行不改断面）。
+- **Flyway 3 migrations 实录**（fat jar 首启）：`Successfully validated 3 migrations` → ``Migrating schema `openwater` to version "3 - adjust system"`` → ``Successfully applied 1 migration to schema `openwater`, now at version v3 (execution time 00:00.103s)``；`flyway_schema_history` 三行 version 1/2/3 全 `success=1`，V3 增量恰 1（与 plan 断言一致）。二次幂等语义由 Flyway validate 兜底，未另启复证（V1/V2 先例已证）。
+- **SQL 与 plan 逐行 0 diff 断言**：plan §Task 1 Step 1 代码块（11 行）与落盘 V3 文件 `Compare-Object` diff_count=0。
+- **MySQL 断言**（docker exec 客户端，凭据经 .env 变量展开未落日志）：`SHOW INDEX FROM t_sys_user WHERE Key_name='idx_sys_user_dept'` → Non_unique=1（非唯一）、Column_name=dept_id、Cardinality=2、BTREE；`SHOW FULL COLUMNS`（--default-character-set=utf8mb4 修正控制台 mojibake 显示）→ `visible`/`status` 均 tinyint NOT NULL Default=1，Comment 分别为 `是否可见(1=显示 0=隐藏)` / `1启用 0停用`。
+- **横幅缺席断言**：整份运行日志（`Temp/opencode/openwater-task1-run.log`）`Using generated security password` 0 命中、`ERROR` 0 命中；`Started OpenWaterApplication in 13.305 seconds`；安全链、Tomcat 8080 正常装配；既有 `SysUserRole` 2 条 MP WARN 为 Task 14 已备案预期噪声。
+- **运行环境补充（不影响计划路径）**：① .env 仅 4 键（无 MYSQL_HOST）→ 运行时注入 `MYSQL_HOST=127.0.0.1`/`MYSQL_DB=openwater`（compose 127.0.0.1:3306 loopback 绑定与 yml 默认库名印证）；`REDIS_PORT` 强制 16379；`WATER_JWT_SECRET` 现场生成 64 hex 未落盘。② fat jar 实际产物名 `openwater-server-0.1.0-SNAPSHOT.jar`（plan Step 3 命令中 `server-0.1.0-SNAPSHOT.jar` 为缩写），`java -jar server/target/openwater-server-0.1.0-SNAPSHOT.jar` 等效执行。③ 进程清理：javapath shim（21416）+ jdk-17 实 JVM（14088）双杀，`Get-CimInstance` 复核 remaining=0；实 JVM PID 与启动日志一致性经 cmdline 取证。
+
+- **构建**：`mvn clean package "-pl" "server" "-am" "-DskipTests"` BUILD SUCCESS，10/10 模块 21.8s（本任务不改 Java 代码，按 plan 未跑测试；gate Task 7 另行 verify）。
+- **commit**：代码 `ffa3882`（定点 add 恰 2 文件：M application.yml +1 行 / A V3__adjust_system.sql，12 insertions）；docs 留痕本 commit（plan 勾选 + 本段追加，同样定点 add）。
