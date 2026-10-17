@@ -270,7 +270,6 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -316,7 +315,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 ```java
 package org.openwater.security;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -338,14 +336,15 @@ import java.util.List;
 @Configuration
 @EnableMethodSecurity
 @EnableConfigurationProperties(JwtProperties.class)
-@RequiredArgsConstructor
 public class SecurityConfig {
 
-    private final JwtUtil jwtUtil;
-    private final StringRedisTemplate redisTemplate;
-
+    // 评审 follow-up：不持有 JwtUtil/redisTemplate 字段（构造注入会产生 SecurityConfig↔JwtUtilBean 自引用循环，
+    // 启动时 BeanCurrentlyInCreationException）；二者由 securityFilterChain 方法参数注入。
     @Bean
     public JwtUtil jwtUtil(JwtProperties props) { return new JwtUtil(props); }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 
     @Bean
     public PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
@@ -362,7 +361,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtUtil jwtUtil, StringRedisTemplate redisTemplate) throws Exception {
         http.csrf(c -> c.disable())
             .cors(c -> c.configurationSource(corsConfigurationSource()))
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
