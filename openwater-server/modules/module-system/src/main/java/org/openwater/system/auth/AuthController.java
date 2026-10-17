@@ -1,0 +1,78 @@
+package org.openwater.system.auth;
+
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import org.openwater.common.result.Result;
+import org.openwater.security.JwtAuthenticationFilter;
+import org.openwater.system.auth.dto.LoginRequest;
+import org.openwater.system.auth.dto.LoginResponse;
+import org.openwater.system.menu.MenuTreeVO;
+import org.openwater.system.service.PermsLoader;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 认证端点（plan §Task 6）：
+ * <ul>
+ *   <li>POST /api/system/auth/login —— 匿名可达（SecurityConfig 内置白名单，免得散在 yml）；</li>
+ *   <li>profile/routes/perms/logout —— 均需已认证（不加入匿名白名单）。</li>
+ * </ul>
+ *
+ * <p>响应统一 {@link Result#success}（plan 骨架写作 Result.ok，codebase 现行 API 为 success，
+ * 机械对齐既有模块，Task 6 申报点）。
+ */
+@RestController
+@RequestMapping("/api/system/auth")
+@RequiredArgsConstructor
+public class AuthController {
+
+    private final LoginService loginService;
+    private final PermsLoader permsLoader;
+
+    @PostMapping("/login")
+    public Result<LoginResponse> login(@RequestBody LoginRequest req, HttpServletRequest http) {
+        return Result.success(loginService.login(req, http.getRemoteAddr()));
+    }
+
+    @GetMapping("/profile")
+    public Result<Map<String, Object>> profile() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        Long userId = (Long) auth.getPrincipal();
+        Map<String, Object> m = new HashMap<>();
+        m.put("userId", userId);
+        m.put("username", String.valueOf(auth.getCredentials()));
+        // authorities 为 ROLE_xxx（filter 组装），剥前缀还原角色编码（plan 骨架 substring(5)）
+        m.put("roles", auth.getAuthorities().stream().map(a -> a.getAuthority().substring(5)).toList());
+        return Result.success(m);
+    }
+
+    @GetMapping("/routes")
+    public Result<List<MenuTreeVO>> routes() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        return Result.success(permsLoader.routeTreeOf((Long) auth.getPrincipal()));
+    }
+
+    @GetMapping("/perms")
+    public Result<List<String>> perms() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        return Result.success(permsLoader.permsOf((Long) auth.getPrincipal()));
+    }
+
+    @PostMapping("/logout")
+    public Result<Void> logout(HttpServletRequest http) {
+        String auth = http.getHeader("Authorization");
+        if (auth != null && auth.startsWith(JwtAuthenticationFilter.BEARER)) {
+            loginService.logout(auth.substring(JwtAuthenticationFilter.BEARER.length()));
+        }
+        SecurityContextHolder.clearContext();
+        return Result.success(null);
+    }
+}
