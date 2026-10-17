@@ -318,7 +318,7 @@ git commit -m "feat(starter-web): HTTP 分型出口统一 (协议级同码/业�
 - Create tests: `JsonAuthEntryPointTest.java`、`JsonAccessDeniedHandlerTest.java`
 （均在 `openwater-server/framework/starter-security/src/{main,test}/java/org/openwater/security/`）
 
-- [ ] **Step 1: 写两个失败测试**
+- [x] **Step 1: 写两个失败测试**
 
 ```java
 package org.openwater.security;
@@ -390,9 +390,9 @@ class JsonAccessDeniedHandlerTest {
 }
 ```
 
-- [ ] **Step 2: `mvn test -pl framework/starter-security -am -q`** —— 预期编译类缺失 = 红。
+- [x] **Step 2: `mvn test -pl framework/starter-security -am -q`** —— 预期编译类缺失 = 红。
 
-- [ ] **Step 3: 实现（3 个新类 + SecurityConfig 接线，整文件内容如下）**
+- [x] **Step 3: 实现（3 个新类 + SecurityConfig 接线，整文件内容如下）**
 
 `SecurityJson.java`：
 
@@ -492,8 +492,8 @@ public class JsonAccessDeniedHandler implements AccessDeniedHandler {
                 .accessDeniedHandler(new JsonAccessDeniedHandler()))
 ```
 
-- [ ] **Step 4: `mvn test -pl framework/starter-security -am -q`** —— 全绿（18+2=20；既存 JwtAuthenticationFilterTest 6 case 不受影响）。
-- [ ] **Step 5: 定点 commit**
+- [x] **Step 4: `mvn test -pl framework/starter-security -am -q`** —— 全绿（18+2=20；既存 JwtAuthenticationFilterTest 6 case 不受影响）。
+- [x] **Step 5: 定点 commit**
 
 ```powershell
 git add openwater-server/framework/starter-security/src/main/java/org/openwater/security/SecurityJson.java openwater-server/framework/starter-security/src/main/java/org/openwater/security/JsonAuthEntryPoint.java openwater-server/framework/starter-security/src/main/java/org/openwater/security/JsonAccessDeniedHandler.java openwater-server/framework/starter-security/src/main/java/org/openwater/security/SecurityConfig.java openwater-server/framework/starter-security/src/test/java/org/openwater/security/JsonAuthEntryPointTest.java openwater-server/framework/starter-security/src/test/java/org/openwater/security/JsonAccessDeniedHandlerTest.java
@@ -501,7 +501,7 @@ git status --short   # staged 恰 6 文件
 git commit -m "feat(security): 401/403 JSON 出口 (JsonAuthEntryPoint/JsonAccessDeniedHandler 接线)"
 ```
 
-- [ ] **Step 6: PROGRESS 留痕**，docs commit。
+- [x] **Step 6: PROGRESS 留痕**，docs commit。
 
 #### Task 3 增补 B 批（Task 2 quality 评审 M2/M3/M4/S1/S3 收口，控制者裁定：随 Task 3 同轮实现）
 
