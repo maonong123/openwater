@@ -506,7 +506,7 @@ public class SchedulingConfig {
 <build><plugins>
   <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId><version>${spring-boot.version}</version><!-- dependencyManagement 的 BOM import 不携带 pluginManagement，插件必须显式给版本 -->
     <executions><execution><goals><goal>repackage</goal></goals></execution></executions>
-    <configuration><skip>false</skip></configuration>
+    <configuration><mainClass>org.openwater.server.OpenWaterApplication</mainClass></configuration><!-- skip 默认 false 已省（去噪）；mainClass 显式化防未来测试 fixture 误导自动探测 -->
   </plugin>
 </plugins></build>
 ```
@@ -558,7 +558,7 @@ openwater:
   jwt:
     secret: ${WATER_JWT_SECRET}
 logging.level.org.openwater: INFO
-management.endpoints.web.exposure.include: health,info
+management.endpoints.web.exposure.include: health   # info 无构建元数据且未放行白名单，暴露即 403 矛盾面（评审 follow-up）
 ```
 
 - Create: `server/src/main/resources/banner.txt`

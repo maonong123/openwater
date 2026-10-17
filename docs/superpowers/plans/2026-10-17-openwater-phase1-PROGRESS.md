@@ -13,7 +13,7 @@
 | 5 | starter-cache | ✅ 完成（spec✅ / quality✅ 复审 Approved；7 用例） | `686aa65`+`fdfde02`（另根 POM infra `9dab3db`） |
 | 6 | starter-data | ✅ 完成（spec✅ / quality✅ Ready=Yes；port 字节级验证） | `c64bed2` |
 | 7 | starter-mq / starter-job | ✅ 完成（spec✅ / quality✅ Ready=Yes；零代码缺陷） | `fc8293e` |
-| 8 | server 启动模块（env 必填 yml + spring-boot-maven-plugin 带版本——plan 已修正） | ⏳ 未开始 | — |
+| 8 | server 启动模块（env 必填 yml + spring-boot-maven-plugin 带版本——plan 已修正） | ✅ 完成（spec✅ / quality✅ 复审 Approved；fixup `4bdfded`） | `904881f`+`4bdfded` |
 | 9 | docker-compose 极简化（MySQL+Redis）+ 冒烟 health UP（MYSQL_ROOT_PASSWORD 必填） | ⏳ 未开始 | — |
 | 10~17 | module-system（Flyway V1/V2、实体、Mapper、登录+auth、@ss.hasPermi+CRUD、收口矩阵） | ⏳ 未开始 | — |
 
@@ -32,6 +32,14 @@
 - **评审 Important-2（已回写 plan Task 8）**：springdoc/knife4j 文档暴露默认全关（SPRINGDOC_ENABLED/KNIFE4J_ENABLE env 门控），沿袭旧系统保守姿态；Task 4 SecurityConfig 对 /v3/api-docs、/doc.html 的 permitAll 与门控并存（关了自然 404/ CantReach）。
 - Minor 记录：日志 CRLF 伪造（Phase 2+ 结构化日志议题）；springdoc 文档 schema 里 Long 仍为 integer 文档与运行时不一致（Phase 2+ 可做 springdoc schema 定制）；OpenApiConfig version 硬编码 0.1.0（Phase 2+ 从 build 元数据推导）。
 - 方法论补强：reviewer 用 javap 实证 MethodArgumentNotValidException extends BindException 于 spring-web 6.1.13 仍成立（port 依据留痕）。
+
+## Task 8 决策留痕（后续任务遵守）
+
+- 实现要点（904881f）：scanBasePackages="org.openwater"、yml 敏感项无默认必填（MYSQL_USER/PASSWORD/WATER_JWT_SECRET）、flyway false 占位、SPRINGDOC/KNIFE4J 默认全关、fat jar 69.7MB 带 6 starter+mysql-connector-j-8.3.0。
+- 质量评审 Ready=Yes → fixup `4bdfded`：① actuator 仅暴露 `health`（info 无构建元数据且不在白名单，暴露即 403 矛盾面）；② plugin 删冗余 `<skip>false</skip>`；③ 显式 `<mainClass>…OpenWaterApplication</mainClass>`（Start-Class MANIFEST 验证在位）。复跑 9/9 + 58 测试全绿。
+- 装配完整性/冲突（bytecode 级验证，Q1/Q2 全✅）：6 starter 配置类全部扫到；JwtProperties 走 @EnableConfigurationProperties、JwtAuthenticationFilter 为 new 不依赖扫描；SecretValidator @PostConstruct → JwtProperties 链正确（Task 9 冒烟必须带 ≥32 字符强密钥 env）；StringRedisTemplate 自动配置与 starter-cache 用户 bean 无冲突；Redisson 3.27.2 自动装配 5 bean 全退避（@ConditionalOnMissingBean bytecode 抽验）。
+- **登记项（Phase 2+/Task 9）**：M-3 banner `v0.1.0` 硬编码（后续换 `${spring-boot.formatted-version}` 或随开源批次处理）；M-4 context 级冒烟=Task 9 交付——**注意 Redisson 为急连客户端，compose 必须先起 Redis，否则 `Redisson.create` 连接失败直接把启动拦死**（冒烟脚本顺序要点）。
+- **⚠️ M-5 双评审批论（登记，不改代码）**：自定 `openwaterTaskScheduler` 与 Boot taskScheduler 的装配关系两说互斥——Task 7 评审员字节码证据：TaskSchedulerConfiguration 为 `@ConditionalOnMissingBean({TaskScheduler.class, ScheduledExecutorService.class})` 类型条件 + Spring 6.1 TaskSchedulerRouter getBeansOfType 解析 → 自定 bean 胜出、Boot 退避；Task 8 评审员主张 name 型条件并存、@Scheduled 按名回退 `taskScheduler`。**Phase ④ 启用 @Scheduled 前必须实测裁决**（当前证据倾向 Task 7 的 bytecode 结论）。
 
 ## Task 7 决策留痕（后续任务遵守）
 
