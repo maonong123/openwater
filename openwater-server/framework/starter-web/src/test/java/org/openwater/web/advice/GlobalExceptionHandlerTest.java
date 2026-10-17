@@ -13,6 +13,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -112,10 +113,12 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("AccessDeniedException 经 advice 原样上抛（M2：交还 security 链裁 403 JSON）")
+    @DisplayName("AccessDeniedException 经 advice 原样上抛（M2：交还 security 链裁 403 JSON；同一实例直证未修改）")
     void accessDeniedRethrownUnmodified() {
         AccessDeniedException denied = new AccessDeniedException("no");
-        assertThrows(AccessDeniedException.class, () -> handler.rethrowAccessDenied(denied));
+        AccessDeniedException thrown = assertThrows(AccessDeniedException.class,
+                () -> handler.rethrowAccessDenied(denied));
+        assertSame(denied, thrown);
     }
 
     @Test
@@ -128,16 +131,16 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("守卫（S1）：协议级 ResultCode 恒同码 / 业务级恒 200，防新增枚举静默漂移")
+    @DisplayName("守卫（S1，升级为真守卫）：任意 ResultCode —— 4xx 协议级恒同码 / 其余恒 200，防新增枚举静默漂移")
     void protocolLevelGuardNeverDrifts() {
-        ResultCode[] protocolCodes = {ResultCode.VALIDATE_FAILED, ResultCode.UNAUTHORIZED,
-                ResultCode.FORBIDDEN, ResultCode.NOT_FOUND, ResultCode.DATA_ALREADY_EXISTS,
-                ResultCode.TOO_MANY_REQUESTS};
-        for (ResultCode rc : protocolCodes) {
-            assertEquals(rc.getCode(), handler.httpStatusOf(rc.getCode()), rc.name());
+        for (ResultCode rc : ResultCode.values()) {
+            int code = rc.getCode();
+            if (code >= 400 && code < 500) {
+                assertEquals(code, handler.httpStatusOf(code), rc.name() + " 应同码映射");
+            } else {
+                // 200/500/1xxx 业务级：HTTP 200 + body code 表达失败（D-S0-1 口径）
+                assertEquals(200, handler.httpStatusOf(code), rc.name() + " 应保持 HTTP 200");
+            }
         }
-        // 业务级采样：资金/通用业务码必须保持 HTTP 200（D-S0-1 口径，Step 2 S4 无涉）
-        assertEquals(200, handler.httpStatusOf(ResultCode.FAILED.getCode()));
-        assertEquals(200, handler.httpStatusOf(ResultCode.PAYMENT_FAILED.getCode()));
     }
 }
