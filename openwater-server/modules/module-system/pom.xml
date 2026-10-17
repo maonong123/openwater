@@ -9,7 +9,7 @@
   </parent>
   <artifactId>openwater-module-system</artifactId>
   <name>openwater-module-system</name>
-  <description>System module: user/role/menu/dept/dict/auth/log</description>
+  <description>系统模块：用户/角色/菜单/部门/字典/认证/日志</description>
 
   <dependencies>
     <!-- 内部模块（版本由根 POM dependencyManagement 管理） -->
@@ -20,5 +20,5 @@
     <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-cache</artifactId></dependency>
     <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-mq</artifactId></dependency>
   </dependencies>
-  <!-- filled in Task N -->
+  <!-- Task 3: dependencies 增 spring-boot-starter-test（test scope，同 framework 惯例——starter-test 不可传递，登录测试首个消费者） -->
 </project>

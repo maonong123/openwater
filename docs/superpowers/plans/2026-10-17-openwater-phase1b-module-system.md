@@ -33,7 +33,7 @@
 ```xml
 <project>
   <modelVersion>4.0.0</modelVersion>
-  <parent><groupId>org.openwater</groupId><artifactId>openwater-parent</artifactId><version>0.1.0-SNAPSHOT</version></parent>
+  <parent><groupId>org.openwater</groupId><artifactId>openwater-parent</artifactId><version>0.1.0-SNAPSHOT</version><relativePath>../../pom.xml</relativePath><!-- modules/ 两级深度，默认 ../pom.xml 指向不存在的 modules/pom.xml（实证缺省 FATAL）；relativePath 必须在 parent 块内 --></parent>
   <artifactId>openwater-module-system</artifactId>
   <dependencies>
     <dependency><groupId>org.openwater</groupId><artifactId>openwater-common</artifactId></dependency>

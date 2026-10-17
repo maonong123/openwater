@@ -15,7 +15,12 @@
 | 7 | starter-mq / starter-job | ✅ 完成（spec✅ / quality✅ Ready=Yes；零代码缺陷） | `fc8293e` |
 | 8 | server 启动模块（env 必填 yml + spring-boot-maven-plugin 带版本——plan 已修正） | ✅ 完成（spec✅ / quality✅ 复审 Approved；fixup `4bdfded`） | `904881f`+`4bdfded` |
 | 9 | docker-compose 极简化（MySQL+Redis）+ 冒烟 health UP（MYSQL_ROOT_PASSWORD 必填） | ✅ 完成（spec✅ / quality✅ 复审 Approved；实测 UP + 403 安全链证据） | `1f36de8`+`b6a09cd` |
-| 10~17 | module-system（Flyway V1/V2、实体、Mapper、登录+auth、@ss.hasPermi+CRUD、收口矩阵） | ⏳ 未开始 | — |
+| 10~17 | module-system（Flyway V1/V2、实体、Mapper、登录+auth、@ss.hasPermi+CRUD、收口矩阵） | Task 10 ✅（spec✅/quality✅ Ready=Yes）；11~17 ⏳ | Plan B #1：`f2d6f8a` |
+
+## Plan B 决策留痕（逐任务追加）
+
+- **Task 10（#1 接线，`f2d6f8a`）**：spec 16/16 独立核验 ✅；quality Ready=Yes。**已实证并回写 plan**：`modules/module-system` 距根 POM 两级，`<relativePath>../../pom.xml</relativePath>` 必须放在 `<parent>` 块内（缺省 parent 解析 FATAL；plan 模板原来根本没写）。Minor 顺手修（本会话 commit）：占位注释具体化为 Task 3 提示（starter-test test scope——starter-test 不可传递，Task 3 登录测试需显式加）；description 改中文领起（对齐 7 兄弟）。
+- **⚠️ Plan B 结构缺口（登记，Task 7 一并处理）**：plan Task 8 冒烟矩阵要求 `java -jar server/…jar` 跑通 `/api/system/auth/**`，但 plan 任何任务都没在 **server pom** 里加 `openwater-module-system` 依赖——缺它 Task 8 必全 404。回写 plan Task 8 Files：由 Task 7 执行时捎带 server pom 增加该依赖（+ Feynman 验证 reactor 依赖方向 server→module-*）。
 
 ## Plan A Gate（验收，2026-10-17）
 
