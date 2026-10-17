@@ -1,0 +1,27 @@
+server:
+  port: 8080
+spring:
+  application.name: openwater-server
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST}:${MYSQL_PORT:3306}/${MYSQL_DB:openwater}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER}
+    password: ${MYSQL_PASSWORD}
+  data.redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+  flyway.enabled: false   # Phase 1b 打开
+  jackson.time-zone: Asia/Shanghai
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    enabled: ${SPRINGDOC_ENABLED:false}
+  swagger-ui:
+    enabled: ${SPRINGDOC_ENABLED:false}
+knife4j.enable: ${KNIFE4J_ENABLE:false}   # 文档暴露默认全关（评审 follow-up：旧系统默认关闭，保守姿态沿袭）
+openwater:
+  jwt:
+    secret: ${WATER_JWT_SECRET}
+logging.level.org.openwater: INFO
+management.endpoints.web.exposure.include: health,info
