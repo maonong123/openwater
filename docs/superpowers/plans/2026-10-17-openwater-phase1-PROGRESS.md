@@ -101,6 +101,15 @@ Task 4（`90fb093`→`35e05bb`→`f24a506`，终审 Approved）：
 - 测试：security 18（JwtUtil 6 / Filter 6 / SecretValidatorTest 6），含 MockFilterChain 单次性反证守护 I-1。
 - 命中修复的文档回写 commit：`049dd99`（bean-cycle 参数注入）`13da601`（passwordEncoder 去重）`2a983db`（filter 定稿+SecretValidatorTest）。
 
+## Plan B 决策留痕（后续任务遵守）
+
+- **#1 接线（f2d6f8a）**：module-system 两级目录必须 parent 块内 relativePath ../../pom.xml（plan XML 已修正）；6 依赖无 starter-job；placeholder 注释已具体化为「Task 3 补 spring-boot-starter-test（test scope，不可传递）」；description 中文领起。
+- **⚠️ Plan 级缺口登记（Task 7 捎带处理）**：server pom 需补 `openwater-module-system` 依赖（plan B 无任务列此修改，不加则 Task 8 jar 冒烟必 404）。
+- **#2 Flyway V1（bf07348）**：V1 与 plan SQL 逐字 0 diff、9 表+history 落库、Flyway 幂等实证（二次启动 up to date）；yml 物理合并保住 spring 块全部键 + 顶层 mybatis-plus 块；flyway 9.22.3（SB BOM）；无 baseline 行（全新库路径正确）。
+- **#2 评审 Minor 归档（不阻塞，各自去向）**：① `idx_sys_user_dept(dept_id)` → 攒 V1.1 批补；② menu visible/status 双开关注释缺失 → Task 4 SysMenu javadoc 落（或 V1.1 MODIFY COLUMN 补）；③ uk×软删交互（停用≠删除、软删后同名不复用）→ Task 4 用户/角色 service 注释成文；④ `baseline-on-migrate: true` 的 dump-恢复休眠语义 → V2 落地排序后/首 release 前重判（当前零实害）；⑤ (dict_type,value) 查重 → Task 4 字典逻辑应用层防重；⑥ 证据文件 assertB 残留 ERROR 1054 行属验证 SQL 笔误（非提交内容）。
+- 运行时推理记录：Flyway initializer 在单例期先于一切业务 mapper 首查——**未来任何启动期 DB 访问必须显式 `@DependsOnDatabaseInitialization`**（@PostConstruct 全仓静态扫描仅 SecretValidator，无 DB 访问）。
+- 环境事实：deploy-mysql-1(healthy)/deploy-redis-1 常驻 Up；openwater 库现含 10 表（9业务+history）。
+
 ## 评审收尾修正记录（Task 1 follow-up）
 
 - plan 文件：Task 8 `spring-boot-maven-plugin` 补 `<version>${spring-boot.version}</version>`（BOM import 不携带 pluginManagement，无版本会解析失败或漂移到最新 4.x 与 SB3 错配）。
