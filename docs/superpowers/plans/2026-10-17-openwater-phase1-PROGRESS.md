@@ -15,7 +15,7 @@
 | 7 | starter-mq / starter-job | ✅ 完成（spec✅ / quality✅ Ready=Yes；零代码缺陷） | `fc8293e` |
 | 8 | server 启动模块（env 必填 yml + spring-boot-maven-plugin 带版本——plan 已修正） | ✅ 完成（spec✅ / quality✅ 复审 Approved；fixup `4bdfded`） | `904881f`+`4bdfded` |
 | 9 | docker-compose 极简化（MySQL+Redis）+ 冒烟 health UP（MYSQL_ROOT_PASSWORD 必填） | ✅ 完成（spec✅ / quality✅ 复审 Approved；实测 UP + 403 安全链证据） | `1f36de8`+`b6a09cd` |
-| 10~17 | module-system（Flyway V1/V2、实体、Mapper、登录+auth、@ss.hasPermi+CRUD、收口矩阵） | Task 10 ✅ `f2d6f8a`；Task 11 #2 Flyway ✅ `bf07348`；Task 12 #3 Seed ✅ `b32d3b2`（spec✅/quality✅ Ready=Yes；58 绿+10模块 verify）；13~17 ⏳ | Plan B：见下 |
+| 10~17 | module-system（Flyway V1/V2、实体、Mapper、登录+auth、@ss.hasPermi+CRUD、收口矩阵） | **全部 ✅ 完成**（三段式全绿；Task 16 修补轮 `06d70a4`；Task 17 Gate 矩阵 10+1 通过） | 10 `f2d6f8a`+`b0ccc5b`；11 `bf07348`；12 `b32d3b2`；13 `9a75271`；14 `ee80e5e`；15 `6aeda82`；16 `df81893`+`06d70a4`；17 Gate `6481a22` |
 
 ## Plan B 决策留痕（逐任务追加）
 
@@ -56,6 +56,20 @@
 - **R42 admin 角色护栏（quality Critical C-1 → 修补 `06d70a4`）**：RoleServiceImpl delete / update(status=0) / update(code 改名) 对 `code='admin'`（V2 seed id=2001）一律 400 拒（文案「内置管理员角色不允许删除」「内置管理员角色不允许停用或修改编码」）；护栏先于 requireCodeFree 查重（改码不落 409 分支）；Reason：PermissionService 直通判定 + PermsLoader JOIN + JWT claims 三链全绑 admin 存活性，无护栏=唯一管理通道自毁且 API 层零恢复路径（旧 port 无角色管理面无先例，属 new-open 面护栏）。测试 RoleServiceImplAdminGuardTest 2 case（delete 拒不碰关联；update status=0/code 改名拒+admin 改 remark/name/sort 放行边界+护栏先于查重文案铁证）。
 - **⚠️ 下游交代（Task 17 收口回收）**：① **OperLog 链 0 单测 → Task 8 冒烟矩阵 +1 条「写操作→t_sys_oper_log 落行」**；② TreeBuilder 无单测（断链/自指/软删父/环兜底 4 面无 case）→ 登记下轮；③ **dict update 空串口径缺口**（`dictType=""` 非空串越过 hasText 直写 NOT NULL 列）→ Task 17 顺手或 Phase 2 统一 patch 空串-null 口径；④ 逻辑删除+uk 撞 DuplicateKey→500（应用层查重 wrapper 滤软删行，软删行占位不可复用）→ Phase 2 预热含软删行口径；⑤ oper_log 同线程同步 insert（慢写阻塞业务线程）→ Phase 2 MQ 化；⑥ 403 写尝试无日志痕（method-security 先于 aspect，旧 port 同构）→ 关闭；⑦ 角色改动对已登录 token 不即时生效（authorities 固化于 JWT claims，重登生效）→ Phase 2 权限热失效。
 - pwsh 注记：`-Dincludes=org.openwater` **必须加引号**（argv 撕裂致父 POM 假 FAILURE）。
+
+## Task 17 决策留痕（Plan B #8 smoke matrix Gate，`6481a22`）
+
+- **性质与纪律**：运行级验收任务，**代码零改动**；唯一仓库变更 = plan §Task 8 五行 checkbox 勾选（`git diff --stat` 1 file ±5 逐行核对）；本轮另经「漏 `-RedirectStandardOutput` → 停进程重降库 → 带重定向合规重启」的取证教训（金句证据全部来自合规轮）。
+- **构建与重建实录**：`mvn clean package` 10 模块全绿，fat jar **71,038,975 bytes**（含 module-system 接线）；新库重建（DROP/CREATE utf8mb4）；Flyway 全新 apply 实录：`Current version << Empty >>` → Migrating v1/v2 → `Successfully applied 2 migrations (00.301s)`，history 双行 success=1；本轮 WATER_JWT_SECRET 现场新生成 64 hex（报告零明文）；`Started OpenWaterApplication in 13.24s`。
+- **矩阵 10+1 全落**（期望值全部以 V2 seed 行号自证）：admin login 200（userId=5001）；admin /routes 7 结点树（3000 根 + 3100..3600）；/perms 22 码含 system:user:create；admin POST /user 200（实测建号 smoke_u1，plan 占位 operator 与 seed 唯一键冲突=plan 缺陷，响应为 Result<Void> 无 id，id 从 DB 取）；operator login 200（5002）；operator /routes 7 结点+perms **17 码无任一 `*:delete`**（seed 39-40 仅排 NOT LIKE '%:delete'）；operator /user/page 200 total=3；operator POST /system/role **实测 200 非 403**（seed 3211 授予 role:create——**plan 期望与 seed 冲突，代码按 seed 为正确**）；错密×5→第 6 次 body code=429「密码错误次数过多，账号已锁定15分钟」（HTTP 层 200=GlobalExceptionHandler 无 @ResponseStatus，登记）；redis fail key=5/TTL 900s 佐证；无 token→**403 空体**（Security6 默认 Http403ForbiddenEntryPoint，plan 期望 401，登记）；**悬置条兑现（Task 16 移交）**：t_sys_oper_log 落行 create-user（user_id=5001/admin/cost_ms=99/success=1 与请求秒级吻合），后随 delete-user/create-role/delete-role 共 4 行。
+- **三件套**：① fill——决定性判据=**update_time 非 NULL**（DDL 无 default 且 ON UPDATE 未触发 → 只能来自 MyMetaObjectHandler insertFill），smoke 行 c_ok/u_ok=1；sys_login_log 8 行全非 NULL；② 逻辑删除——行在 deleted=1、page 响应消失、oper_log delete-user 在案；③ 乐观锁——**替代证据闭环**：同 user 两次 PUT，DB version 0→1→2（update 链路全程携 @Version 判据）；**plan 文本缺陷如实登记**：MP 3.5.7 实为静默 0 行、不抛 OptimisticLockerException。
+- **收口**：`mvn clean verify` 10/10 模块 **74/74 全绿**（common 33/security 18/cache 7/module-system 16）；停应用后 java 零残留、8080 无监听。
+- **Phase ② 输入清单（本任务收集的运行级候选）**：HTTP 状态与 body code 分型统一（403 空体/405 兜 500/429 表层 200→统一 401/403/429/405 JSON 出口）；UserDetailsServiceAutoConfiguration dev 密码横幅 → 排除未用自动装配；update_time 不随 UPDATE 前移（strictUpdateFill 仅填 null）→ 是否强制覆填待裁定；矩阵 operator/role 行按 seed 口径改写；Phase ② 若需干净库可再 DROP 重建（现留 smoke_u1/smoke_role201 软删行+登录日志+fail 计数≈15min 自净）。
+
+## Plan B Gate（验收，2026-10-17）
+
+- **结论：Phase ① 全量 17 任务关闭**（Plan A Task 1~9 + Plan B Task 10~17）。三段式全绿；`mvn clean verify` 74/74；冒烟矩阵 10+1 实测通过；运行时三件套 + 防暴破实证链完整；两份 plan 的 checkbox 全勾；提交链尾 `6481a22`。
+- **Phase ② 入口**：按 plan Task 8 Self-Review 备注，以 phase2-asset.md 为锚点资产 + 本 PROGRESS 全量「下游交代/悬置/plan 文本缺陷」三层回收清单启动规划。
 
 ## Plan A Gate（验收，2026-10-17）
 
