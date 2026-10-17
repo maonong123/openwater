@@ -8,5 +8,19 @@
     <relativePath>../../pom.xml</relativePath>
   </parent>
   <artifactId>openwater-starter-data</artifactId>
-  <!-- filled in Task N -->
+  <name>openwater-starter-data</name>
+  <description>数据启动器：MyBatis-Plus 接入（分页/乐观锁拦截器 与 审计字段自动填充）</description>
+
+  <dependencies>
+    <!-- MyBatis-Plus（Spring Boot 3 专用 starter；版本由根 POM dependencyManagement 管理） -->
+    <dependency>
+      <groupId>com.baomidou</groupId>
+      <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+    </dependency>
+    <!-- 内部模块（版本由根 POM dependencyManagement 管理） -->
+    <dependency>
+      <groupId>org.openwater</groupId>
+      <artifactId>openwater-common</artifactId>
+    </dependency>
+  </dependencies>
 </project>
