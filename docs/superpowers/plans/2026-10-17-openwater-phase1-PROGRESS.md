@@ -9,7 +9,7 @@
 | 1 | 骨架 + 根 POM | ✅ 完成（spec✅ / quality✅ Ready） | `91bc453` |
 | 2 | openwater-common 内核 port（Result/PageResult/BusinessException/枚举/Jackson雪花ID字符串 等） | ✅ 完成（spec✅ / quality✅ 复审 Approved） | `e4edfd5` + `0f84fa6` |
 | 3 | starter-web（Jackson 雪花ID→String + GlobalExceptionHandler + OpenAPI） | ✅ 完成（spec✅ / quality✅ 可合并） | `ce6b8fd` |
-| 4 | starter-security（SS6+JWT） | ⏳ 未开始 | — |
+| 4 | starter-security（SS6+JWT） | ✅ 完成（spec✅ / quality✅ 复审 Approved；18 用例） | `90fb093`+`35e05bb`+`f24a506` |
 | 5 | starter-cache | ⏳ 未开始 | — |
 | 6 | starter-data | ⏳ 未开始 | — |
 | 7 | starter-mq / starter-job | ⏳ 未开始 | — |
@@ -32,6 +32,21 @@
 - **评审 Important-2（已回写 plan Task 8）**：springdoc/knife4j 文档暴露默认全关（SPRINGDOC_ENABLED/KNIFE4J_ENABLE env 门控），沿袭旧系统保守姿态；Task 4 SecurityConfig 对 /v3/api-docs、/doc.html 的 permitAll 与门控并存（关了自然 404/ CantReach）。
 - Minor 记录：日志 CRLF 伪造（Phase 2+ 结构化日志议题）；springdoc 文档 schema 里 Long 仍为 integer 文档与运行时不一致（Phase 2+ 可做 springdoc schema 定制）；OpenApiConfig version 硬编码 0.1.0（Phase 2+ 从 build 元数据推导）。
 - 方法论补强：reviewer 用 javap 实证 MethodArgumentNotValidException extends BindException 于 spring-web 6.1.13 仍成立（port 依据留痕）。
+
+## Task 3+4 决策留痕（后续任务遵守）
+
+Task 3（`ce6b8fd`）：
+- port 等价红线达标（Jackson Long→String 双 serializer、异常 4 分支、OpenApiConfig 逐字 plan）。
+- plan Task 8 已回写两笔评审 follow-up：① `OpenWaterApplication(@SpringBootApplication(scanBasePackages="org.openwater"))`（否则 starter 配置类静默漏扫）② springdoc/knife4j 文档默认全关（SPRINGDOC_ENABLED / KNIFE4J_ENABLE env 门控）。
+- Phase 2+ 登记：日志 CRLF 强化、springdoc 文档 schema 的 Long 定制、OpenApiConfig version 从 build 元数据推导。
+
+Task 4（`90fb093`→`35e05bb`→`f24a506`，终审 Approved）：
+- 实现要点：JwtProperties(openwater.jwt 前缀/NotBlank/issuer openwater/expireDays 30)、JwtUtil(HS256 钉死算法+requireIssuer+roles claim)、SecretValidator(port 去 internal 分支，@Component+@PostConstruct fail-fast，规则：空值/长度<32/泄露值/历史弱默认)、JwtAuthenticationFilter(单一 chain 调用点+DataAccessException 记日志 fail-closed+黑名单 openwater:jwt:blacklist:+无 token 落日志)、SecurityConfig(参数注入破解 bean 自引用循环、STATELESS、CORS patterns=*、白名单 docs/actuator-health/POST login、/api/** authenticated)。
+- 计划内偏差（留痕 pom 注释）：starter-security 直接依赖 spring-boot-starter-data-redis（starter-cache 未落地）；**Task 5 落地后裁决：M-7 结论无版本冲突/无双装配，届时二选一收敛（建议收敛至 starter-cache）**。
+- JwtUtil 语义差异：iss claim 为新强校验——旧系统历史 token 将失效（迁移需全员重新登录，属 plan 预期）；roles 单 claim；SS 默认 403（JSON 401 在 1b 登录任务）。
+- Phase 2+ 登记：黑名单 key 改 SHA-256 摘要+写侧 TTL≤token 剩余有效期（1b 登出任务一并定）、expireDays @Min(1)、CORS origin 白名单 env 化、openwater-common 死依赖（若 401 JSON Response 回 Result 则保留）、SecretValidator trim/熵增强、401 entrypoint。
+- 测试：security 18（JwtUtil 6 / Filter 6 / SecretValidatorTest 6），含 MockFilterChain 单次性反证守护 I-1。
+- 命中修复的文档回写 commit：`049dd99`（bean-cycle 参数注入）`13da601`（passwordEncoder 去重）`2a983db`（filter 定稿+SecretValidatorTest）。
 
 ## 评审收尾修正记录（Task 1 follow-up）
 
