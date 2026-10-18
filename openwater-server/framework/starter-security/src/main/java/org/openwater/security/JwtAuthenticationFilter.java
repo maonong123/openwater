@@ -21,6 +21,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     public static final String BEARER = "Bearer ";
+
+    /** authorities 前缀（filter 组装与登录侧剥前缀还原同源，M-6 魔数清理）。 */
+    public static final String ROLE_PREFIX = "ROLE_";
+
     private final JwtUtil jwtUtil;
     private final StringRedisTemplate redisTemplate;
 
@@ -56,7 +60,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private void setAuthentication(Claims claims) {
         List<String> roles = claims.get("roles", List.class);
         var authorities = (roles == null ? List.<String>of() : roles).stream()
-            .map(r -> new SimpleGrantedAuthority("ROLE_" + r)).toList();
+            .map(r -> new SimpleGrantedAuthority(ROLE_PREFIX + r)).toList();
         var authentication = new UsernamePasswordAuthenticationToken(
             Long.valueOf(claims.getSubject()), claims.get("username", String.class), authorities);
         SecurityContextHolder.getContext().setAuthentication(authentication);

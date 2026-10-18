@@ -69,14 +69,16 @@ public class DictServiceImpl implements DictService {
         SysDict dict = dictMapper.selectById(req.id()); // 载入实体（带 version 乐观锁前提）
         if (dict == null) throw new BusinessException(ResultCode.NOT_FOUND, "字典不存在");
 
-        // 生效二元组为 patch 后形状（null 字段取库中现值）再查重，除自身
+        // 生效二元组为 patch 后形状（null/空串视为缺省取库中现值）再查重，除自身
         String effectiveType = StringUtils.hasText(req.dictType()) ? req.dictType() : dict.getDictType();
         String effectiveValue = StringUtils.hasText(req.value()) ? req.value() : dict.getValue();
         requireValueFree(effectiveType, effectiveValue, req.id());
 
-        if (req.dictType() != null) dict.setDictType(req.dictType());
-        if (req.label() != null) dict.setLabel(req.label());
-        if (req.value() != null) dict.setValue(req.value());
+        // M-3 口径统一（Task 16 ③）：字符串字段空串 = 未提供（与查重同 hasText 口径），
+        // 禁空串写入 NOT NULL 列；数值字段 null 判定维持（Jackson 空串进 Integer 本就 400）。
+        if (StringUtils.hasText(req.dictType())) dict.setDictType(req.dictType());
+        if (StringUtils.hasText(req.label())) dict.setLabel(req.label());
+        if (StringUtils.hasText(req.value())) dict.setValue(req.value());
         if (req.sort() != null) dict.setSort(req.sort());
         if (req.status() != null) dict.setStatus(req.status());
         dictMapper.updateById(dict);

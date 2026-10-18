@@ -49,8 +49,9 @@ public class AuthController {
         Map<String, Object> m = new HashMap<>();
         m.put("userId", userId);
         m.put("username", String.valueOf(auth.getCredentials()));
-        // authorities 为 ROLE_xxx（filter 组装），剥前缀还原角色编码（plan 骨架 substring(5)）
-        m.put("roles", auth.getAuthorities().stream().map(a -> a.getAuthority().substring(5)).toList());
+        // authorities 为 ROLE_xxx（filter 组装），剥 ROLE_ 前缀还原角色编码（前缀常量与 filter 同源）
+        m.put("roles", auth.getAuthorities().stream()
+                .map(a -> a.getAuthority().substring(JwtAuthenticationFilter.ROLE_PREFIX.length())).toList());
         return Result.success(m);
     }
 
