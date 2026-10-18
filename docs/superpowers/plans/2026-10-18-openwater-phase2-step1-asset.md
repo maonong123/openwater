@@ -252,8 +252,8 @@ public record CustomerUpdateRequest(Long id, String customerNo, String customerN
         String address, Integer customerType, Integer waterUseType, String companyCode, String remark) { }
 ```
 
-- [ ] **Step 1:** 写接口（6 方法：page/saveCustomer/updateCustomer/updateStatus(Long,Integer)/deleteCustomer(Long)/profile(Long)）。
-- [ ] **Step 2:** 写测试 6 case（照下列表逐字落，断言双证=异常 message+code）：
+- [x] **Step 1:** 写接口（6 方法：page/saveCustomer/updateCustomer/updateStatus(Long,Integer)/deleteCustomer(Long)/profile(Long)）。
+- [x] **Step 2:** 写测试 6 case（照下列表逐字落，断言双证=异常 message+code）：
 
 | case | 断言 |
 |---|---|
@@ -264,7 +264,7 @@ public record CustomerUpdateRequest(Long id, String customerNo, String customerN
 | updateStatusAcceptedAndValidated | status=2 通过（captor=2）；status=3 → `VALIDATE_FAILED`(400)+`never` updateById |
 | deleteLogicRemovesCustomer | deleteById 调用断言（逻辑删由 @TableLogic 承担） |
 
-- [ ] **第 2b case：** profile 资产域段（本 case 归入本测试类第 7 个）：
+- [x] **第 2b case：** profile 资产域段（本 case 归入本测试类第 7 个）：
 ```java
     @Test
     @DisplayName("profile 返回资产域四段（customer/meters/changes/applies），跨域段留 Java 注释占位")
@@ -287,10 +287,10 @@ public record CustomerUpdateRequest(Long id, String customerNo, String customerN
     }
 ```
 （ customer null → `DATA_NOT_FOUND` 由 Impl 抛，case 内补另一循环或并入下一 Task 5 亦可。）
-- [ ] **Step 3:** `mvn test "-pl" "modules/module-asset" "-am" "-q"` → 预期红（编译失败=方法未实现/类缺失；若 Impl 先行则 updateStatus 非法/404 case 红）。实录原文。
-- [ ] **Step 4:** Impl port——打源 `water-supply-platform/water-data-center/src/main/java/**/CustomerServiceImpl.java` 逐方法对照 port（语义逐字），适配点只允许：①异常换 BusinessException+ResultCode（映射 spec §7 禁新枚举）②分页骨架换 MP Page（keyword 三字段 OR LIKE：customerNo/customerName/phone）③DTO record setter 平射 ④profile 只返回资产四段+注释占位（D-A2）⑤upsertFromData 不定义。**旧逻辑无而测试需要的值域校验（status 0..2）按 spec §4.1 补**（B 段申报为 spec 驱动增强）。
-- [ ] **Step 5:** 复跑同命令 → 预期绿 EXIT=0（module-asset 7 case）。实录数字。
-- [ ] **Step 6:** 定点 add 恰 5 文件（2 DTO + 接口 + Impl + 测试）→ commit `feat(asset): Customer 域 port (CRUD/状态/profile 资产域段)`。
+- [x] **Step 3:** `mvn test "-pl" "modules/module-asset" "-am" "-q"` → 预期红（编译失败=方法未实现/类缺失；若 Impl 先行则 updateStatus 非法/404 case 红）。实录原文。
+- [x] **Step 4:** Impl port——打源 `water-supply-platform/water-data-center/src/main/java/**/CustomerServiceImpl.java` 逐方法对照 port（语义逐字），适配点只允许：①异常换 BusinessException+ResultCode（映射 spec §7 禁新枚举）②分页骨架换 MP Page（keyword 三字段 OR LIKE：customerNo/customerName/phone）③DTO record setter 平射 ④profile 只返回资产四段+注释占位（D-A2）⑤upsertFromData 不定义。**旧逻辑无而测试需要的值域校验（status 0..2）按 spec §4.1 补**（B 段申报为 spec 驱动增强）。
+- [x] **Step 5:** 复跑同命令 → 预期绿 EXIT=0（module-asset 7 case）。实录数字。
+- [x] **Step 6:** 定点 add 恰 5 文件（2 DTO + 接口 + Impl + 测试）→ commit `feat(asset): Customer 域 port (CRUD/状态/profile 资产域段)`。
 
 ### Task 5: CustomerApply 域（DTO + 测试 7 case + Impl port）
 
