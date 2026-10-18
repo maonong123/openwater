@@ -379,11 +379,11 @@ public record MeterChangeRequest(Integer changeType, String oldMeterNo, String n
 
 **式样基准：** 照 `modules/module-system/.../controller/` 任一 Controller（AuthController/DictAdmin*/)——Result 包装/分页形态/权限注解 `@PreAuthorize("@ss.hasPermi('...')")`/`@OperLog(module="asset", ...)` 形态照抄（OperLog 属性名以 module-system 实际注解定义为准）。
 
-- [ ] **Step 1:** 写 CustomerController（基路径 `/api/asset/customer`），端点=spec §5 前 9 行；权限码逐点挂表一致；写端点 5 处+audit 挂 @OperLog。
-- [ ] **Step 2:** 写 MeterInfoController（基路径 `/api/asset/meter`），端点=spec §5 后 7 行；写端点 4 处挂 @OperLog。
-- [ ] **Step 3:** 每 Controller 类 javadoc：模块说明+端点表引用 spec+apply:* 码挂 customer 路径桶的说明。
-- [ ] **Step 4:** `mvn test "-pl" "modules/module-asset" "-am" "-q"` → EXIT=0（controller 不拆测；Gate 冒烟覆盖）；`mvn clean compile "-pl" "server" "-am" "-q"` 编译通过（server 依赖已接）。
-- [ ] **Step 5:** 定点 add 恰 2 文件 → commit `feat(asset): 两 Controller 全端点 (@ss.hasPermi + @OperLog)`。
+- [x] **Step 1:** 写 CustomerController（基路径 `/api/asset/customer`），端点=spec §5 前 9 行；权限码逐点挂表一致；写端点 5 处+audit 挂 @OperLog。
+- [x] **Step 2:** 写 MeterInfoController（基路径 `/api/asset/meter`），端点=spec §5 后 7 行；写端点 4 处挂 @OperLog。
+- [x] **Step 3:** 每 Controller 类 javadoc：模块说明+端点表引用 spec+apply:* 码挂 customer 路径桶的说明。
+- [x] **Step 4:** `mvn test "-pl" "modules/module-asset" "-am" "-q"` → EXIT=0（controller 不拆测；Gate 冒烟覆盖）；`mvn clean compile "-pl" "server" "-am" "-q"` 编译通过（server 依赖已接）。
+- [x] **Step 5:** 定点 add 恰 2 文件 → commit `feat(asset): 两 Controller 全端点 (@ss.hasPermi + @OperLog)`。
 
 ### Task 8: Gate（全量 verify + 运行级冒烟 + 收官 docs）
 
