@@ -38,6 +38,9 @@ import java.util.List;
  *   <li>用户不存在与密码错误统一文案「用户名或密码错误」（防用户名枚举），且不存在同样累计
  *       失败次数（防穷举）；</li>
  *   <li>登录成功清空失败计数。</li>
+ *   <li>Step 0 M-1/M-2 补充：username 空白 → 400「用户名不能为空」（入口守卫，防
+ *       login_log NOT NULL 挫 500）；fail 计数脏值 → 按 0 处理（parseCount 容错）；
+ *       password 空白 → 400「密码不能为空」（D-S0-5，防 matches(null) IAE 绕行）。</li>
  * </ul>
  *
  * <p>plan 补充的旧逻辑没有的部分：停用校验（骨架 + 测试 case「停用拒」）、last_login_time
@@ -78,6 +81,12 @@ public class LoginServiceImpl implements LoginService {
         String username = req.username();
         if (!StringUtils.hasText(username)) {
             throw new BusinessException(ResultCode.VALIDATE_FAILED, "用户名不能为空");
+        }
+        // M-Q3/D-S0-5：password null/空串同理入口拒——否则 matches(null) 抛
+        // IllegalArgumentException("rawPassword cannot be null")（Spring Security 实测语义），
+        // 出口为 400 兜底文案而非业务语义；显式 400 让出口可读且与 M-1 对称。
+        if (!StringUtils.hasText(req.password())) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "密码不能为空");
         }
         String failKey = FAIL_KEY + username;
         // 旧 port：锁定检查（15 分钟内连续失败到阈值即拒，计数窗口滑动重置）。

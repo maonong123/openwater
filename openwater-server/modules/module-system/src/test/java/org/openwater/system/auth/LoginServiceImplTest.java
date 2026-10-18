@@ -280,4 +280,20 @@ class LoginServiceImplTest {
         assertEquals(0, logCaptor.getValue().getSuccess());
         assertEquals(LoginServiceImpl.BAD_CREDENTIALS_MESSAGE, logCaptor.getValue().getMessage());
     }
+
+    /** Task 5 quality M-Q3 → D-S0-5：password 缺失/空串入口拒（原出口 matches(null) IAE）。 */
+    @Test
+    @DisplayName("password 为 null/空串/空白 -> 400「密码不能为空」，不查库不比密不落日志")
+    void blankPasswordRejectedBeforeAnything() {
+        for (String bad : new String[]{null, "", "  "}) {
+            BusinessException ex = assertThrows(BusinessException.class,
+                    () -> service.login(new LoginRequest(USERNAME, bad), "10.0.0.7"));
+            assertEquals("密码不能为空", ex.getMessage());
+            assertEquals(ResultCode.VALIDATE_FAILED.getCode(), ex.getCode());
+        }
+        verify(userMapper, never()).selectOne(any());
+        verify(loginLogMapper, never()).insert(any(SysLoginLog.class));
+        verify(redis, never()).delete(anyString());
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+    }
 }
