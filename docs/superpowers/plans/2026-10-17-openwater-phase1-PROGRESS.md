@@ -244,3 +244,99 @@ Task 4（`90fb093`→`35e05bb`→`f24a506`，终审 Approved）：
 - **M-3 口径语义**：update() 四口径统一——字符串字段（dictType/label/value）空串/空白 = 未提供（不覆写库中值，禁空串直写 NOT NULL 列），与 (dict_type,value) 生效二元组查重同 hasText 口径；数值字段（sort/status）维持 `!= null`（Jackson 空串进 Integer 本 400，注释留痕）。create() 三重 hasText 必填校验与 dedup 逻辑零触碰。
 - **M-6 口径语义**：`ROLE_PREFIX` 单源（filter 组装/登录侧剥前缀还原同源）；AuthController profile 的 `substring(5)` 魔数消失，`substring(JwtAuthenticationFilter.ROLE_PREFIX.length())` 与常量同值等价（前缀恒 5 字符，运行面行为零变化）。
 - **staged 复核与双 commit**：代码 commit 前定点 add 后 `git status --short` 复核 staged 恰 7 文件（5M+2A，旧仓 water-supply-platform/water-web 脏改动全部未触碰），commit 后 staged 清零；`--stat` = 7 files changed, 224 insertions(+), 7 deletions(-)。代码 commit `ca954e6`；docs 留痕本 commit（恰 2 文件：plan §Task 6 十 checkbox 翻转 + 本段追加，定点 add）。
+
+## Phase ② Step 0 Gate（验收，2026-10-18）
+
+**收口批前置（Phase A，三次独立 commit，先于 verify 落地）**：`0123e9a`（starter-data case2 assertDoesNotThrow 显式化）；`c6a72dc`（module-system password 空白守卫 400 (D-S0-5/M-Q3) + LoginServiceImpl 类 javadoc M-1/M-2/D-S0-5 语义 bullet + blankPasswordRejectedBeforeAnything 用例；LoginRequest javadoc 同步——原文为 `<p>` 段落形态，预定 `<li>` 片段按等义改写入段落并申报）；`fd5e126`（plan §Task 5 Step 2 标号 M-3→M-5 更正 + PROGRESS Task 5 lenient 控制者补记 + Task 17 段末 401/403 JSON 口径回写一行）。
+
+### Gate Step 1：clean verify 全量（openserver 根目录）
+
+`mvn clean verify` → **BUILD SUCCESS，10/10 模块，38.5s**，模块计数（surefire txt 逐目录实证）：
+
+| 模块 | 用例数 | Failures/Errors |
+|---|---|---|
+| openwater-common | 33 | 0/0 |
+| starter-security | 20 | 0/0 |
+| starter-cache | 7 | 0/0 |
+| starter-web | 9 | 0/0 |
+| starter-data | 3 | 0/0 |
+| module-system | 28（19 存量 + Dict 3 / Tree 5 + 新增 password 守卫 case 1） | 0/0 |
+| starter-job / starter-mq / server | 0 | — |
+| **合计** | **100** | **0/0** |
+
+与 PROGRESS/plan 原基线 99 的差异 = **+1**（password 守卫用例，Phase A2 c6a72dc 落地）；已如实回写 plan §Task 7 Step 1 预期行为 100/28。
+
+### Gate Step 2/3：运行级分型矩阵（fat jar 首启，admin/admin123・operator/123456 取证自 V2__seed.sql 第 49 行注释）
+
+环境事实：本轮启动时 Docker 引擎未运行（Docker Desktop 手动重拉）且 deploy-mysql-1/deploy-redis-1 处 Exited(0)（13 小时前）→ `docker start` 复原 Up（mysql healthy 3306 / redis 16379），无容器重建、无数据变异。fat jar 由 clean verify 重新产出。运行类事实沿用 Task 1 实录管道（.env 4 键经变量展开不落日志、MYSQL_HOST=127.0.0.1/MYSQL_DB=openwater 运行时注入、REDIS_PORT 强制 16379、WATER_JWT_SECRET 现场生成 64 hex 未落盘）。
+
+| # | 操作 | 实测（HTTP / body） | 判定 |
+|---|---|---|---|
+| 1 | `GET /api/system/auth/profile` 无 token | **HTTP 401** + `{"code":401,"message":"暂未登录或token已过期","data":null,"timestamp":"1792290119862"}`（timestamp 字符串=jackson mirror 生效，Content-Type application/json;charset=UTF-8） | ✅ |
+| 2 | 同端点伪造 token | HTTP 401 同形（timestamp 1792290120029） | ✅ |
+| 3 | admin 错密 1 次 | **HTTP 200** + `{"code":500,"message":"用户名或密码错误"}`（D-S0-1 业务级 200 回归实证） | ✅ |
+| 4 | admin 正密登录 | HTTP 200 + code=200，userId=5001（token 留档会话临时文件不落仓库/报告） | ✅ |
+| 5 | 带 admin token `GET /api/system/auth/login` | **HTTP 405** + `{"code":405,"message":"请求方式不支持"}` | ✅ |
+| 6 | operator 正密登录（code=200 userId=5002）→ 带 operator token `DELETE /api/system/user/9999` | **HTTP 403** + `{"code":403,"message":"没有相关权限"}`（M2 rethrow↔ExceptionTranslationFilter↔JsonAccessDeniedHandler 端到端实证） | ✅ |
+| 7 | operator 错密 ×5（每次 HTTP 200 统一文案）→ 第 6 次 | **HTTP 429** + `{"code":429,"message":"密码错误次数过多，账号已锁定15分钟"}`；redis `TTL openwater:auth:fail:operator` = **894s**（≈900s 滑窗）、GET 值 = 5 | ✅ |
+| 8 | POST login body 仅 `{"username":"admin"}`（缺 password） | **HTTP 400** + `{"code":400,"message":"密码不能为空"}`（D-S0-5 运行级实证） | ✅ |
+| 9 | update_time 前移探针（D-S0-2）：dict id=4001 基线 create_time=2026-10-17 11:50:25 / update_time=NULL / version=0 → admin `PUT /api/system/dict` `{"id":4001,"label":"查询前标签"}`（路由形态与 plan 预期一致 `@RequestMapping("/api/system/dict")` + @PutMapping，无需收敛备选端点）→ 复查 | HTTP 200 + code=200；复查 `update_time=2026-10-18 10:23:19`（晚于 create_time 原值）、`version=1`、label 落值 | ✅ |
+| 10 | 应用日志全量 grep | `Using generated security password` **0 命中**；Flyway 实录 `Successfully validated 3 migrations`（库已在 v3、无新迁移可 apply，故无 "now at version v3" 行——`flyway_schema_history` 1/2/3 三行全 success=1 为等价物证，如实申报非字面命中） | ✅ |
+
+**运行级容错旁证（非矩阵行，备案）**：取证首轮 curl pwsh 引号伪影将 `\"` 字面传入 body → HttpMessageNotReadableException → GlobalExceptionHandler HTTP 500「系统繁忙，请稍后重试」（日志 3 行 ERROR 全部来自此轮，10:22:08），与债务表 S4「延」行登记的现行处理形态一致；修正引号后重跑全部矩阵行干净，非应用缺陷。
+
+**停应用复核（Gate Step 4）**：Win32_Process CommandLine 过滤双杀（javapath shim 21032 + jdk-17 实 JVM 11276）→ 复核 java 残留 **0**；`Get-NetTCPConnection -LocalPort 8080` **无监听（释放）**。
+
+### 债务清账（修/延/关裁决清账表——自 plan §Task 7 Step 5 整表转录，状态列为本 Gate 执行结果）
+
+| 债务项 | 来源 | 处置（plan 原文） | Gate 状态 |
+|---|---|---|---|
+| idx_sys_user_dept 缺失 | T11 Minor① | **修**（Task 1/V3） | 已修（V3，`ffa3882`） |
+| menu visible/status 列注释 | T11 Minor② | **修**（Task 4 SysMenu javadoc + Task 1/V3） | 已修 |
+| dict.value 反引号前瞻 | T13 ④ | **关**（非严格模式无碍，撞错再加 @TableField） | 已关 |
+| 子实体 toString 无基列 | T13 ⑤ | **关**（无消费面） | 已关 |
+| Mapper 契约 javadoc 缺 | T14 ⑦ | **修**（Task 6） | 已修（`ca954e6`） |
+| M-1 空用户名 500 | T15 M1 | **修**（Task 5，服务端防护 D-S0-3） | 已修（`cad973c`） |
+| M-2 parseInt NFE | T15 M2 | **修**（Task 5） | 已修（`cad973c`） |
+| M-5 测试盲区 | T15 M5 | **修**（Task 5） | 已修（`cad973c`） |
+| M-6 substring(5) 魔数 | T15 M6 | **修**（Task 6，ROLE_PREFIX 常量） | 已修（`ca954e6`） |
+| I-1 SecurityContext 硬耦合 | T15 I-1 | **延**（→ Step 6 web 切换前统一 SecurityUtils + 契约测试） | 已延 |
+| I-2 record() 无降级 | T15 I-2 | **延**（→ Step 5 收口 hardening 时 try-catch） | 已延 |
+| I-3 last_login 静默 0 行 | T15 I-3 | **延**（→ Step 5，best-effort 口径不变） | 已延 |
+| I-4 防枚举 IP 限流 | T15 I-4 | **延**（→ Roadmap 安全板） | 已延 |
+| dict update 空串口径 | T16 ③ | **修**（Task 6，M-3） | 已修（`ca954e6`） |
+| 软删占 uk →500/不可复用 | T16 ④ | **延**（→ Step 1 asset 用户域建表时统一预热口径） | 已延 |
+| oper_log 同线程慢写 | T16 ⑤ | **延**（→ Step 5 MQ 化/hardening 批） | 已延 |
+| 角色改动 token 不失效 | T16 ⑦ | **延**（→ Step 6 权限热失效议题） | 已延 |
+| TreeBuilder 0 单测 | T16 ② | **修**（Task 6，5 case） | 已修（`ca954e6`） |
+| oper_log 链 0 单测 | T16 ① | **关-延**（smoke 实例证在案；aspect 单测随 Step 5 hardening 评估） | 已关-延 |
+| 403 空体/429 表层 200/405 兜 500 | T17 候选 | **修**（Task 2/3 分型出口） | 已修（矩阵行 1/5/6/7 运行级复证） |
+| dev 密码横幅 | T17 候选 | **修**（Task 1 exclude） | 已修（矩阵行 10 零命中复证） |
+| update_time 不前移 | T17 候选 | **修**（Task 4，D-S0-2） | 已修（矩阵行 9 运行级复证） |
+| baseline-on-migrate 休眠语义 | T11 Minor④ | **关-延**（Roadmap：首 release 前重判） | 已关-延 |
+| @DependsOnDatabaseInitialization | T11 Minor⑥ | **关**（现无启动期 DB 访问；出现时必须加） | 已关 |
+| MenuType JSON 数字通道 | T13 ① | **关**（name 通道已定，@JsonValue 不引入） | 已关 |
+| PasswordHashPrinter javadoc 措辞 | T15 Minor③ | **关**（无消费面，登记即可） | 已关 |
+| XFF 网关口径 | T15 M7 | **关-延**（Roadmap：网关部署期复核） | 已关-延 |
+| HTTP 协议面补齐（HttpMessageNotReadable→400 / TypeMismatch→400 / MediaType→415 / NoResourceFound→404） | T2 quality S4 | **延**（→ Phase ② Step 2/6 web 集成前收口） | 已延 |
+
+（整表 **28 行**：修 12 / 延 8 / 关 5 / 关-延 3；延行全部登记了下游落点，无悬空。）
+
+### 12 项累计收口点销账
+
+1. **① 200 回归补句**：矩阵行 3 运行级实证（HTTP 200 + body code=500「用户名或密码错误」）→ 已销。
+2. **② S4 协议面清单**：已在债务表「延」行（HttpMessageNotReadable→400 / TypeMismatch→400 / MediaType→415 / NoResourceFound→404 → Phase ② Step 2/6）→ 已延；本轮运行级补充实证：malformed JSON 现行 500 兜底形态与登记一致（引号伪影旁证，见矩阵段备案）。
+3. **③ Flyway 失败 SOP 成文**（本段落地）：迁移失败行 success=0 进库后一律冻结不删不改（V1/V2 冻结原则同源）；MySQL8 DDL 为语句级原子——失败 SQL 单语句自回滚不产生半截结构，修复路径=定位单语句 → 修正后以新版本号迁移重放（不重跑已 success 行）；history 表仅允许 `flyway repair` 类语义收敛成败标注，禁止 UPDATE 抹改历史行。
+4. **④ Task4 case2 assertDoesNotThrow**：已修（`0123e9a`，Phase A1）。
+5. **⑤ Task17 403 空体口径回写**：已写（PROGRESS Task 17 段末追加一行，`fd5e126`）。
+6. **⑥ MP 3.5.7 探针五条**：已落 `b461bab`（PROGRESS Task 3 段「MP 3.5.7 探针结论」①~⑤）。
+7. **⑦ Task5 lenient 措辞**：已补记（PROGRESS Task 5 段偏离①追加「控制者补记」，`fd5e126`）。
+8. **⑧ Task5 spec 行号笔误**：仅评审侧记录，无仓库对象可改 → 登记关闭。
+9. **⑨ M-Q1 类 javadoc**：已修（`c6a72dc`：LoginServiceImpl 类 javadoc 追加 M-1/M-2/D-S0-5 语义 bullet）。
+10. **⑩ M-Q2 标号**：已修（`fd5e126`：plan §Task 5 Step 2「M-3 滑窗断言」→「M-5 滑窗断言」）。
+11. **⑪ M-Q3/D-S0-5**：已修+已验（守卫+c6a72dc 用例 1 + 矩阵行 8 运行级：缺 password → HTTP 400「密码不能为空」）。
+12. **⑫ Task6 quality Minor×2（Dict 数值字段 null 直证缺 / 409 wrapper 契约未捕获）与建议×2（sort 平局 / javadoc 叙事统一）**：关闭-延（Step 1 dict 复用面补强时处理，登记不代改）。
+
+### Gate 结论
+
+Phase ② Step 0 全量关闭：clean verify 100/100 全绿、运行级矩阵 10 行全落、update_time 覆填探针证、横幅缺席证、28 行债务清账全落判、12 收口点全销账、plan §Task 7 七 checkbox 全翻 `[x]`。下游入口：phase2-asset（Step 1 module-asset）。

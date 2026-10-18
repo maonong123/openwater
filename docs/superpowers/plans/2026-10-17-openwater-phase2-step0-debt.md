@@ -1166,11 +1166,11 @@ git commit -m "fix(system): dict patch hasText 口径(M-3) + TreeBuilder 单测 
 **Files:**
 - Modify: `docs/superpowers/plans/2026-10-17-openwater-phase1-PROGRESS.md`（gate 段 + 清账表）
 
-- [ ] **Step 1: `mvn clean verify`（openwater-server 根目录）**
+- [x] **Step 1: `mvn clean verify`（openwater-server 根目录）**
 
-预期：BUILD SUCCESS，10/10 模块；测试 **99/99**（common 33 / starter-security 20 / starter-cache 7 / starter-web 9 / starter-data 3 / module-system 27；starter-job/starter-mq/server 0）。
+预期（Gate 实测回写 2026-10-18）：BUILD SUCCESS，10/10 模块；测试 **100/100**（common 33 / starter-security 20 / starter-cache 7 / starter-web 9 / starter-data 3 / module-system 28；starter-job/starter-mq/server 0）。实测与原稿预期 99/99（module-system 27）的差异 = +1：Phase A 收口批 c6a72dc 落 password 守卫用例 1 → 100/28，实测一致。
 
-- [ ] **Step 2: 启动应用（Task 1 Step 3 同一管道），运行级分型矩阵**
+- [x] **Step 2: 启动应用（Task 1 Step 3 同一管道），运行级分型矩阵**
 
 | # | 操作 | 期望（HTTP 层 / body） |
 |---|---|---|
@@ -1189,7 +1189,7 @@ curl.exe -s -i http://localhost:8080/api/system/auth/profile
 curl.exe -s -i -X DELETE http://localhost:8080/api/system/user/9999 -H "Authorization: Bearer <operator-token>"
 ```
 
-- [ ] **Step 3: update_time 强制覆填运行级复证（D-S0-2）**
+- [x] **Step 3: update_time 强制覆填运行级复证（D-S0-2）**
 
 ```powershell
 # 1) 取种子字典行基线（id 现场取自查询，不得假设）
@@ -1202,9 +1202,9 @@ docker exec ... "SELECT update_time, version FROM t_sys_dict WHERE id=<id>;"
 ```
 预期：update_time 非原值且晚于 create_time 的原值；version=1。
 
-- [ ] **Step 4: 停应用复核（进程零残留 + 8080 释放）**，同 Task 1 Step 3 口径。
+- [x] **Step 4: 停应用复核（进程零残留 + 8080 释放）**，同 Task 1 Step 3 口径。
 
-- [ ] **Step 5: PROGRESS 清账——追加 `## Phase ② Step 0 Gate` 与 `## Phase ② Step 0 债务清账（修/延/关裁决）`**
+- [x] **Step 5: PROGRESS 清账——追加 `## Phase ② Step 0 Gate` 与 `## Phase ② Step 0 债务清账（修/延/关裁决）`**
 
 逐条裁决原文（控制者裁定，写入台账 Category：修=本步已修；延=CI 目标步骤；关=关闭/非缺陷）：
 
@@ -1239,14 +1239,14 @@ docker exec ... "SELECT update_time, version FROM t_sys_dict WHERE id=<id>;"
 | XFF 网关口径 | T15 M7 | **关-延**（Roadmap：网关部署期复核） |
 | HTTP 协议面补齐（HttpMessageNotReadable→400 / MethodArgumentTypeMismatch→400 / HttpMediaTypeNotSupported→415 / NoResourceFound→404） | T2 quality S4 | **延**（→ Phase ② Step 2/6 web 集成前收口） |
 
-- [ ] **Step 6: plan 文件 checkbox 逐项勾选 + 定点 commit**
+- [x] **Step 6: plan 文件 checkbox 逐项勾选 + 定点 commit**
 
 ```powershell
 git add docs/superpowers/plans/2026-10-17-openwater-phase2-step0-debt.md
 git commit -m "docs: step0 plan checkboxes closed (gate 95/95 + 分型矩阵全绿)"
 ```
 
-- [ ] **Step 7: 收口报告（控制者）**：向用户汇报 Gate 全景 + Step 1（module-asset）spec 启动预告。
+- [x] **Step 7: 收口报告（控制者）**：向用户汇报 Gate 全景 + Step 1（module-asset）spec 启动预告。
 
 ---
 
