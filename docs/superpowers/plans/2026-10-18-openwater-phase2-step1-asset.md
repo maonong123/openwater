@@ -393,9 +393,9 @@ public record MeterChangeRequest(Integer changeType, String oldMeterNo, String n
 
 **运行环境事实（Task 7 Gate 实录沿用）：** jar=`openwater-server/server/target/openwater-server-0.1.0-SNAPSHOT.jar`；deploy/.env 仅 4 键 → 启动注入 `MYSQL_HOST=127.0.0.1`/`MYSQL_DB=openwater`/`REDIS_PORT=16379`/`WATER_JWT_SECRET`(现场 64 hex)；MySQL 取证 `docker exec -e MYSQL_PWD="…" deploy-mysql-1 mysql -u"…" openwater -e "…"`；pwsh 用 `curl.exe`；种子密码 admin/admin123、operator/123456（V2 注释只读）；后台 java 双杀用 Win32_Process CommandLine 过滤；停后 `Get-NetTCPConnection -LocalPort 8080` 复核。
 
-- [ ] **Step 1:** `mvn clean verify`（openwater-server 根）→ BUILD SUCCESS 10/10；计数=100 基线 + module-asset 实际 case（预估 25±2=125±2，以 surefire 实数为准）。红→STOP 全报。
-- [ ] **Step 2:** 启动应用（环境事实管道）→ Flyway `Successfully validated 5 migrations` + flyway_schema_history v4/v5 行 success=1。
-- [ ] **Step 3:** 冒烟链（curl 逐行录 HTTP 状态+body code+message）：
+- [x] **Step 1:** `mvn clean verify`（openwater-server 根）→ BUILD SUCCESS 10/10；计数=100 基线 + module-asset 实际 case（预估 25±2=125±2，以 surefire 实数为准）。红→STOP 全报。
+- [x] **Step 2:** 启动应用（环境事实管道）→ Flyway `Successfully validated 5 migrations` + flyway_schema_history v4/v5 行 success=1。
+- [x] **Step 3:** 冒烟链（curl 逐行录 HTTP 状态+body code+message）：
   1. operator 登录 → `POST /api/asset/customer/save` → **403**（asset:customer:save 未授，D-A4 负检查）；
   2. admin 登录（token A）→ `POST /api/asset/customer/save`（body 建全套规约字段）→ **200 code=200**；docker 查 t_customer 行落库；
   3. admin `POST /api/asset/meter/save`（绑 customer_no）→ 200；t_meter_info 落库；
@@ -403,10 +403,10 @@ public record MeterChangeRequest(Integer changeType, String oldMeterNo, String n
   5. admin `GET /api/asset/meter/changes?customerNo=…` → 200 台账含换表行；
   6. admin `GET /api/asset/customer/profile/{id}` → 200 四段（customer/meters/changes/applies）；
   7. admin `GET /api/asset/meter/stats` → 200 含换表后状态计数。
-- [ ] **Step 4:** 权限面抽查：admin `POST /api/asset/customer/apply/create`（type=1 过户申请）→ 200；`apply/audit/{id}` approved=true → 200 + docker 查 t_customer customer_name 已改、t_customer_apply ST_APPROVED、auditor=admin。
-- [ ] **Step 5:** update_time 前移抽查（D-S0-2 贯通）：对 t_customer 行 admin `POST /api/asset/customer/update` 一次 → docker 复查 update_time 非空前移 + version=1。
-- [ ] **Step 6:** 停应用（双杀+8080 释放）→ 复核。
-- [ ] **Step 7:** docs 收官 commit（恰 2 文件）：本 plan 全部 checkbox（实测条目数）全翻 `[x]`；PROGRESS 追加 Gate 验收段（verify 计数/冒烟 7+2 行/update_time 探针/偏离申报/Step 2 预告）；commit `docs: step1 gate 收官`。
+- [x] **Step 4:** 权限面抽查：admin `POST /api/asset/customer/apply/create`（type=1 过户申请）→ 200；`apply/audit/{id}` approved=true → 200 + docker 查 t_customer customer_name 已改、t_customer_apply ST_APPROVED、auditor=admin。
+- [x] **Step 5:** update_time 前移抽查（D-S0-2 贯通）：对 t_customer 行 admin `POST /api/asset/customer/update` 一次 → docker 复查 update_time 非空前移 + version=1。
+- [x] **Step 6:** 停应用（双杀+8080 释放）→ 复核。
+- [x] **Step 7:** docs 收官 commit（恰 2 文件）：本 plan 全部 checkbox（实测条目数）全翻 `[x]`；PROGRESS 追加 Gate 验收段（verify 计数/冒烟 7+2 行/update_time 探针/偏离申报/Step 2 预告）；commit `docs: step1 gate 收官`。
 
 ---
 

@@ -417,3 +417,76 @@ Phase ② Step 0 全量关闭：clean verify 100/100 全绿、运行级矩阵 10
 - **@OperLog 对账（10/10）**：`@OperLog(module="asset")`+action 字面 plan 未指定 → 按 module-system verb-noun kebab 先例（create-dict/assign-menus/reset-password）落：save/update/status/delete-customer、create/audit-apply、save/update/status/change-meter；读端点（page/profile/changes/stats）零 @OperLog（LogQueryController「读端点不加」先例）；target 留空走切面「资源 id 或参数摘要」回退（R34 口径）。
 - **Result 形态申报**：返数据端点保旧 Controller shape（save/update=Result<Customer|MeterInfo>、profile/change/stats=Result<Map>、changes=Result<List<MeterChange>>、apply create/audit=Result<CustomerApply>、page=Result<PageResult>）——为旧 port 平移；status/delete 服务端返回 void → `Result.success()`（module-system 式样；旧体 data:true 装饰位不入，不影响 Gate「200 code=200」口径）。javadoc 按计划 Step 3：类级模块说明+spec §5 引用+apply:* 菜单桶（4531~4533 挂 4530）与路由桶（customer/apply/**）分离说明。
 - **commit 与 staged 复核**：代码 commit `3237e9e`（message=plan §Task 7 Step 5 原文 `feat(asset): 两 Controller 全端点 (@ss.hasPermi + @OperLog)`；定点 add 恰 3 文件=2 Controller create+1 pom modify——plan「恰 2 文件」因上述编译偏差实为 2+申报适配 1，add 后 `git diff --cached --name-only` 复核恰 3，`--stat`=3 files changed, 231 insertions(+)；提交后 `git status --short -- openwater-server/ docs/superpowers/` 清零复跑）；docs 留痕本 commit（恰 2 文件：plan §Task 7 checkbox 翻 [x] ×5、Task 1~6 已有零回改与 Task 8 七项零动 + 本段追加，定点 add）；本任务零 docker/零 V1~V5 迁移/零凭据/零 8080 触碰（旧仓脏改动全数未触碰）。
+- **复点补笔（Gate 追记）：**读端零 @OperLog 共 6（customer/page、customer/profile、apply/page、meter/page、meter/changes、meter/stats）。
+
+## Phase ② Step 1 Gate（验收，2026-10-18）
+
+**基线**：`78faefc`（自验干净：openwater-server/ + docs/superpowers/ 两前缀零脏）→ Gate 后 HEAD 三笔（chore/docs 各计下方）。
+
+### verify 计数（pom 修后唯一一次，2026-10-18 15:09~15:10）
+
+`mvn clean verify`（openwater-server 根）→ **BUILD SUCCESS**，Reactor **10/10 模块**全 SUCCESS（common/starter-web/starter-security/starter-data/starter-cache/starter-job/starter-mq/module-system/module-asset/server），总时长 43.4s。surefire txt 逐模块复点：
+
+| 模块 | tests | Failures | Errors |
+|---|---|---|---|
+| openwater-common | 33 | 0 | 0 |
+| starter-security | 20 | 0 | 0 |
+| starter-cache | 7 | 0 | 0 |
+| starter-web | 9 | 0 | 0 |
+| starter-data | 3 | 0 | 0 |
+| module-system | 28 | 0 | 0 |
+| module-asset | 25 | 0 | 0 |
+| （starter-job/mq、server | 0 | — | —） |
+| **合计** | **125** | **0** | **0** |
+
+### 冒烟链实录（9 行，curl.exe 逐行；凭据 admin/admin123、operator/123456 自 V2 注释）
+
+启动管道实录：deploy/.env 4 键变量展开 + 注入 MYSQL_HOST=127.0.0.1/MYSQL_DB/openwater + REDIS_PORT=16379 + WATER_JWT_SECRET 现场 64 hex（不落盘零打印）；8080 占用空闲后启动，13.43s Started。
+
+| # | 动作 | HTTP | 断言/DB 复核 |
+|---|---|---|---|
+| 1 | admin 登录 POST /api/system/auth/login | **200** | code=200，data.accessToken 取得（userId=5001） |
+| 2a | operator 登录 | **200** | code=200，token 取得（userId=5002） |
+| 2b | operator GET /api/asset/customer/page（负检查·Gate 口径） | **403** | code=403「没有相关权限」（D-A4：operator 未授 asset:*） |
+| 2c | operator POST /api/asset/customer/save（负检查·plan §Task 8 Step 3.1 口径双测） | **403** | code=403；零写库零 oper_log（权限闸前置） |
+| 3 | admin POST customer/save（C-SM-0001） | **200** | DB：status=0、type=1、water_use_type=1（缺省）、deleted=0、version=0、create/update_time 非空 |
+| 4 | admin POST meter/save（M-SM-0001 绑 C-SM-0001） | **200** | DB：t_meter_info status=0 在用、install_date=2026-10-18 |
+| 5 | admin POST meter/change（type=1 旧 M-SM-0001→新 M-SM-0002） | **200** | DB：旧档 status=3 已拆除；新档 M-SM-0002 在用且 install_date=今天（change 自动建档）；t_meter_change 行 change_type=1、operator=admin 非空 |
+| 6 | admin GET meter/changes?customerNo（台账）+ profile/{id}（四段）+ meter/stats | **200×3** | 台账 1 行（type=1）；profile 四键 customer/meters/changes/applies 齐（meters=2、changes=1、applies=0 当时）；stats 七键 total/inUse/suspended/fault/removed/scrapped/faultRate，total=2 |
+| 7 | admin POST apply/create（applyType=1 过户）→ apply/audit/{id}（approved=true） | **200+200** | apply_no=CA2026101800001（CA 前缀+当日计数 0001）、status 0→1、applicant/auditor=admin、audit_time 非空；客户 customer_name=冒烟客户乙（HEX 落库 E58692/E7839F/E5AEA2/E688B7/E4B999 逐字节比对）、phone 已改 13900000002 |
+| 8 | admin POST customer/update（remark 探针） | **200** | DB：update_time 15:15:52→15:16:54 前移、**version 0→1**（D-S0-2/D-A1 贯通实证） |
+| 9 | @OperLog 落库抽验 + banner/Flyway | — | t_sys_oper_log WHERE module='asset' **COUNT=6 ≥ 沿链写端点 6**（save-customer/save-meter/change-meter/create-apply/audit-apply/update-customer，全 success=1、username=admin）；`Using generated security password` stdout/err 双文件 **0 命中**（V3 护栏续验）；Flyway `Successfully validated 5 migrations`+`Successfully applied 2 migrations`(v4 asset/v5 asset menu seed)=**flyway_schema_history 恰 5 行全 success=1**（v1 init system/v2 seed/v3 adjust system + v4/v5 installed_on=本启动时刻） |
+
+停应用：Win32_Process CommandLine 过滤双杀（21168 启动器+10728 真实 JVM，javapath shim 两进程拓扑实录）→ JAVA_LEFT=0 → `Get-NetTCPConnection -LocalPort 8080` 释放确认 FREE。
+
+### 累积登记清账（Task 1~8 登记项逐条「登记→处置」）
+
+| # | 登记（来源） | 处置 |
+|---|---|---|
+| ① | asset pom description 模板残留（T1 建骨架/T7 评审遗留） | **已修**：Phase A commit `chore(asset): module pom description 语义化 (T1/T7 遗留顺手)`，恰 1 文件（L12→「资产管理模块：客户档案/水表/表务申请与换表维修拆表流转」） |
+| ② | plan 字面 module-asset 路径差 | **留观已备案**：路径清单实盘零影响，不改 plan 原文 |
+| ③ | CustomerApplyMapper applyNo 注释缺 uk 提示 | **关闭-延**（Phase ③ docs sweep） |
+| ④ | CustomerApplyMapper javadoc idx_status→idx_ca_status | **关闭-延**（Phase ③ docs sweep；处置口径同 ⑦） |
+| ⑤ | spec §3 @Mapper 表述修订 | **非仓库动作**（spec 修订批处理，本批零触碰 spec 文件） |
+| ⑥ | Task3 M-1 业务列计数口径 | **收官措辞统一**：本段按 9 业务列写（t_customer/t_meter_info 各 9 业务列口径） |
+| ⑦ | Task3 M-2 idx 短式命名 | **已在 DDL 落 idx_ca_status**（V4 实文零改动）；javadoc 补齐延 Phase ③（同④） |
+| ⑧ | Task3 M-3 『必须自增』表述失实 | **本段更正**：实况=ASSIGN_ID 显式主键 + AUTO_INCREMENT 列休眠（V4 与 V1 式样差异备案，V4 实文零改动） |
+| ⑨ | Task3 M-4 docs amend 未备案 | **本段补备案一行**（见本行） |
+| ⑩ | Task3 建议×2（V5 注释自述矛盾/新表迁移头注释 id 策略语义） | **采纳至 Phase ③ 迁移规约** |
+| ⑪ | Task4 7 Minor 断言增强（updateApplies blank 负例/profile 三段 content/save 显式传值/saveRejects never updateById/update id-null 400 分支/updateStatus void 确认/page 无单测） | **部分销账**：page 端点链由冒烟 GET /customer/page（operator 403 鉴权闸实证）+ 同 Controller 读面行6（profile/stats/changes 全 200）覆盖，admin 正向 page-200 断言仍未列行=其余断言增强延 Phase ③一并落；profile 404 case 候补（冒烟 行6 未打 404 面）**延 Phase ③**；Task4 备忘 3 项随延 |
+| ⑫ | Task5 2 Minor | **关闭-延**：selectCount 桩 wrapper captor 直证延 Phase ③；Impl javadoc L130 spec §4.3 ⑤ 出处错挂已**顺手修**（改引 plan §Task 5 Step 4 ⑤）；auditClose 断言增补**关闭-延** |
+| ⑬ | Task6 Minor×3 | **勘更+备忘**：PROGRESS 189→208 勘误更正与 updateStatus 0 边界表述勘更已核（计文案）；currentUsername "null" 边缘 bug-for-bug 备忘→Phase ③ 抽 util 时一并处理 |
+| ⑭ | Task6 M6-1 维修拆表 captor 断言薄 | **关闭-延**（Phase ③） |
+| ⑮ | Task6 B-1 stats 空表 case/B-2 page 单测 | **关闭-**：page 由冒烟 行6 覆盖；stats 空表延 Phase ③ |
+| ⑯ | Task7 建议×2 | **已补**：读端枚举=上 Task 7 段补笔一行（6 读端全枚举）；plan 行文余量=撰稿规约（后续 plan 撰写附则） |
+| ⑰ | @OperLog 归属下沉 framework/starter 复盘 | **Phase ③ 债务清单**（整改成本=asset pom 删一行 system 依赖；涉及 module-system 多文件，分歧类须控制者裁定） |
+
+### 遗留与环境
+
+- 容器 deploy-mysql-1/deploy-redis-1 保持 **Up（healthy）**，Gate 零触碰容器内数据结构（仅 mysql 客户端只读 exec/取证 + 两负检查零写）；
+- 冒烟样板数据残留（C-SM-0001/M-SM-0001/M-SM-0002/CA2026101800001 及相关 t_meter_change/oper_log 6 行）**登记为演示数据可留库**；
+- dict 4001 旧探针前置副作用已在 Step 0 Gate 备案，本段不重复计；
+- 403 负检查双口径实录（Gate 的 GET page + plan §Task 8 Step 3.1 的 POST save）均 403/code=403，零写库；
+- Step 2 预告：Phase ② Step 2（抄表/账单域）接续，探针数据留存不扰。
+
+**Gate 结论：verify 125 全绿 + 冒烟 9 行全过 + V1~V5 迁移零触碰 + 秘密零打印，Step 1（module-asset）验收 PASS。**
