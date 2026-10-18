@@ -65,6 +65,7 @@
 - **三件套**：① fill——决定性判据=**update_time 非 NULL**（DDL 无 default 且 ON UPDATE 未触发 → 只能来自 MyMetaObjectHandler insertFill），smoke 行 c_ok/u_ok=1；sys_login_log 8 行全非 NULL；② 逻辑删除——行在 deleted=1、page 响应消失、oper_log delete-user 在案；③ 乐观锁——**替代证据闭环**：同 user 两次 PUT，DB version 0→1→2（update 链路全程携 @Version 判据）；**plan 文本缺陷如实登记**：MP 3.5.7 实为静默 0 行、不抛 OptimisticLockerException。
 - **收口**：`mvn clean verify` 10/10 模块 **74/74 全绿**（common 33/security 18/cache 7/module-system 16）；停应用后 java 零残留、8080 无监听。
 - **Phase ② 输入清单（本任务收集的运行级候选）**：HTTP 状态与 body code 分型统一（403 空体/405 兜 500/429 表层 200→统一 401/403/429/405 JSON 出口）；UserDetailsServiceAutoConfiguration dev 密码横幅 → 排除未用自动装配；update_time 不随 UPDATE 前移（strictUpdateFill 仅填 null）→ 是否强制覆填待裁定；矩阵 operator/role 行按 seed 口径改写；Phase ② 若需干净库可再 DROP 重建（现留 smoke_u1/smoke_role201 软删行+登录日志+fail 计数≈15min 自净）。
+- Phase ② Step 0 Task 3 复证替代：无 token→HTTP 401 JSON（JsonAuthEntryPoint）、hasPermi 拒→HTTP 403 JSON（原"403 空体"口径废止，Gate 矩阵运行级实证）。
 
 ## Plan B Gate（验收，2026-10-17）
 
@@ -224,7 +225,7 @@ Task 4（`90fb093`→`35e05bb`→`f24a506`，终审 Approved）：
   - `realUserWrongPasswordCountsAndResetsSlidingWindow` 修复前即绿——plan Step 2 预告「若绿属既存行为」的保险基线成立：错密统一文案 / increment 计数 / `expire(FAIL_KEY, LOCK)` 15min 滑窗断言在现行为下全部满足（M-5 补测价值=盲区收口非缺陷闪红）。
   - 绿 exit 0：LoginServiceImplTest `Tests run: 8, Failures: 0, Errors: 0`；module-system 合计 **19 = 16 存量（LoginServiceImplTest 5 + PermissionService 5 + RoleMenuAssign 3 + RoleServiceImplAdminGuard 2 + UserVoPassword 1）+ 3 新增**，Failures 0 / Errors 0。
 - **偏离申报（预授权域内，如实申报）**：
-  - ① lenient（plan 原文授权：3 新 case 不触 redis，strict stubs 报 UnnecessaryStubbingException → 放行）：setUp 行改 `lenient().when(redis.opsForValue()).thenReturn(valueOps);` + `import static org.mockito.Mockito.lenient;`（plan 字面 `import org.mockito.Mockito.lenient;`——lenient 为静态方法，非 static import 不可编译，纯语法修正语义同授权）。时序说明：红跑时 blank case 尚触 redis（现症未入口拒），绿跑（入口短路后）该 stub 才真正闲置，lenient 落位正确。
+  - ① lenient（plan 原文授权：3 新 case 不触 redis，strict stubs 报 UnnecessaryStubbingException → 放行）：setUp 行改 `lenient().when(redis.opsForValue()).thenReturn(valueOps);` + `import static org.mockito.Mockito.lenient;`（plan 字面 `import org.mockito.Mockito.lenient;`——lenient 为静态方法，非 static import 不可编译，纯语法修正语义同授权）。时序说明：红跑时 blank case 尚触 redis（现症未入口拒），绿跑（入口短路后）该 stub 才真正闲置，lenient 落位正确。控制者补记：setUp stub 在类级仍被 corrupted/realUserWrongPassword 及存量 case 消费，UnnecessaryStubbing 是 session 级语义，lenient 是针对 blank case 隔离面的保护措施。
   - ② M-1 红形态实录口径（plan 原文授权如实录原文）：plan Step 2 预告「M-1 现 null username 落 record() 抛 DataAccessException」在 mock 下不可复现——login_log insert 为 mock 无真库 NOT NULL 挫败面，实测即 `BusinessException(FAILED,"用户名或密码错误")` 断言失败；DataAccessException 形态仅真库运行面存在，按预授权口径实录原文如上。
   - ③ 另注（观察）：红跑 corrupted case 里 selectOne/passwordEncoder/permsLoader/jwtUtil 四个未触 stub 未升级为 UnnecessaryStubbingException（Mockito 对失败测试的未用 stub 降级 warning 输出，未构成第三处红）。
 - **D-S0-3 口径（服务端防护裁定）**：入口 `!StringUtils.hasText(username)` → `BusinessException(VALIDATE_FAILED, "用户名不能为空")`，经 Task 2 D-S0-1 协议级映射 HTTP 400（Task 17 Gate 矩阵可复证）；等价 Task 15 建议的 @NotBlank+@Valid 而免引校验依赖；password 缺失/空串仍走「用户名或密码错误」统一口径（防用户名枚举，LoginRequest javadoc 已同步）。

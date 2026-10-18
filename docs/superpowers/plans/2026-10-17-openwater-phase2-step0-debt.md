@@ -791,7 +791,7 @@ git commit -m "feat(starter-data): updateFill 无条件覆填 updateTime (D-S0-2
     }
 ```
 
-- [x] **Step 2: `mvn test -pl modules/module-system -am -q`** —— 3 case 红：M-1 现 null username 落 record() 抛 DataAccessException（非预期消息）、M-2 抛 NumberFormatException 红、M-3 滑窗断言应已满足但该 case 保险基线（若绿属既存行为）。
+- [x] **Step 2: `mvn test -pl modules/module-system -am -q`** —— 3 case 红：M-1 现 null username 落 record() 抛 DataAccessException（非预期消息）、M-2 抛 NumberFormatException 红、M-5 滑窗断言应已满足但该 case 保险基线（若绿属既存行为）。
 - [x] **Step 3: 修 LoginServiceImpl（4 处定点编辑）**
 
 ① imports 增加（顶部区域内）：
