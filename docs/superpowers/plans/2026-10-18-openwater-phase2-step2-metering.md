@@ -35,7 +35,7 @@
 - Modify: `openwater-server/pom.xml`（`<modules>` 列表 L68~69 区段）
 - Modify: `openwater-server/server/pom.xml`（dependencies 区段 module-asset 依赖后）
 
-- [ ] **Step 1: 创建 module-metering/pom.xml**（module-asset pom 逐字换名三处：artifactId/name/description + 新增 easyexcel）
+- [x] **Step 1: 创建 module-metering/pom.xml**（module-asset pom 逐字换名三处：artifactId/name/description + 新增 easyexcel）
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -86,23 +86,23 @@
 </project>
 ```
 
-- [ ] **Step 2: 根 pom 注册模块** — `openwater-server/pom.xml` L69 `<module>modules/module-asset</module>` 行后加：
+- [x] **Step 2: 根 pom 注册模块** — `openwater-server/pom.xml` L69 `<module>modules/module-asset</module>` 行后加：
 ```xml
 <module>modules/module-metering</module>
 ```
 
-- [ ] **Step 3: server pom 接线** — `openwater-server/server/pom.xml` 中 openwater-module-asset 依赖行后加：
+- [x] **Step 3: server pom 接线** — `openwater-server/server/pom.xml` 中 openwater-module-asset 依赖行后加：
 ```xml
 <!-- Phase ② Step 2 接线：module-metering 的 controller/service 随 fat jar 扫描装配（scanBasePackages=org.openwater） -->
 <dependency><groupId>org.openwater</groupId><artifactId>openwater-module-metering</artifactId></dependency>
 ```
 
-- [ ] **Step 4: 验证编译**（workdir `openwater-server`；pwsh 下 `-pl` 参数加引号已备案）
+- [x] **Step 4: 验证编译**（workdir `openwater-server`；pwsh 下 `-pl` 参数加引号已备案）
 
 Run: `mvn -q "-pl" modules/module-metering -am compile`  
 Expected: BUILD SUCCESS（父模块链无红；无业务类时模块仅空壳）
 
-- [ ] **Step 5: 定点 commit**
+- [x] **Step 5: 定点 commit**
 
 ```bash
 git add openwater-server/pom.xml openwater-server/server/pom.xml openwater-server/modules/module-metering/pom.xml
@@ -120,7 +120,7 @@ git commit -m "feat(step2): T1 module-metering 骨架 pom 接线（asset 同款 
 - Create: `…/org/openwater/metering/mapper/WaterPriceTierMapper.java`
 - Create: `…/org/openwater/metering/excel/MeterExcelVO.java`
 
-- [ ] **Step 1: 实体 MeterReadRecord**（列投影=spec §6.1；extends MpBaseEntity；by 列平铺无填充=Customer 同款）
+- [x] **Step 1: 实体 MeterReadRecord**（列投影=spec §6.1；extends MpBaseEntity；by 列平铺无填充=Customer 同款）
 
 ```java
 package org.openwater.metering.entity;
@@ -190,7 +190,7 @@ public class MeterReadRecord extends MpBaseEntity {
 }
 ```
 
-- [ ] **Step 2: 实体 WaterPriceTier**（无 by 平铺——旧表无该列，D-M7 不造列）
+- [x] **Step 2: 实体 WaterPriceTier**（无 by 平铺——旧表无该列，D-M7 不造列）
 
 ```java
 package org.openwater.metering.entity;
@@ -235,7 +235,7 @@ public class WaterPriceTier extends MpBaseEntity {
 }
 ```
 
-- [ ] **Step 3: Mapper ×2**（BaseMapper 空接口，asset 同款）
+- [x] **Step 3: Mapper ×2**（BaseMapper 空接口，asset 同款）
 
 ```java
 package org.openwater.metering.mapper;
@@ -259,7 +259,7 @@ public interface WaterPriceTierMapper extends BaseMapper<WaterPriceTier> {
 }
 ```
 
-- [ ] **Step 4: MeterExcelVO**（旧源 excel 包逐字，8 @ExcelProperty 列不改）
+- [x] **Step 4: MeterExcelVO**（旧源 excel 包逐字，8 @ExcelProperty 列不改）
 
 ```java
 package org.openwater.metering.excel;
@@ -295,9 +295,9 @@ public class MeterExcelVO {
 }
 ```
 
-- [ ] **Step 5: 验证编译** — Run: `mvn -q "-pl" modules/module-metering -am compile`；Expected: BUILD SUCCESS
+- [x] **Step 5: 验证编译** — Run: `mvn -q "-pl" modules/module-metering -am compile`；Expected: BUILD SUCCESS
 
-- [ ] **Step 6: 定点 commit**
+- [x] **Step 6: 定点 commit**
 
 ```bash
 git add openwater-server/modules/module-metering/src/main/java/org/openwater/metering/entity/MeterReadRecord.java openwater-server/modules/module-metering/src/main/java/org/openwater/metering/entity/WaterPriceTier.java openwater-server/modules/module-metering/src/main/java/org/openwater/metering/mapper/MeterReadRecordMapper.java openwater-server/modules/module-metering/src/main/java/org/openwater/metering/mapper/WaterPriceTierMapper.java openwater-server/modules/module-metering/src/main/java/org/openwater/metering/excel/MeterExcelVO.java
@@ -312,7 +312,7 @@ git commit -m "feat(step2): T2 抄表/水价实体+Mapper+ExcelVO（MpBaseEntity
 - Create: `openwater-server/server/src/main/resources/db/migration/V6__metering.sql`
 - Create: `openwater-server/server/src/main/resources/db/migration/V7__metering_seed.sql`
 
-- [ ] **Step 1: V6__metering.sql**（spec §4 逐字；头注释声明来源/id 策略/D-M7）
+- [x] **Step 1: V6__metering.sql**（spec §4 逐字；头注释声明来源/id 策略/D-M7）
 
 ```sql
 -- V6__metering.sql —— Phase ② Step 2 module-metering 两表 DDL
@@ -369,7 +369,7 @@ CREATE TABLE t_water_price_tier (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='阶梯水价配置';
 ```
 
-- [ ] **Step 2: V7__metering_seed.sql**（菜单 13 行照 V5 列序 + 阶梯价 3 行照 upgrade-002 逐字）
+- [x] **Step 2: V7__metering_seed.sql**（菜单 13 行照 V5 列序 + 阶梯价 3 行照 upgrade-002 逐字）
 
 ```sql
 -- V7__metering_seed.sql —— Phase ② Step 2 仪表计量菜单/权限树种子 + 阶梯水价种子（D-M5）
@@ -406,7 +406,7 @@ INSERT INTO t_water_price_tier (id, tier_name, min_ton, max_ton, price_per_ton, 
 (3, '第三档', 260, NULL, 5.6000, NULL, 1);
 ```
 
-- [ ] **Step 3: 定点 commit**（SQL 验证归 Gate Flyway 启动，V4/V5 同款）
+- [x] **Step 3: 定点 commit**（SQL 验证归 Gate Flyway 启动，V4/V5 同款）
 
 ```bash
 git add openwater-server/server/src/main/resources/db/migration/V6__metering.sql openwater-server/server/src/main/resources/db/migration/V7__metering_seed.sql
@@ -422,7 +422,7 @@ git commit -m "feat(step2): T3 V6 两表 DDL + V7 菜单/阶梯价种子（幂�
 - Create: `…/src/main/java/org/openwater/metering/service/MeterReadService.java`
 - Create: `…/src/main/java/org/openwater/metering/service/impl/MeterReadServiceImpl.java`
 
-- [ ] **Step 1: 写失败测试**（15 个 @Test 方法完整码=spec §9 MeterReadServiceTest 全分档；Mockito-only；构造器注入=Step 1 先例；TableInfoHelper 纯内存=Step 1 先例）
+- [x] **Step 1: 写失败测试**（15 个 @Test 方法完整码=spec §9 MeterReadServiceTest 全分档；Mockito-only；构造器注入=Step 1 先例；TableInfoHelper 纯内存=Step 1 先例）
 
 
 （bookkeeping 说明：完整测试类如下单块给出，实行以此为准；`MapperBuilderAssistant` 正路径=`org.apache.ibatis.builder.MapperBuilderAssistant`（Step 1 红实录先例），MP 3.5.7 `TableInfoHelper.initTableInfo(MapperBuilderAssistant, Class)` 签名。）
@@ -763,12 +763,12 @@ class MeterReadServiceImplTest {
 }
 ```
 
-- [ ] **Step 2: 跑红验证**（workdir `openwater-server`）
+- [x] **Step 2: 跑红验证**（workdir `openwater-server`）
 
 Run: `mvn -q "-pl" modules/module-metering test -Dtest=MeterReadServiceImplTest`  
 Expected: COMPILATION ERROR（`MeterReadServiceImpl` 不存在）——先红成立即可，无既有业务码干扰即算红线取得。
 
-- [ ] **Step 3: 写接口与实现**（接口先，实现逐字 port=spec §6.2）
+- [x] **Step 3: 写接口与实现**（接口先，实现逐字 port=spec §6.2）
 
 `MeterReadService.java`：
 
@@ -973,12 +973,12 @@ public class MeterReadServiceImpl extends ServiceImpl<MeterReadRecordMapper, Met
 }
 ```
 
-- [ ] **Step 4: 跑绿**
+- [x] **Step 4: 跑绿**
 
 Run: `mvn -q "-pl" modules/module-metering test -Dtest=MeterReadServiceImplTest`  
 Expected: `Tests run: 15, Failures: 0, Errors: 0`（C1~C13 含三子分支共 15 方法）
 
-- [ ] **Step 5: 定点 commit**
+- [x] **Step 5: 定点 commit**
 
 ```bash
 git add openwater-server/modules/module-metering/src/main/java/org/openwater/metering/service/MeterReadService.java openwater-server/modules/module-metering/src/main/java/org/openwater/metering/service/impl/MeterReadServiceImpl.java openwater-server/modules/module-metering/src/test/java/org/openwater/metering/service/impl/MeterReadServiceImplTest.java
@@ -994,7 +994,7 @@ git commit -m "feat(step2): T4 MeterRead service 幂等重放/异常检测三闸
 - Create: `…/src/main/java/org/openwater/metering/service/PriceTierService.java`
 - Create: `…/src/main/java/org/openwater/metering/service/impl/PriceTierServiceImpl.java`
 
-- [ ] **Step 1: 写失败测试**（10 case）
+- [x] **Step 1: 写失败测试**（10 case）
 
 ```java
 package org.openwater.metering.service.impl;
@@ -1172,9 +1172,9 @@ class PriceTierServiceImplTest {
 }
 ```
 
-- [ ] **Step 2: 跑红** — Run: `mvn -q "-pl" modules/module-metering test -Dtest=PriceTierServiceImplTest`；Expected: COMPILATION ERROR（类不存在）
+- [x] **Step 2: 跑红** — Run: `mvn -q "-pl" modules/module-metering test -Dtest=PriceTierServiceImplTest`；Expected: COMPILATION ERROR（类不存在）
 
-- [ ] **Step 3: 写接口与实现**
+- [x] **Step 3: 写接口与实现**
 
 `PriceTierService.java`：
 
@@ -1299,9 +1299,9 @@ public class PriceTierServiceImpl extends ServiceImpl<WaterPriceTierMapper, Wate
 }
 ```
 
-- [ ] **Step 4: 跑绿** — Run: `mvn -q "-pl" modules/module-metering test -Dtest=PriceTierServiceImplTest`；Expected: `Tests run: 11, Failures: 0, Errors: 0`
+- [x] **Step 4: 跑绿** — Run: `mvn -q "-pl" modules/module-metering test -Dtest=PriceTierServiceImplTest`；Expected: `Tests run: 11, Failures: 0, Errors: 0`
 
-- [ ] **Step 5: 定点 commit**
+- [x] **Step 5: 定点 commit**
 
 ```bash
 git add openwater-server/modules/module-metering/src/main/java/org/openwater/metering/service/PriceTierService.java openwater-server/modules/module-metering/src/main/java/org/openwater/metering/service/impl/PriceTierServiceImpl.java openwater-server/modules/module-metering/src/test/java/org/openwater/metering/service/impl/PriceTierServiceImplTest.java
@@ -1316,7 +1316,7 @@ git commit -m "feat(step2): T5 PriceTier service 同scope区间重叠校验逐�
 - Create: `…/src/main/java/org/openwater/metering/controller/MeterReadController.java`
 - Create: `…/src/main/java/org/openwater/metering/controller/PriceTierController.java`
 
-- [ ] **Step 1: MeterReadController**（7 端点；javadoc 端点表/权限码对账口径照 CustomerController 文风）
+- [x] **Step 1: MeterReadController**（7 端点；javadoc 端点表/权限码对账口径照 CustomerController 文风）
 
 ```java
 package org.openwater.metering.controller;
@@ -1435,7 +1435,7 @@ public class MeterReadController {
 }
 ```
 
-- [ ] **Step 2: PriceTierController**（3 端点）
+- [x] **Step 2: PriceTierController**（3 端点）
 
 ```java
 package org.openwater.metering.controller;
@@ -1489,9 +1489,9 @@ public class PriceTierController {
 }
 ```
 
-- [ ] **Step 3: 验证编译** — Run: `mvn -q "-pl" modules/module-metering -am compile`；Expected: BUILD SUCCESS
+- [x] **Step 3: 验证编译** — Run: `mvn -q "-pl" modules/module-metering -am compile`；Expected: BUILD SUCCESS
 
-- [ ] **Step 4: 定点 commit**
+- [x] **Step 4: 定点 commit**
 
 ```bash
 git add openwater-server/modules/module-metering/src/main/java/org/openwater/metering/controller/MeterReadController.java openwater-server/modules/module-metering/src/main/java/org/openwater/metering/controller/PriceTierController.java
@@ -1506,10 +1506,10 @@ git commit -m "feat(step2): T6 两 Controller 10 端点（@ss.hasPermi 10/10 + @
 - Modify: `docs/superpowers/plans/2026-10-17-openwater-phase1-PROGRESS.md`（追加 Step 2 Gate 验收段；历史段不回编）
 - Modify: `docs/superpowers/plans/2026-10-18-openwater-phase2-step2-metering.md`（勾选全部 checkbox）
 
-- [ ] **Step 1: mvn clean verify 全绿**（workdir `openwater-server`）  
+- [x] **Step 1: mvn clean verify 全绿**（workdir `openwater-server`）  
 Run: `mvn clean verify`；Expected: 10/10 模块 BUILD SUCCESS；测试总量=既有 125 + 本步新增 26（MeterRead 15+PriceTier 11）=≈151；取 Surefire 汇总行留档。
 
-- [ ] **Step 2: 打包+启动**（workdir `openwater-server/server`；凭据自 `deploy/.env` 现场读取，禁打印）
+- [x] **Step 2: 打包+启动**（workdir `openwater-server/server`；凭据自 `deploy/.env` 现场读取，禁打印）
 
 ```powershell
 mvn -q -DskipTests package
@@ -1519,14 +1519,14 @@ mvn -q -DskipTests package
 ```
 Expected: 启动日志 FATAL 0；Flyway `Migrating schema … to version "6 - metering"` 与 `"7 - metering seed"` 各一行。
 
-- [ ] **Step 3: Flyway history 取证**（docker exec 凭据自 deploy/.env，禁内联 -p）
+- [x] **Step 3: Flyway history 取证**（docker exec 凭据自 deploy/.env，禁内联 -p）
 
 ```powershell
 docker exec -e MYSQL_PWD="<pwd>" deploy-mysql-1 mysql -u<user> openwater -e "SELECT version, script, success FROM flyway_schema_history ORDER BY installed_rank;"
 ```
 Expected: 恰 7 行（v1~v7）success 全 1。
 
-- [ ] **Step 4: 冒烟链 12 行**（admin 先登录取 token；curl.exe pwsh 口径；MANUAL 三元组禁止复用测试历史键）
+- [x] **Step 4: 冒烟链 12 行**（admin 先登录取 token；curl.exe pwsh 口径；MANUAL 三元组禁止复用测试历史键）
 
 1. admin 登录 → 200 + token
 2. GET `/api/metering/price-tier/list` → 三档升序（0/180/260）
@@ -1541,16 +1541,16 @@ Expected: 恰 7 行（v1~v7）success 全 1。
 11. POST `/api/metering/meter/import` 上传 export 回的 xlsx（或自造）→ 200 计数≥1
 12. operator 登录（operator/123456）→ 任一 metering 端点 → **403**（V7 零授负检查）
 
-- [ ] **Step 5: t_sys_oper_log 取证**
+- [x] **Step 5: t_sys_oper_log 取证**
 
 ```powershell
 docker exec -e MYSQL_PWD="<pwd>" deploy-mysql-1 mysql -u<user> openwater -e "SELECT module, action, COUNT(*) C FROM t_sys_oper_log WHERE module='metering' GROUP BY module, action;"
 ```
 Expected: 出现 metering 行：submit-meter-read/mark-normal/import-meter-read/save-price-tier/delete-price-tier/export-meter-read 计次全≥1。
 
-- [ ] **Step 6: 关停双杀 Java + PROGRESS 台账更新**（追加「Phase ② Step 2 Gate 验收」段：测试计数逐模块/Flyway 7 行/冒烟 12 行结果/oper_log 计次/遗留），plan 本文件 49 checkbox 全勾。
+- [x] **Step 6: 关停双杀 Java + PROGRESS 台账更新**（追加「Phase ② Step 2 Gate 验收」段：测试计数逐模块/Flyway 7 行/冒烟 12 行结果/oper_log 计次/遗留），plan 本文件 49 checkbox 全勾。
 
-- [ ] **Step 7: 定点 commit**
+- [x] **Step 7: 定点 commit**
 
 ```bash
 git add docs/superpowers/plans/2026-10-17-openwater-phase1-PROGRESS.md docs/superpowers/plans/2026-10-18-openwater-phase2-step2-metering.md

@@ -490,3 +490,64 @@ Phase ② Step 0 全量关闭：clean verify 100/100 全绿、运行级矩阵 10
 - Step 2 预告：Phase ② Step 2（抄表/账单域）接续，探针数据留存不扰。
 
 **Gate 结论：verify 125 全绿 + 冒烟 9 行全过 + V1~V5 迁移零触碰 + 秘密零打印，Step 1（module-asset）验收 PASS。**
+
+## Phase ② Step 2 Gate（验收，2026-10-18）
+
+**基线**：`7055a38`（T6 两 Controller；`openwater-server/` + `docs/superpowers/` 两前缀零脏；旧仓 water-supply-platform 脏文件为用户既有工作，全程零触碰）。
+
+### verify 计数（2026-10-18 22:17~22:18）
+
+`mvn -B clean verify`（openwater-server 根）→ **BUILD SUCCESS**，Reactor **11 模块**全 SUCCESS（common/starter-web/starter-security/starter-data/starter-cache/starter-job/starter-mq/module-system/module-asset/module-metering/server），总时长 1:04。surefire 逐模块：
+
+| 模块 | tests | Failures | Errors |
+|---|---|---|---|
+| openwater-common | 33 | 0 | 0 |
+| starter-web | 9 | 0 | 0 |
+| starter-security | 20 | 0 | 0 |
+| starter-data | 3 | 0 | 0 |
+| starter-cache | 7 | 0 | 0 |
+| module-system | 28 | 0 | 0 |
+| module-asset | 25 | 0 | 0 |
+| module-metering | 30（MeterReadServiceImplTest 19 + PriceTierServiceImplTest 11） | 0 | 0 |
+| （starter-job/mq、server | 0 | — | —） |
+| **合计** | **155** | **0** | **0** |
+
+（备案：plan §Task 7 Step 1 散文「10/10 模块」「新增 26=151」为滞后文案，实测 11 模块/新增 30/总量 155=Step 1 Gate 125+30，以内联块与实测为准。）
+
+### 打包启动实录
+
+verify 产出 jar（`server/target/openwater-server-0.1.0-SNAPSHOT.jar`，94.9MB）直接启动零重打包；启动前预检 **NO_JAVA_PROCS + PORT_8080_FREE**；凭据自 deploy/.env 4 键变量展开（**零打印**）、WATER_JWT_SECRET 现场 32 字节 RNG 64 hex（**不落盘**），注入 MYSQL_HOST=127.0.0.1/MYSQL_DB=openwater/REDIS_HOST=127.0.0.1/REDIS_PORT=16379；真实 JVM 路径直启绕开 javapath shim（单进程 PID 22272）→ **Started OpenWaterApplication in 15.319 seconds**；Flyway `Successfully validated 7 migrations` + `Migrating schema ... to version "6 - metering"` + `"7 - metering seed"` + `Successfully applied 2 migrations, now at version v7`；stdout/stderr 扫描 FATAL、APPLICATION FAILED、`Using generated security password`、context-init 异常 **0 命中**（V3 护栏续验），stderr 0 字节。
+
+### Flyway history（docker exec 只读取证）
+
+恰 **7 行全 success=1**：v1 init_system / v2 seed / v3 adjust_system / v4 asset / v5 asset_menu_seed / v6 metering / v7 metering_seed。
+
+### 冒烟链实录（12 行，curl.exe 逐行；种子 admin/admin123、operator/123456）
+
+| # | 动作 | HTTP | 断言/证据摘录 |
+|---|---|---|---|
+| 1 | admin 登录 POST /api/system/auth/login | 200 | code=200，accessToken 取得（userId=5001） |
+| 2 | GET price-tier/list | 200 | 3 档升序：[0,180)=2.8 / [180,260)=3.8 / [260,NULL)=5.6（company NULL） |
+| 3 | POST save 重叠档（min 100 max 300 通用 scope） | **400** | 「水价区间[100,300)与现有档位[0.00,180.00)重叠（档位：第一档）」逐字命中 |
+| 4 | POST save 新档 300-400=6.5（companyCode=SM-TEST-01）→ list=4 档 → delete/{id} → list | 200/200/200 | save true → 4 档 → delete true → 回 3 档（通用区间被 3 档种子全覆盖，合法新档须独立 companyCode scope） |
+| 5 | POST meter/submit（CUST-SM-MET-00/METER-SM-MET-00 @08:00，0→100） | 200 | id=2111825955546431489、usage=100、status=0；page total 0→1 |
+| 6 | 同三元组二次 submit（**幂等红线 R-M1**） | 200 | **返回同 id** 2111825955546431489；page 仍 1 行（零新建） |
+| 7 | 异常链：历史 2 条（09:00/10:00，usage 各 2.00）→ 触发档（11:00，104→400 usage=296） | 200 | 历史 status 全 0；触发档 **status=2**；WARN 日志「异常读数检测: customerNo=CUST-SM-MET-00, usage=296, 历史均值=34.67, 触发异常标记」（三闸：histCount 3≥3 / usage 296>10 / 296>34.67×3=104.01） |
+| 8 | GET anomaly-count | 200 | data=1（≥1） |
+| 9 | POST mark-normal/{触发档 id} | 200 | true；anomaly-count 归 0；page 复核该行 status=0、usage=296 |
+| 10 | GET meter/export | 200 | 3913 字节、PK 头 `50 4B 03 04`、Content-Type xlsx、filename\*=meter-records.xlsx |
+| 11 | import round-trip | 200 | **探针备案**：export 原样回灌 → HTTP 500（uk_meter_natural 撞键整体回滚，page 仍 4，零污染）——import 无幂等重放（R-M2 同族限制，Step 3 billing 接手注意）；按 plan「（或自造）」许可路径：GET template（PK 50 4B，3715B）回灌 → count=1、page 4→5，落库 CUST-001/METER-A001 usage=100 status=0 readTime NULL（uk 含 NULL 列不占位） |
+| 12 | operator 登录 → GET price-tier/list + POST meter/submit | **403×2** | code=403「没有相关权限」（V7 零授负检查）；submit 亦 403，DB 复核 BAD_WRITE=0（权限闸前置零写库） |
+
+### t_sys_oper_log 取证
+
+`WHERE module='metering' GROUP BY action`：**submit-meter-read=5 / save-price-tier=2 / delete-price-tier=1 / mark-normal=1 / export-meter-read=2 / import-meter-read=2**——6 action 全≥1 且各自含 success=1 行（username=admin），合计 13 行。
+
+### 遗留与环境
+
+- 容器 deploy-mysql-1（healthy）/deploy-redis-1 保持 **Up**；Docker Desktop daemon 由本 Gate 现场拉起（开场 daemon 未运行，deploy 两容器 Exited → start 复活）；
+- 冒烟样板数据残留（CUST-SM-MET-00 ×4 行 + CUST-001 导入样例 1 行 + metering oper_log 13 行）**登记为演示数据可留库**；
+- **散文滞后备案**：①模块数实 11（framework×7+system/asset/metering+server）非「10/10」；②新增测试实 30（19+11）非「26」；③plan checkbox 实数 35/35 非「49/49」（commit 文案按实数落）；
+- **键面/格式备案**：冒烟 readTime 按 ISO `T` 格式发送（Jackson 默认，无全局格式定制；plan 散文空格样式未采用）；异常链历史档 09:00/10:00 与主链档 08:00 错时取键（同 customer+meter 三元组防撞，plan 散文 08:00/08:10/08:20 历史与主链键面冲突按实际错时执行）；plan 行 4 示例 (90,100) 会撞第一档 [0,180)、行 c 示例 300-400 无 scope 会撞第三档 [260,∞)——均按「不重叠」红线取独立 scope 实测；
+- import 幂等重放缺失（export 回灌 500 探针实录）→ **Phase ③ billing 域接手注意**；
+- **Gate 结论：verify 155 全绿 + 启动 15.3s + Flyway 恰 7 行 + 冒烟 12 行全过 + oper_log 6 action 计次齐 + V1~V7 迁移零改动 + 秘密零打印，Step 2（module-metering）验收 PASS。**
