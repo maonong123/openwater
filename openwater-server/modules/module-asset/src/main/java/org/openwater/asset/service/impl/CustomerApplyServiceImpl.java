@@ -127,7 +127,7 @@ public class CustomerApplyServiceImpl implements CustomerApplyService {
         }
         apply.setAuditor(currentUsername("系统"));
         apply.setAuditRemark(req.auditRemark());
-        // audit_time 保旧 LocalDateTime 口径（spec §4.3 ⑤）
+        // audit_time 保旧 LocalDateTime 口径（出处勘正：plan §Task 5 Step 4 ⑤）
         apply.setAuditTime(LocalDateTime.now());
         customerApplyMapper.updateById(apply);
         log.info("客户变更审核完成: applyNo={}, pass={}", apply.getApplyNo(), pass);
