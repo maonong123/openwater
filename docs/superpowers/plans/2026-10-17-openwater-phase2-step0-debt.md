@@ -874,7 +874,7 @@ git commit -m "fix(system): 登录链路债务 (M-1 空用户名400防护/M-2 �
 - Modify: `framework/starter-security/.../JwtAuthenticationFilter.java`（新增 ROLE_PREFIX 常量并用于 authorities 组装）
 - Create: `modules/module-system/src/test/java/org/openwater/system/tree/TreeBuilderTest.java`、`src/test/java/org/openwater/system/service/impl/DictServiceImplTest.java`
 
-- [ ] **Step 1: 写失败测试 DictServiceImplTest（M-3 空串覆写=红）**
+- [x] **Step 1: 写失败测试 DictServiceImplTest（M-3 空串覆写=红）**
 
 ```java
 package org.openwater.system.service.impl;
@@ -979,8 +979,8 @@ class DictServiceImplTest {
 }
 ```
 
-- [ ] **Step 2: `mvn test -pl modules/module-system -am -q`** —— 首个 case 红（现实现空串直写）。
-- [ ] **Step 3: DictServiceImpl.update patch 段替换**（dedup 之下的 5 个 if 改为）：
+- [x] **Step 2: `mvn test -pl modules/module-system -am -q`** —— 首个 case 红（现实现空串直写）。
+- [x] **Step 3: DictServiceImpl.update patch 段替换**（dedup 之下的 5 个 if 改为）：
 
 ```java
         // 生效二元组为 patch 后形状（null/空串视为缺省取库中现值）再查重，除自身
@@ -997,7 +997,7 @@ class DictServiceImplTest {
         if (req.status() != null) dict.setStatus(req.status());
 ```
 
-- [ ] **Step 4: 写 TreeBuilderTest（纯补测，无实现改动，应直接绿）**
+- [x] **Step 4: 写 TreeBuilderTest（纯补测，无实现改动，应直接绿）**
 
 ```java
 package org.openwater.system.tree;
@@ -1098,7 +1098,7 @@ class TreeBuilderTest {
 }
 ```
 
-- [ ] **Step 5: JwtAuthenticationFilter 加常量并替换组装点**
+- [x] **Step 5: JwtAuthenticationFilter 加常量并替换组装点**
 
 接口区内（`BEARER` 常量旁）：
 
@@ -1114,7 +1114,7 @@ class TreeBuilderTest {
             .map(r -> new SimpleGrantedAuthority(ROLE_PREFIX + r)).toList();
 ```
 
-- [ ] **Step 6: AuthController.profile 用常量剥前缀（M-6）**
+- [x] **Step 6: AuthController.profile 用常量剥前缀（M-6）**
 
 ```java
         // authorities 为 ROLE_xxx（filter 组装），剥 ROLE_ 前缀还原角色编码（前缀常量与 filter 同源）
@@ -1122,7 +1122,7 @@ class TreeBuilderTest {
                 .map(a -> a.getAuthority().substring(JwtAuthenticationFilter.ROLE_PREFIX.length())).toList());
 ```
 
-- [ ] **Step 7: SysUserMapper / SysMenuMapper 契约 javadoc（Task 14 遗嘱⑦）**
+- [x] **Step 7: SysUserMapper / SysMenuMapper 契约 javadoc（Task 14 遗嘱⑦）**
 
 `SysUserMapper.java` 接口上方：
 
@@ -1148,8 +1148,8 @@ class TreeBuilderTest {
  */
 ```
 
-- [ ] **Step 8: `mvn test -pl modules/module-system -am -q`** —— 27 全绿（19+3 dict+5 tree）；再 `mvn test -pl framework/starter-security -am -q` 全绿（常量替换动作在 security 模块，需连带验证 JwtAuthenticationFilterTest）。
-- [ ] **Step 9: 定点 commit**
+- [x] **Step 8: `mvn test -pl modules/module-system -am -q`** —— 27 全绿（19+3 dict+5 tree）；再 `mvn test -pl framework/starter-security -am -q` 全绿（常量替换动作在 security 模块，需连带验证 JwtAuthenticationFilterTest）。
+- [x] **Step 9: 定点 commit**
 
 ```powershell
 git add openwater-server/modules/module-system/src/main/java/org/openwater/system/service/impl/DictServiceImpl.java openwater-server/modules/module-system/src/main/java/org/openwater/system/auth/AuthController.java openwater-server/modules/module-system/src/main/java/org/openwater/system/mapper/SysUserMapper.java openwater-server/modules/module-system/src/main/java/org/openwater/system/mapper/SysMenuMapper.java openwater-server/framework/starter-security/src/main/java/org/openwater/security/JwtAuthenticationFilter.java openwater-server/modules/module-system/src/test/java/org/openwater/system/tree/TreeBuilderTest.java openwater-server/modules/module-system/src/test/java/org/openwater/system/service/impl/DictServiceImplTest.java
@@ -1157,7 +1157,7 @@ git status --short   # staged 恰 7 文件
 git commit -m "fix(system): dict patch hasText 口径(M-3) + TreeBuilder 单测 + ROLE_ 常量(M-6) + mapper 契约 javadoc"
 ```
 
-- [ ] **Step 10: PROGRESS 留痕（M-3/TreeBuilder/常量/javadoc 四项闭环声明）**，docs commit。
+- [x] **Step 10: PROGRESS 留痕（M-3/TreeBuilder/常量/javadoc 四项闭环声明）**，docs commit。
 
 ---
 
