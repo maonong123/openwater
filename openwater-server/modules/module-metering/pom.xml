@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.openwater</groupId>
+    <artifactId>openwater-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <relativePath>../../pom.xml</relativePath><!-- modules/module-metering 距 openwater-server/pom.xml 两级，同 module-asset 约定 -->
+  </parent>
+  <artifactId>openwater-module-metering</artifactId>
+  <name>OpenWater :: Modules :: Metering</name>
+  <description>仪表计量模块：阶梯水价配置与抄表记录（幂等三元组/EasyExcel 导入导出）</description>
+
+  <dependencies>
+    <!-- 内部模块（版本由根 POM dependencyManagement 管理） -->
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-common</artifactId></dependency>
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-web</artifactId></dependency>
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-security</artifactId></dependency>
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-data</artifactId></dependency>
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-cache</artifactId></dependency>
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-mq</artifactId></dependency>
+    <!-- @OperLog 注解与 OperLogAspect 单源 module-system（T6 两 Controller 写端点必需；运行期随 server fat jar 装配）；版本由根 POM 管理 -->
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-module-system</artifactId></dependency>
+    <!--
+      EasyExcel（抄表导入导出）。
+      偏差说明：OpenWater 根 BOM 无 easyexcel 条目（grep 证），沿用旧仓父 pom 定版 3.3.3
+      自管版本于本 pom（模块级业务依赖，不动 BOM——spec §8 决策）。
+    -->
+    <dependency><groupId>com.alibaba</groupId><artifactId>easyexcel</artifactId><version>3.3.3</version></dependency>
+    <!--
+      Lombok（本体注解）。
+      偏差说明：同 module-asset 定例——common 的 lombok 不可传递，本 pom 显式声明 provided。
+    -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- 测试（test scope）：starter-test 不可传递，显式依赖；版本由 SB BOM 管 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

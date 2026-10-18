@@ -53,6 +53,8 @@
       <dependency><groupId>org.openwater</groupId><artifactId>openwater-module-system</artifactId><version>${project.version}</version></dependency>
       <!-- 内部模块（供下游依赖声明使用）：module-asset 于 Phase ② Step 1 接线;缺此行则 server 的无版本兄弟风格声明无法解析 -->
       <dependency><groupId>org.openwater</groupId><artifactId>openwater-module-asset</artifactId><version>${project.version}</version></dependency>
+      <!-- 内部模块（供下游依赖声明使用）：module-metering 于 Phase ② Step 2 接线;缺此行则 server 的无版本兄弟风格声明无法解析 -->
+      <dependency><groupId>org.openwater</groupId><artifactId>openwater-module-metering</artifactId><version>${project.version}</version></dependency>
     </dependencies>
   </dependencyManagement>
 
@@ -67,5 +69,6 @@
     <module>server</module>
     <module>modules/module-system</module>
     <module>modules/module-asset</module>
+    <module>modules/module-metering</module>
   </modules>
 </project>
