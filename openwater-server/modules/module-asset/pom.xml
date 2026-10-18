@@ -9,7 +9,7 @@
   </parent>
   <artifactId>openwater-module-asset</artifactId>
   <name>OpenWater :: Modules :: Asset</name>
-  <description>系统模块：用户/角色/菜单/部门/字典/认证/日志</description>
+  <description>资产管理模块：客户档案/水表/表务申请与换表维修拆表流转</description>
 
   <dependencies>
     <!-- 内部模块（版本由根 POM dependencyManagement 管理） -->
