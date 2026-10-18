@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.openwater</groupId>
+    <artifactId>openwater-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <relativePath>../../pom.xml</relativePath><!-- modules/module-system 距 openwater-server/pom.xml 两级，默认 ../pom.xml 指向不存在的 modules/pom.xml；与 framework 两级目录模块同约定 -->
+  </parent>
+  <artifactId>openwater-module-asset</artifactId>
+  <name>OpenWater :: Modules :: Asset</name>
+  <description>系统模块：用户/角色/菜单/部门/字典/认证/日志</description>
+
+  <dependencies>
+    <!-- 内部模块（版本由根 POM dependencyManagement 管理） -->
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-common</artifactId></dependency>
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-web</artifactId></dependency>
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-security</artifactId></dependency>
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-data</artifactId></dependency>
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-cache</artifactId></dependency>
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-mq</artifactId></dependency>
+    <!--
+      Lombok（@Data/@EqualsAndHashCode 等实体注解）。
+      偏差说明：plan §Task 4 文件清单未列 lombok，但 MpBaseEntity 与 9 张表层实体均使用
+      lombok 注解，缺它编译失败，机械延续 common/web/security/cache/mq 既有定例
+      （provided 只参与编译；common 的 lombok 不可传递，故本 pom 须自行声明）。
+    -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- 测试（test scope）：starter-test 不可传递，登录测试等首个消费者须得显式依赖；版本由 SB BOM 管 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

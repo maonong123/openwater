@@ -51,6 +51,8 @@
       <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-mq</artifactId><version>${project.version}</version></dependency>
       <!-- 内部模块（供下游依赖声明使用）：module-system 随 R26 捎带纳入 server 依赖;缺此行则 server 的无版本兄弟风格声明无法解析 -->
       <dependency><groupId>org.openwater</groupId><artifactId>openwater-module-system</artifactId><version>${project.version}</version></dependency>
+      <!-- 内部模块（供下游依赖声明使用）：module-asset 于 Phase ② Step 1 接线;缺此行则 server 的无版本兄弟风格声明无法解析 -->
+      <dependency><groupId>org.openwater</groupId><artifactId>openwater-module-asset</artifactId><version>${project.version}</version></dependency>
     </dependencies>
   </dependencyManagement>
 
@@ -64,5 +66,6 @@
     <module>framework/starter-mq</module>
     <module>server</module>
     <module>modules/module-system</module>
+    <module>modules/module-asset</module>
   </modules>
 </project>
