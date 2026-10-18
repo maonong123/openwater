@@ -551,3 +551,4 @@ verify 产出 jar（`server/target/openwater-server-0.1.0-SNAPSHOT.jar`，94.9MB
 - **键面/格式备案**：冒烟 readTime 按 ISO `T` 格式发送（Jackson 默认，无全局格式定制；plan 散文空格样式未采用）；异常链历史档 09:00/10:00 与主链档 08:00 错时取键（同 customer+meter 三元组防撞，plan 散文 08:00/08:10/08:20 历史与主链键面冲突按实际错时执行）；plan 行 4 示例 (90,100) 会撞第一档 [0,180)、行 c 示例 300-400 无 scope 会撞第三档 [260,∞)——均按「不重叠」红线取独立 scope 实测；
 - import 幂等重放缺失（export 回灌 500 探针实录）→ **Phase ③ billing 域接手注意**；
 - **Gate 结论：verify 155 全绿 + 启动 15.3s + Flyway 恰 7 行 + 冒烟 12 行全过 + oper_log 6 action 计次齐 + V1~V7 迁移零改动 + 秘密零打印，Step 2（module-metering）验收 PASS。**
+- **预决策 D-S6-1（用户 2026-10-18 拍板，Step 6 既定输入）**：前端栈=**Vue3 + Element Plus**（底座倾向社区 RuoYi-Vue3 分支——菜单/权限约定与后端码表同构）；Vue2 平移案否决（Vue2 已 EOL，开源发布不引 EOL 栈）；组件库版本/Pinia 迁移清单/页面改造量在 Step 6 设计稿细化确认。
