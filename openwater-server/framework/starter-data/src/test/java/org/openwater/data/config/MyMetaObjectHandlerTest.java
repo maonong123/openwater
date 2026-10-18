@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -74,7 +75,7 @@ class MyMetaObjectHandlerTest {
         }
         NoAudit pojo = new NoAudit();
 
-        new MyMetaObjectHandler().updateFill(SystemMetaObject.forObject(pojo));   // 不抛即过
+        assertDoesNotThrow(() -> new MyMetaObjectHandler().updateFill(SystemMetaObject.forObject(pojo)));
     }
 
     @Test
