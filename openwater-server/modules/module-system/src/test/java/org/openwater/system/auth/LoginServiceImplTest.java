@@ -34,6 +34,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -82,7 +83,7 @@ class LoginServiceImplTest {
     void setUp() {
         service = new LoginServiceImpl(userMapper, loginLogMapper, passwordEncoder, jwtUtil,
                 redis, events, permsLoader);
-        when(redis.opsForValue()).thenReturn(valueOps);
+        lenient().when(redis.opsForValue()).thenReturn(valueOps);
     }
 
     private static LoginRequest req(String password) {
@@ -225,5 +226,58 @@ class LoginServiceImplTest {
         // last_login_time 回写（plan：登录成功写 last_login_time）
         verify(userMapper).updateById(userCaptor.capture());
         assertNotNull(userCaptor.getValue().getLastLoginTime());
+    }
+
+    /** Task 15 M-1：空 username 不再绕开统一文案炸 500（login_log.username NOT NULL）。 */
+    @Test
+    @DisplayName("username 为 null/空串/空白 -> 400「用户名不能为空」，不查库不落登录日志")
+    void blankUsernameRejectedBeforeAnything() {
+        for (String bad : new String[]{null, "", "  "}) {
+            BusinessException ex = assertThrows(BusinessException.class,
+                    () -> service.login(new LoginRequest(bad, "x"), "10.0.0.6"));
+            assertEquals("用户名不能为空", ex.getMessage());
+            // D-S0-3：入口防护返回 VALIDATE_FAILED(400)（GlobalExceptionHandler 映射 HTTP 400）
+            assertEquals(ResultCode.VALIDATE_FAILED.getCode(), ex.getCode());
+        }
+        verify(userMapper, never()).selectOne(any());
+        verify(loginLogMapper, never()).insert(any(SysLoginLog.class));
+        verify(redis, never()).delete(anyString());
+    }
+
+    /** Task 15 M-2：fail 计数脏值原 parseInt 直接 NFE 拖 500；容错按 0 处理。 */
+    @Test
+    @DisplayName("fail 计数脏值(非数字) -> 按 0 继续正常登录判定，成功后照旧清 key，不抛 NFE")
+    void corruptedFailCounterTreatedAsZero() {
+        when(valueOps.get(FAIL_KEY)).thenReturn("not-a-number");
+        when(userMapper.selectOne(any())).thenReturn(enabledUser());
+        when(passwordEncoder.matches("Secret@1", "{bcrypt}hash")).thenReturn(true);
+        when(permsLoader.roleCodesOf(100L)).thenReturn(List.of("operator"));
+        when(jwtUtil.sign(any(), anyString(), anyList())).thenReturn("tk");
+
+        LoginResponse resp = service.login(req("Secret@1"), "10.0.0.5");
+
+        assertEquals("tk", resp.accessToken());
+        verify(redis).delete(FAIL_KEY);
+    }
+
+    /** Task 15 M-5：真用户错密分支此前无单测 + 滑窗 expire 无断言。 */
+    @Test
+    @DisplayName("真用户 + 错密 -> 统一文案 + increment 计数 + expire 重置 15min 滑窗")
+    void realUserWrongPasswordCountsAndResetsSlidingWindow() {
+        when(valueOps.get(FAIL_KEY)).thenReturn("2");
+        when(userMapper.selectOne(any())).thenReturn(enabledUser());
+        when(passwordEncoder.matches("wrong-pass", "{bcrypt}hash")).thenReturn(false);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.login(req("wrong-pass"), "10.0.0.4"));
+
+        assertEquals(LoginServiceImpl.BAD_CREDENTIALS_MESSAGE, ex.getMessage());
+        assertEquals(ResultCode.FAILED.getCode(), ex.getCode());   // 业务级：HTTP 200 + body 500（D-S0-1）
+        verify(valueOps).increment(FAIL_KEY);
+        // 旧 port 滑窗语义：每次失败把 TTL 重置为锁定窗（expire 打在 redis 上非 valueOps）
+        verify(redis).expire(FAIL_KEY, LoginServiceImpl.LOCK);
+        verify(loginLogMapper).insert(logCaptor.capture());
+        assertEquals(0, logCaptor.getValue().getSuccess());
+        assertEquals(LoginServiceImpl.BAD_CREDENTIALS_MESSAGE, logCaptor.getValue().getMessage());
     }
 }

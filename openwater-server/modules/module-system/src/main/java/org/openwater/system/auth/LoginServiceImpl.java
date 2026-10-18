@@ -1,5 +1,6 @@
 package org.openwater.system.auth;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.openwater.common.exception.BusinessException;
@@ -18,6 +19,7 @@ import org.openwater.system.service.PermsLoader;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -70,18 +72,25 @@ public class LoginServiceImpl implements LoginService {
 
     @Override
     public LoginResponse login(LoginRequest req, String ip) {
+        // M-1（Task 15 登记）修复：null/空串 username 放行会在 login_log.username NOT NULL
+        // 上挫出 500、绕开统一文案——入口即拒，VALIDATE_FAILED(400)（D-S0-3：服务端防护
+        // 等价于 Task 15 建议的 @NotBlank+@Valid，且免引校验依赖）。
         String username = req.username();
+        if (!StringUtils.hasText(username)) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "用户名不能为空");
+        }
         String failKey = FAIL_KEY + username;
-        // 旧 port：锁定检查（15 分钟内连续失败到阈值即拒，计数窗口滑动重置）
+        // 旧 port：锁定检查（15 分钟内连续失败到阈值即拒，计数窗口滑动重置）。
+        // M-2 修复：计数 key 被外部污染为非数字时按 0 处理（parseCount 容错），不被 NFE 拖成 500。
         String failCount = redis.opsForValue().get(failKey);
-        if (failCount != null && Integer.parseInt(failCount) >= MAX_FAIL) {
+        if (parseCount(failCount) >= MAX_FAIL) {
             record(username, ip, false, LOCKED_MESSAGE);
             throw new BusinessException(ResultCode.TOO_MANY_REQUESTS, LOCKED_MESSAGE);
         }
 
         // 查用户（wrapper 走 @TableLogic 自动注入 deleted=0；R14：不用 selectByUsername）
         SysUser user = userMapper.selectOne(
-                com.baomidou.mybatisplus.core.toolkit.Wrappers.<SysUser>lambdaQuery()
+                Wrappers.<SysUser>lambdaQuery()
                         .eq(SysUser::getUsername, username));
         // 不存在与密码错误统一文案且统一计数（旧 port 防枚举/防穷举语义）
         if (user == null || !passwordEncoder.matches(req.password(), user.getPassword())) {
@@ -121,6 +130,16 @@ public class LoginServiceImpl implements LoginService {
     private void recordFail(String failKey) {
         redis.opsForValue().increment(failKey);
         redis.expire(failKey, LOCK);
+    }
+
+    /** M-2 容错（Task 15 登记）：fail 计数 key 被污染为非数字时按 0 处理，防 NFE 拖 500。 */
+    private static int parseCount(String raw) {
+        if (raw == null || raw.isBlank()) return 0;
+        try {
+            return Integer.parseInt(raw);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     /**
