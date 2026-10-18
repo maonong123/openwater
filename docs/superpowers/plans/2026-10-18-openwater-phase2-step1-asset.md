@@ -215,7 +215,7 @@ public interface CustomerMapper extends BaseMapper<Customer> { }
 
 **注意：** 业务列的最终类型/长度/注释**以旧 `water-supply-platform/sql/upgrade-005-customer.sql`（t_customer）、`upgrade-006-meter-info.sql`（t_meter_info、t_meter_change）、t_customer_apply 的实际 SQL 文件全文为准逐字转录**（Upgrade-006 合表：meter 段照录 old 列；meter_change 段照录后追加 D-A1 基列）。基列段按下框统一插入每表。
 
-- [ ] **Step 1:** 写 V4__asset.sql——首部注释：来源/决策（方案A+D-A1 基列加法/旧无外键沿用）；四表 CREATE TABLE，每表结构 = 业务列（旧文逐字）+ 统一基列：
+- [x] **Step 1:** 写 V4__asset.sql——首部注释：来源/决策（方案A+D-A1 基列加法/旧无外键沿用）；四表 CREATE TABLE，每表结构 = 业务列（旧文逐字）+ 统一基列：
 ```sql
 -- 统一基列（D-A1：meter_change/apply 为加法补齐）
   id          BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -226,12 +226,12 @@ public interface CustomerMapper extends BaseMapper<Customer> { }
   PRIMARY KEY (id)
 ```
 索引：t_customer `UNIQUE KEY uk_customer_no(customer_no)` + `KEY idx_customer_name(customer_name)` + `KEY idx_company_code(company_code)`；t_meter_info `UNIQUE KEY uk_meter_no(meter_no)` + `KEY idx_mi_customer_no(customer_no)` + `KEY idx_mi_company_code(company_code)`；t_meter_change `KEY idx_mc_customer_no(customer_no)`；t_customer_apply `UNIQUE KEY uk_apply_no(apply_no)` + `KEY idx_ca_customer_no(customer_no)` + `KEY idx_ca_status(status)`。**全库不写 FOREIGN KEY**（spec §3）。
-- [ ] **Step 2:** 写 V5__asset_menu_seed.sql——先开只读样例 `V2__seed.sql` 的菜单行 INSERT 列序（列名/转义/时间戳/created-at 口径照抄）；插入 20 行：
+- [x] **Step 2:** 写 V5__asset_menu_seed.sql——先开只读样例 `V2__seed.sql` 的菜单行 INSERT 列序（列名/转义/时间戳/created-at 口径照抄）；插入 20 行：
   - 4500 DIR parent=0 资产管理；4510 MENU 4500 客户管理（路由 /asset/customer）；4520 MENU 4500 水表管理（/asset/meter）；4530 MENU 4500 表务台账（/asset/meter/changes）；
   - BUTTON 16 行（spec §6 id/名称/perm 清单：4511~4516 挂 4510 customer:* 6 个；4521~4527 挂 4520 meter:* 7 个；4531~4533 挂 4530 apply:* 3 个）；
   - `sys_role_menu`：role 2001(admin) × 20 行；operator(2002) 不授。
-- [ ] **Step 3:** 自查 SQL：所有语句分号收尾；NOT NULL/DEFAULT 齐备；无外键；与 V2 种子列序对齐。`git status --short` 确认 V1/V2/V3 零改动。
-- [ ] **Step 4:** 定点 add 恰 2 文件 → commit `feat(asset): V4__asset.sql + V5__asset_menu_seed.sql (表结构/权限树种子)`。（Flyway 实运验证归 Task 8 Gate。）
+- [x] **Step 3:** 自查 SQL：所有语句分号收尾；NOT NULL/DEFAULT 齐备；无外键；与 V2 种子列序对齐。`git status --short` 确认 V1/V2/V3 零改动。
+- [x] **Step 4:** 定点 add 恰 2 文件 → commit `feat(asset): V4__asset.sql + V5__asset_menu_seed.sql (表结构/权限树种子)`。（Flyway 实运验证归 Task 8 Gate。）
 
 ### Task 4: Customer 域（DTO + 测试 6 case + Impl port）
 
