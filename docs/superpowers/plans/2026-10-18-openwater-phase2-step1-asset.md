@@ -351,8 +351,8 @@ public record MeterChangeRequest(Integer changeType, String oldMeterNo, String n
 
 **测试类注：** 同 Task 5 注入 SecurityContext("admin")。
 
-- [ ] **Step 1:** 写接口（page/saveMeter/updateMeter/updateStatus/changeMeter/changes/stats 七方法）。
-- [ ] **Step 2:** 写测试 8 case：
+- [x] **Step 1:** 写接口（page/saveMeter/updateMeter/updateStatus/changeMeter/changes/stats 七方法）。
+- [x] **Step 2:** 写测试 8 case：
 
 | case | 断言 |
 |---|---|
@@ -367,10 +367,10 @@ public record MeterChangeRequest(Integer changeType, String oldMeterNo, String n
 
 另加 2 case 增补：① `changesQueriesByCustomerNo`——changes(customerNo,meterNo) 或条件口径断言（Wrapper 组合 selectList captor）；② `statsReturnsCountsAndFaultRate`——stats() 返回 Map：total/各状态计数/faultRate key 面+数值断言（stub selectList 返混合态样本）。合计 10 case。case 数以最终落库实测为准，Gate 汇总申报 module-asset 实数。
 
-- [ ] **Step 3:** 红 → 实录。
-- [ ] **Step 4:** Impl port——源 `MeterInfoServiceImpl.java` 逐方法 port，适配点：①changeMeter operator=SecurityContext username（`getCredentials()`）替代 X-User-Name header ②status 值域校验 0..4 ③ResultCode 映射 ④stats 用 selectList+stream 分组或多次 selectCount（以旧口径为准申报）。
-- [ ] **Step 5:** 绿（module-asset 全绿）→ 实录。
-- [ ] **Step 6:** 定点 add 恰 6 文件（DTO 3+接口+Impl+测试）→ commit `feat(asset): MeterInfo 域 port (水表档案/表务三动作/统计)`。
+- [x] **Step 3:** 红 → 实录。
+- [x] **Step 4:** Impl port——源 `MeterInfoServiceImpl.java` 逐方法 port，适配点：①changeMeter operator=SecurityContext username（`getCredentials()`）替代 X-User-Name header ②status 值域校验 0..4 ③ResultCode 映射 ④stats 用 selectList+stream 分组或多次 selectCount（以旧口径为准申报）。
+- [x] **Step 5:** 绿（module-asset 全绿）→ 实录。
+- [x] **Step 6:** 定点 add 恰 6 文件（DTO 3+接口+Impl+测试）→ commit `feat(asset): MeterInfo 域 port (水表档案/表务三动作/统计)`。
 
 ### Task 7: 两 Controller 全端点（@ss.hasPermi + @OperLog）
 
