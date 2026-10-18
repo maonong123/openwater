@@ -22,6 +22,17 @@
       <groupId>org.openwater</groupId>
       <artifactId>openwater-common</artifactId>
     </dependency>
+    <!--
+      Lombok（@Data 等实体注解；D-S1-1 MpBaseEntity 移入本模块的必然伴生声明）。
+      偏差说明：本模块源码此前零 lombok（MyMetaObjectHandler 用手写访问器），pom 未声明；
+      MpBaseEntity 类体逐字迁入后确需 provided lombok（缺它编译失败——同 module-system pom
+      既有定例：lombok 不可传递，用 lombok 的模块须自行声明）。
+    -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <scope>provided</scope>
+    </dependency>
     <!-- 测试（Step 0：本模块首次落地单测；版本由 SB BOM 管理） -->
     <dependency>
       <groupId>org.springframework.boot</groupId>

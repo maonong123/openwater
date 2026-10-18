@@ -1,4 +1,4 @@
-package org.openwater.system.entity;
+package org.openwater.data.entity;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
@@ -12,11 +12,12 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * module-system 本地 MP 基类实体（不继承任何类）。
+ * starter-data 框架层 MP 基类实体（不继承任何类）。
  *
  * <p>为何不放 common：common 的 BaseEntity（phase1a Task 2 冻结决策）是纯 POJO，其 javadoc 明示
  * MyBatis-Plus 注解由业务实体层标注——Java 注解只能标在字段声明处，标在被继承字段上无法生效。
- * 故本模块持有带注解的本地基类（phase1b Task 4 控制者裁定 R1）。
+ * 故带注解基类不置 common；phase1b Task 4 起 module-system 自持本地基类（裁定 R1），
+ * Phase ② Step 1 D-S1-1 控制者裁定移入本框架层（单源），全仓业务模块 import 共享。
  *
  * <p>与 t_sys_dept / t_sys_user / t_sys_role / t_sys_menu / t_sys_dict 的 5 根基列
  * （id / create_time / update_time / deleted / version，见 db/migration/V1__init_system.sql）对齐：

@@ -3,6 +3,7 @@ package org.openwater.system.entity;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import org.openwater.data.entity.MpBaseEntity;
 import org.openwater.system.entity.enums.MenuType;
 
 /**

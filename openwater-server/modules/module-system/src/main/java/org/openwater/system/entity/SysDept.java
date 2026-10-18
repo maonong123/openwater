@@ -3,6 +3,7 @@ package org.openwater.system.entity;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import org.openwater.data.entity.MpBaseEntity;
 
 /**
  * 部门（t_sys_dept DDL 列投影，plan §Task 4 New 实体。

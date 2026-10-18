@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
  * 登录日志（t_sys_login_log DDL 列投影，plan §Task 4 New 实体）。
  *
  * <p>追加型日志表（表注释「追加型无逻辑删除」）：DDL 仅 id + 业务列 + create_time，
- * 无 update_time/deleted/version → 平铺独立实体，不继承 {@link MpBaseEntity}
+ * 无 update_time/deleted/version → 平铺独立实体，不继承 {@link org.openwater.data.entity.MpBaseEntity}
  * （plan §Task 4 例外条款 + phase1b Task 4 控制者裁定 R1）。
  * 仅写不改、永不软删：查询不得叠加 deleted=0 过滤也无从叠加。
  */

@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
  *
  * <p>追加型日志表（表注释「追加型无逻辑删除」）：DDL 仅 id + 业务列 + create_time
  * （时间列只有 create_time 一列），无 update_time/deleted/version → 平铺独立实体，
- * 不继承 {@link MpBaseEntity}（phase1b Task 4 控制者裁定 R1/R2）。
+ * 不继承 {@link org.openwater.data.entity.MpBaseEntity}（phase1b Task 4 控制者裁定 R1/R2）。
  * 只写不改，永不软删。
  */
 @Data

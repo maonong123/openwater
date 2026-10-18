@@ -3,6 +3,7 @@ package org.openwater.system.entity;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import org.openwater.data.entity.MpBaseEntity;
 
 /**
  * 系统角色（t_sys_role DDL 列投影；port 自 water-supply-platform/water-common 的 SysRole）。
