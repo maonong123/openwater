@@ -79,7 +79,7 @@ src/test/java/org/openwater/asset/service/impl/
 
 **式样基准：** 打开 `modules/module-system/src/main/java/org/openwater/system/entity/SysUser.java`——逐处照抄它的 import 面（MpBaseEntity 的 import 路径、`com.baomidou.mybatisplus.annotation.*` 用法、@TableName/@TableId/@TableLogic 声明形态）。实体**不重复声明** id/createTime/updateTime/deleted/version（基列全部继承自 MpBaseEntity）。
 
-- [ ] **Step 1:** 实体四个（业务字段+注释取 spec §2，常量照 spec §3 枚举字面）：
+- [x] **Step 1:** 实体四个（业务字段+注释取 spec §2，常量照 spec §3 枚举字面）：
 
 ```java
 package org.openwater.asset.entity;
@@ -192,7 +192,7 @@ public class CustomerApply extends MpBaseEntity {
 }
 ```
 
-- [ ] **Step 2:** Mapper 四个（纯 BaseMapper，无手写 SQL）：
+- [x] **Step 2:** Mapper 四个（纯 BaseMapper，无手写 SQL）：
 
 ```java
 package org.openwater.asset.mapper;
@@ -204,8 +204,8 @@ public interface CustomerMapper extends BaseMapper<Customer> { }
 ```
 （MeterInfo/MeterChange/CustomerApply 同构，javadoc 各备注唯一键与用途：MeterChange 存表务流水（无唯一键）；CustomerApply uk_apply_no + 状态索引 idx_status。）
 
-- [ ] **Step 3:** `mvn clean compile "-pl" "modules/module-asset" "-am" "-q"` → EXIT=0。
-- [ ] **Step 4:** 定点 add 恰 8 文件 → commit `feat(asset): 四实体与四 Mapper (基列统一 MpBaseEntity)`。
+- [x] **Step 3:** `mvn clean compile "-pl" "modules/module-asset" "-am" "-q"` → EXIT=0。
+- [x] **Step 4:** 定点 add 恰 8 文件 → commit `feat(asset): 四实体与四 Mapper (基列统一 MpBaseEntity)`。
 
 ### Task 3: V4__asset.sql + V5__asset_menu_seed.sql
 
