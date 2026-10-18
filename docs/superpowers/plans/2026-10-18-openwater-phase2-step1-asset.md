@@ -53,8 +53,8 @@ src/test/java/org/openwater/asset/service/impl/
 - Create: `openwater-server/modules/module-asset/pom.xml`（复制 module-system pom 全文，仅改两点）
 - Modify: `openwater-server/server/pom.xml`（<dependencies> 加一行）
 
-- [ ] **Step 1:** 复制 `modules/module-system/pom.xml` → `modules/module-asset/pom.xml`，仅改 `<artifactId>openwater-module-system</artifactId>` → `<artifactId>openwater-module-asset</artifactId>` 与 `<name>OpenWater :: Modules :: Asset</name>`，其余依赖原样保留。
-- [ ] **Step 2:** 根 `openwater-server/pom.xml`：`<modules>` 列表追加 `<module>module-asset</module>`（与既有 module-system 同级）；`<dependencyManagement>` 追加（属性/坐标照复制区域内 module-system 条目的写法——version 用 `${project.version}`）：
+- [x] **Step 1:** 复制 `modules/module-system/pom.xml` → `modules/module-asset/pom.xml`，仅改 `<artifactId>openwater-module-system</artifactId>` → `<artifactId>openwater-module-asset</artifactId>` 与 `<name>OpenWater :: Modules :: Asset</name>`，其余依赖原样保留。
+- [x] **Step 2:** 根 `openwater-server/pom.xml`：`<modules>` 列表追加 `<module>module-asset</module>`（与既有 module-system 同级）；`<dependencyManagement>` 追加（属性/坐标照复制区域内 module-system 条目的写法——version 用 `${project.version}`）：
 ```xml
                 <dependency>
                     <groupId>org.openwater</groupId>
@@ -62,15 +62,15 @@ src/test/java/org/openwater/asset/service/impl/
                     <version>${project.version}</version>
                 </dependency>
 ```
-- [ ] **Step 3:** `openwater-server/server/pom.xml` 的 `<dependencies>` 加：
+- [x] **Step 3:** `openwater-server/server/pom.xml` 的 `<dependencies>` 加：
 ```xml
         <dependency>
             <groupId>org.openwater</groupId>
             <artifactId>openwater-module-asset</artifactId>
         </dependency>
 ```
-- [ ] **Step 4:** `mvn clean compile "-pl" "modules/module-asset" "-am" "-q"` → EXIT=0（空模块可编过）。
-- [ ] **Step 5:** 定点 add 恰 3 文件 → commit `feat(asset): 模块骨架与 pom 接线 (module-system 模板)`。
+- [x] **Step 4:** `mvn clean compile "-pl" "modules/module-asset" "-am" "-q"` → EXIT=0（空模块可编过）。
+- [x] **Step 5:** 定点 add 恰 3 文件 → commit `feat(asset): 模块骨架与 pom 接线 (module-system 模板)`。
 
 ### Task 2: 四实体 + 四 Mapper（基列统一 MpBaseEntity）
 

@@ -340,3 +340,11 @@ Task 4（`90fb093`→`35e05bb`→`f24a506`，终审 Approved）：
 ### Gate 结论
 
 Phase ② Step 0 全量关闭：clean verify 100/100 全绿、运行级矩阵 10 行全落、update_time 覆填探针证、横幅缺席证、28 行债务清账全落判、12 收口点全销账、plan §Task 7 七 checkbox 全翻 `[x]`。下游入口：phase2-asset（Step 1 module-asset）。
+
+## Phase ② Step 1 Task 1 决策留痕（骨架接线，`cf7de69`）
+
+- **范围**：仅 Task 1（`2026-10-18-openwater-phase2-step1-asset.md` §Task 1 Step 1~5，module-system pom 全式样模板）——代码改动恰 3 文件：新建 `openwater-server/modules/module-asset/pom.xml`（Copy-Item 对模板字节级复制后定点改两行，仅 `<artifactId>openwater-module-asset</artifactId>` 与 `<name>OpenWater :: Modules :: Asset</name>` 两点，依赖集/注释逐字保留）、root `openwater-server/pom.xml` 两处（`<modules>` 尾追加 `<module>modules/module-asset</module>`；`<dependencyManagement>` 追加 `openwater-module-asset:${project.version}` 内部模块条目）、`server/pom.xml` 一处（`<dependencies>` 追加无版本 `<dependency>…openwater-module-asset…</dependency>`）。
+- **接线三处文风口径（plan 代码块 vs 落库）**：plan §Task 1 Step 2/3 代码块为 16/8 空格多行 XML；落库按「XML 缩进/换行风格与相邻内容一致」对齐本仓既有内部模块条目的**单行式**（`<dependency><groupId>…</groupId>…</dependency>` + 镜像注释行），坐标/版本语义与 plan 一致（root 带 `${project.version}`、server 无版本）；`<modules>` 元素按同级既有写法取 `modules/module-asset`（plan 原文 `module-asset` 为简写——根 POM module 元素是相对根的目录路径，`module-asset` 字面路径不存在必解析失败）。
+- **复制保真断言**：`fc.exe /n` 比对 module-system 与 module-asset 两 pom——**仅 artifactId/name 两行不同**，其余逐字节一致（description「系统模块：…」与 relativePath 注释按 plan「仅改两点」纪律原样保留，属后续顺手语义化候选非必需项）；建目录后 `git status --short -- openwater-server/` 唯一行 `?? openwater-server/modules/module-asset/`。
+- **验证实录（workdir D:\shuiwu\openwater-server）**：`mvn clean compile "-pl" "modules/module-asset" "-am" "-q"` → **EXIT=0**（空模块可编过，BUILD SUCCESS）；复跑 `mvn test "-pl" "modules/module-asset" "-am" "-q"` → **EXIT=0**（纯 pom 骨架 0 测试；`-q` 日志中 ERROR/WARN 均为 `-am` 上游既有测试的预期输出——GlobalExceptionHandlerTest 故意抛 boom、JwtAuthenticationFilterTest 模拟 redis down、MyMetaObjectHandlerTest$Row 无主键 WARN，Step 0 已备案 benign，非本任务缺陷）。
+- **commit 与 staged 复核**：代码 commit `cf7de69`（定点 add 恰 3 文件：1A+2M；add 后 `git diff --cached --name-only` 复核恰 3 文件、`git status --short` 非空格前缀行与清单恰同；commit 后 staged 清零）；`--stat` = 3 files changed, 45 insertions(+)（module-asset pom 40A / root pom 3+ / server pom 2+）。docs 留痕本 commit（恰 2 文件：plan §Task 1 五 checkbox 翻转 + 本段追加，定点 add）；本任务零 docker/迁移文件/凭据/8080 触碰。
