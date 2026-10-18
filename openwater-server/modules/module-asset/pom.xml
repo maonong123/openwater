@@ -20,6 +20,14 @@
     <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-cache</artifactId></dependency>
     <dependency><groupId>org.openwater</groupId><artifactId>openwater-starter-mq</artifactId></dependency>
     <!--
+      @OperLog 注解与 OperLogAspect 单源 module-system（Task 7 两 Controller 写端点引用必需；
+      切面 bean 于运行期随 server fat jar scanBasePackages=org.openwater 装配）。
+      偏差说明：plan §Task 7 文件清单未列 pom 改动，但缺此依赖编译失败
+      （红实录：程序包org.openwater.system.log不存在×2 + 找不到符号 OperLog×10），
+      机械延续本 pom lombok 偏差先例注释口径；版本由根 POM dependencyManagement 管理。
+    -->
+    <dependency><groupId>org.openwater</groupId><artifactId>openwater-module-system</artifactId></dependency>
+    <!--
       Lombok（@Data/@EqualsAndHashCode 等实体注解）。
       偏差说明：plan §Task 4 文件清单未列 lombok，但 MpBaseEntity 与 9 张表层实体均使用
       lombok 注解，缺它编译失败，机械延续 common/web/security/cache/mq 既有定例
