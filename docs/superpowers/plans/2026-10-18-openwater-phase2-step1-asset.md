@@ -310,8 +310,8 @@ public record ApplyAuditRequest(Boolean approved, String auditRemark) { }
 
 **测试上下文注：** 测试类 @BeforeEach 里 `SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(7L, "admin"));`，@AfterEach `SecurityContextHolder.clearContext();`（applicant/auditor 由 Impl 从 `getCredentials()` 取）。
 
-- [ ] **Step 1:** 写接口（page/create/audit 三方法）。
-- [ ] **Step 2:** 写测试 7 case：
+- [x] **Step 1:** 写接口（page/create/audit 三方法）。
+- [x] **Step 2:** 写测试 7 case：
 
 | case | 断言 |
 |---|---|
@@ -324,10 +324,10 @@ public record ApplyAuditRequest(Boolean approved, String auditRemark) { }
 | auditRejectedMarksRejected | approved=false：仅 apply→ST_REJECTED + `never` customer updateById |
 | auditRejectedWhenNotPending409 | apply.status≠ST_PENDING → 409（可并 auditReject case 之前，两个分支合一个类 8 case） |
 
-- [ ] **Step 3:** 红（同 Task 4 流程）→ 实录。
-- [ ] **Step 4:** Impl port——源 `CustomerApplyServiceImpl.java`/`CustomerApply（Impl）` 逐方法 port，适配点：①单号生成=selectCount likeRight 前缀当日计数+1（%05d 格式，保持低并发窗口登记）②applicant/auditor 用 SecurityContext username ③权限面删旧 isAdmin() 判断（Controller 层 @ss.hasPermi 承担，D-A3）④映射 ResultCode（既有枚举）⑤audit_time 用 LocalDate.now()/LocalDateTime.now() 以旧字段口径为准申报。
-- [ ] **Step 5:** 绿（module-asset 合计 7+8=15 case，等效 module-system 28 保持）→ 实录数字。
-- [ ] **Step 6:** 定点 add 恰 5 文件 → commit `feat(asset): CustomerApply 域 port (过户/销户审核流)`。
+- [x] **Step 3:** 红（同 Task 4 流程）→ 实录。
+- [x] **Step 4:** Impl port——源 `CustomerApplyServiceImpl.java`/`CustomerApply（Impl）` 逐方法 port，适配点：①单号生成=selectCount likeRight 前缀当日计数+1（%05d 格式，保持低并发窗口登记）②applicant/auditor 用 SecurityContext username ③权限面删旧 isAdmin() 判断（Controller 层 @ss.hasPermi 承担，D-A3）④映射 ResultCode（既有枚举）⑤audit_time 用 LocalDate.now()/LocalDateTime.now() 以旧字段口径为准申报。
+- [x] **Step 5:** 绿（module-asset 合计 7+8=15 case，等效 module-system 28 保持）→ 实录数字。
+- [x] **Step 6:** 定点 add 恰 5 文件 → commit `feat(asset): CustomerApply 域 port (过户/销户审核流)`。
 
 ### Task 6: MeterInfo 域（DTO + 测试 8 case + Impl port）
 
