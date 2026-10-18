@@ -628,7 +628,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>strict 系 API 为注解感知（真环境 TableInfo 由 mapper 初始化注册），故 fixture 须带
  * @TableField(fill) 注解并经 TableInfoHelper.initTableInfo 显式注册（MP 官方单测同法）。
  * 控制者修正 D-S0-4：plan §Task 4 初版裸 POJO 触发 strictInsertFill TableInfo NPE，
- * 属 plan 假设缺陷非实现缺陷（dir - 仅 fixture 与 @BeforeAll 为增补，断言与类名逐字保持）。
+ * 属 plan 假设缺陷非实现缺陷（范围界定：增补内容仅为测试 fixture 与 @BeforeAll 注册段，断言与类名对原 plan 逐字保持）。
  */
 class MyMetaObjectHandlerTest {
 
@@ -734,7 +734,7 @@ git commit -m "feat(starter-data): updateFill 无条件覆填 updateTime (D-S0-2
 - Modify: `modules/module-system/src/main/java/org/openwater/system/auth/LoginServiceImpl.java`、`auth/dto/LoginRequest.java`
 - Test modify: `modules/module-system/src/test/java/org/openwater/system/auth/LoginServiceImplTest.java`
 
-- [ ] **Step 1: 写 3 个失败测试（追加到 LoginServiceImplTest 类内）**
+- [x] **Step 1: 写 3 个失败测试（追加到 LoginServiceImplTest 类内）**
 
 ```java
     /** Task 15 M-1：空 username 不再绕开统一文案炸 500（login_log.username NOT NULL）。 */
@@ -791,8 +791,8 @@ git commit -m "feat(starter-data): updateFill 无条件覆填 updateTime (D-S0-2
     }
 ```
 
-- [ ] **Step 2: `mvn test -pl modules/module-system -am -q`** —— 3 case 红：M-1 现 null username 落 record() 抛 DataAccessException（非预期消息）、M-2 抛 NumberFormatException 红、M-3 滑窗断言应已满足但该 case 保险基线（若绿属既存行为）。
-- [ ] **Step 3: 修 LoginServiceImpl（4 处定点编辑）**
+- [x] **Step 2: `mvn test -pl modules/module-system -am -q`** —— 3 case 红：M-1 现 null username 落 record() 抛 DataAccessException（非预期消息）、M-2 抛 NumberFormatException 红、M-3 滑窗断言应已满足但该 case 保险基线（若绿属既存行为）。
+- [x] **Step 3: 修 LoginServiceImpl（4 处定点编辑）**
 
 ① imports 增加（顶部区域内）：
 
@@ -846,7 +846,7 @@ import org.springframework.util.StringUtils;
     }
 ```
 
-- [ ] **Step 4: LoginRequest javadoc 更新**（口径与实现对齐）— 第 7-8 行整句替换：
+- [x] **Step 4: LoginRequest javadoc 更新**（口径与实现对齐）— 第 7-8 行整句替换：
 
 ```java
  * <p>注册纪律：空串/缺失 username 由 LoginServiceImpl 入口防护直接 400「用户名不能为空」
@@ -854,8 +854,8 @@ import org.springframework.util.StringUtils;
  * 仍走「用户名或密码错误」统一口径（防用户名枚举，旧 port 语义）。
 ```
 
-- [ ] **Step 5: `mvn test -pl modules/module-system -am -q`** —— 19 全绿（16+3）。
-- [ ] **Step 6: 定点 commit**
+- [x] **Step 5: `mvn test -pl modules/module-system -am -q`** —— 19 全绿（16+3）。
+- [x] **Step 6: 定点 commit**
 
 ```powershell
 git add openwater-server/modules/module-system/src/main/java/org/openwater/system/auth/LoginServiceImpl.java openwater-server/modules/module-system/src/main/java/org/openwater/system/auth/dto/LoginRequest.java openwater-server/modules/module-system/src/test/java/org/openwater/system/auth/LoginServiceImplTest.java
@@ -863,7 +863,7 @@ git status --short
 git commit -m "fix(system): 登录链路债务 (M-1 空用户名400防护/M-2 计数容错/M-5 补测/Wrappers import)"
 ```
 
-- [ ] **Step 7: PROGRESS 留痕**，docs commit。
+- [x] **Step 7: PROGRESS 留痕**，docs commit。
 
 ---
 
