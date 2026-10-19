@@ -552,3 +552,70 @@ verify 产出 jar（`server/target/openwater-server-0.1.0-SNAPSHOT.jar`，94.9MB
 - import 幂等重放缺失（export 回灌 500 探针实录）→ **Phase ③ billing 域接手注意**；
 - **Gate 结论：verify 155 全绿 + 启动 15.3s + Flyway 恰 7 行 + 冒烟 12 行全过 + oper_log 6 action 计次齐 + V1~V7 迁移零改动 + 秘密零打印，Step 2（module-metering）验收 PASS。**
 - **预决策 D-S6-1（用户 2026-10-18 拍板，Step 6 既定输入）**：前端栈=**Vue3 + Element Plus**（底座倾向社区 RuoYi-Vue3 分支——菜单/权限约定与后端码表同构）；Vue2 平移案否决（Vue2 已 EOL，开源发布不引 EOL 栈）；组件库版本/Pinia 迁移清单/页面改造量在 Step 6 设计稿细化确认。
+
+## Phase ② Step 3 Gate（验收，2026-10-19）
+
+**基线**：`c9aa763`（T6 BillingController；Step 3 已提交链 `95ab663`spec→`d05b478`plan 1659 行 36 checkbox→`c8fec0b`T1 pom→`b0fccbd`T2 实体×5→`b632de6`T3 V8/V9→`61a77ff`T4 BillingService 15 测→`af553bb`T5 UrgeController 5 测→`c9aa763`T6 BillingController；`openwater-server/` 子树零脏，旧仓 water-supply-platform 脏文件为用户既有工作全程零触碰）。
+
+### verify 计数（2026-10-19 10:21~10:23）
+
+`mvn clean verify`（openwater-server 根）→ **BUILD SUCCESS**，总时长 **01:23**，exit 0；Reactor 13 行（根聚合 + **12 模块**）全 SUCCESS。surefire 逐模块：
+
+| 模块 | tests | Failures | Errors |
+|---|---|---|---|
+| openwater-common | 33 | 0 | 0 |
+| starter-web | 9 | 0 | 0 |
+| starter-security | 20 | 0 | 0 |
+| starter-data | 3 | 0 | 0 |
+| starter-cache | 7 | 0 | 0 |
+| module-system | 28 | 0 | 0 |
+| module-asset | 25 | 0 | 0 |
+| module-metering | 30（MeterRead 19 + PriceTier 11） | 0 | 0 |
+| **module-billing（本步新增）** | **20（BillingServiceImplTest 15 + UrgeControllerTest 5）** | **0** | **0** |
+| （starter-job/mq、server | 0 | — | —） |
+| **合计** | **175** | **0** | **0** |
+
+（测试日志中 boom/redis down/异常读数等 ERROR/WARN 为预期注入；无意外失败。）
+
+### 打包启动实录
+
+verify 已产出 repackaged jar（`server/target/openwater-server-0.1.0-SNAPSHOT.jar` 94.9MB，10:23:15）直接启动零重打包；启动前 8080 复检 **FREE**；凭据自 deploy/.env 4 键（MYSQL_USER/MYSQL_PASSWORD/MYSQL_ROOT_PASSWORD/REDIS_PORT）变量展开（**零打印**）、WATER_JWT_SECRET 现场 RNG 64 hex（**不落盘**），注入 MYSQL_HOST=127.0.0.1/MYSQL_DB=openwater/REDIS_PORT=16379（REDIS_HOST 默认 localhost 同址）；真实 JVM `D:\Program Files\Java\jdk-17\bin\java.exe`（17.0.16 LTS）直启**绕开 javapath shim**（单进程 PID 1500，无双层进程需杀）；~15s 后扫描：**FATAL / APPLICATION FAILED / generated security password 0 命中**，stderr **0 字节**；Flyway `Migrating schema ... to version "8 - billing"` + `"9 - billing seed"` + `Successfully applied 2 migrations, now at version v9`；Tomcat 8080 监听。boot.out 全程 ERROR 行 0（仅 WARN：V8 迁移 DROP 期 `Unknown table 't_bill'` 预期、SysRoleMenu/SysUserRole 复合键 MP 提示（Phase 1 已知）、5 条 1501 业务异常为冒烟红线探针预期输出）。
+
+### 环境与容器
+
+Docker daemon 运行中；开场 deploy-mysql-1/deploy-redis-1 双双 `Exited (0) 11 hours ago` → `docker start` 复活（卷数据原样，Step 2 先例）→ mysql **Up (healthy)**、redis **Up** 且 `redis-cli ping`→PONG。
+
+### Flyway history（docker exec 只读取证）
+
+恰 **9 行全 success=1**：v1 init system / v2 seed / v3 adjust system / v4 asset / v5 asset menu seed / v6 metering / v7 metering seed / v8 billing / v9 billing seed（V1~V7 冻结未动，本步新落 V8/V9）。
+
+### 冒烟链实录（spec §11 共 12 行 + 8b 批量行；curl.exe；种子 admin/admin123、operator/123456）
+
+| # | 动作 | 结果 | 断言/证据摘录 |
+|---|---|---|---|
+| 1 | admin 登录 POST /api/system/auth/login | 200 | code=200，accessToken 取得（**userId=5001**）；page 基线 total=1（V9 demo 单） |
+| 2 | POST /api/billing/generate（CUST-SM-BILL-00/2026-10-01/HQ001/usage 250，waterFee 不传） | 200 | **阶梯计费 waterFee=770、totalAmount=770**（180×2.8+70×3.8）、billNo=BILL-2026101974496496（BILL- 前缀）、**status=0**、id=2112008449750683649 |
+| 3 | 同 body 二次 generate（**幂等红线 R-B1**） | 200 | **同 id** 2112008449750683649 同 billNo；page total 保持 2（零新增） |
+| 4 | POST settle?billNo=B&paidAmount=100 | 200 | paid=100、status=0（未缴清） |
+| 5 | POST settle?billNo=B&paidAmount=1000（**超额红线 R-B2**） | 200 | code=1501 msg=「核销金额超过应缴金额：BILL-…6496」（**备案 A**：HTTP 200+body 1501，非 rubric 预期 400/400——Step 0 D-S0-1 裁定业务级 1xxx 维持 HTTP 200+body code 旧口径；拒付语义与报文逐字命中） |
+| 6 | POST settle?billNo=B&paidAmount=670 | 200 | paid=770、**status=1 已缴** |
+| 7 | 同参再 settle | 200 | code=1501 msg=「账单当前状态不可核销：BILL-…6496」（同备案 A 信封；paid/status 未变） |
+| 8 | generate 第二单（同客户 2026-09-01/usage 10/waterFee 28→B2=BILL-2026101974497717）→ settle 50 → rollback 50 | 200/200/200 | settle 50 → **code=1501「核销金额超过应缴金额」**（total=28<50，rubric 金额自身超应缴，overpay 闸正当拒付——**备案 B**）；rollback 50 → **paid=0、status=0**（R-B3 尾态断言命中，GREATEST 不穿越 0）；另按 B3=BILL-2026101974498202（month 2026-08-15）重放同序列复核：settle 50 拒付同报文 → rollback 50 → paid=0 status=0 ✓ |
+| 8b | POST /api/billing/generate-batch（单元素数组：CUST-SM-BILL-01/2026-08-01/usage 10/waterFee 28/HQ001） | 200 | 返回列表 **size=1**、status=0（BILL-2026101974499986；今出账 0 天<30 天不进催缴，符合预期） |
+| 9 | GET /api/billing/urge/page | 200 | **count=1（demo 单 BILL-URGE-DEMO-001）**、totalUnpaid=**200.00**、totalLateFee=**28.00**（200×0.001×**140** 天=2026-06-01→2026-10-19，**备案 C**：日期漂移重算，plan 基准 10-18 为 27.80）、config 三键 overdueDays=30/lateFeeDailyRate=0.001/payDeadlineDays=15、行 overdueDays=140/totalDue=228 |
+| 10 | GET /api/billing/urge/export | 200 | 文件名 urge-notice-2026-10-19.xlsx、**PK 头 `50 4B 03 04`**、workbook sheet=「催缴单」、sheet1.xml 内联串含 **CUST-002**/李四/地址“-”（CUST-002 客户不存在按 D-B8 落"-"） |
+| 11 | operator/123456 登录（userId=5002）→ GET /api/billing/page + POST settle | **403×2** | 双 **HTTP 403 + body code=403「没有相关权限」**；BAD_WRITE=0（t_bill 5→5、admin billing oper_log 18→18，权限闸前置零写库零计次） |
+| 12 | `SELECT action,COUNT(*) FROM t_sys_oper_log WHERE module='billing' GROUP BY action` | — | **6 action 全≥1**：generate-bill=4 / settle-bill=8 / rollback-bill=3 / generate-batch=1 / export-bill=1 / export-urge=1（export-bill 由 GET /api/billing/export 调用落账；@OperLog 对 1501 拒付亦计次、对 403 不计次） |
+
+### 补充探针（冒烟 8 行外的发现，登记 Phase ③ 债务台账）
+
+- B2 辅证链：settle 20（≤28 合法部分核销）→ rollback 20 → paid=0，但 **status=1**——两处旧源语义瑕疵实录：①settle 原子 SQL 的 status CASE 在 MySQL SET 左到右求值下**重读已更新的 paid_amount**（等效判据 paid_旧+2×amt≥total）→ 部分核销 amt≥应缴半额即提前置 1（paid=20<28 时 status 已 1）；②已缴单回滚 **status 保持 1 不自动降级**（plan Task 4 已备案「旧源语义瑕疵逐字保留」）。T4 单测 mock update wrapper 未覆盖该 DB 语义（**残余覆盖点**）；与旧仓源逐字一致（port 保真非新引入缺陷）。
+- 冒烟样板数据残留：CUST-SM-BILL-00 ×3 单（B1 已缴 770/B2 28/B3 28）+ CUST-SM-BILL-01 ×1 单 + demo 单 + billing oper_log 19 行 **登记为演示数据可留库**。
+
+### 遗留与备案清单
+
+- **备案清单（Task 7 rubric 9 项全列）**：①plan 散文滞后=模块 12 非 11/测试 175 非≈170 预期/checkbox 36/36 非 49 预期；②plan Task 4 内联块 `insert(any())` 自身不可编译（T4 D-1，实现改 typed any 已裁定，plan 不回改）；③plan Task 5 测试块缺 payDeadlineDays 注入缺陷（T5 已修测，plan 不回改）；④T3 commit message 一字差；⑤催缴 lateFee 日期漂移 27.80→28.00（备案 C）；⑥链式陈旧注释（easyexcel 注释引 spec §8 实为 §10；relativePath 自指 metering，asset 先例同款式）；⑦残余覆盖点：DOI 第二路径/rows==0 无专项单测+settle status CASE DB 语义（Phase ③ 台账）；⑧演示数据留库（CUST-SM-BILL-00×2/01×1+demo 单+billing oper_log）；⑨容器保持 Up。
+- **备案 A（冒烟断言信封）**：rubric 第 5/7 行预期「HTTP 400+body code 400」，实测 HTTP 200+body code=1501（BILLING_FAILED）——GlobalExceptionHandler D-S0-1 裁定（Step 0 Task 2/3）：协议级 400/401/403/404/409/429 同码映射 HTTP，业务级 1xxx 维持 HTTP 200+body code（旧系统前后端口径）；第 11 行 403 为协议级故同码 HTTP 403 与 rubric 一致。拒付语义/报文/零写库均命中，红线有效。
+- **备案 B（rubric 金额自洽）**：第 8 行 settle 50 对 total=28 账单必触发 overpay 闸（50>28），rubric 序列内部金额不自洽；按字面执行并以实测为准（settle 拒付→rollback 50→尾态 paid=0/status=0 断言仍命中），另以 20 元补充探针补足部分核销→回滚全路径证据（见上）。
+- 容器 deploy-mysql-1（healthy）/deploy-redis-1 保持 **Up**；8080 回收后 **FREE**、java 进程 0 残留；boot.out/boot.err/token/xlsx 等临时产物均在系统临时目录并已清理（仓库零残留）。
+- **Gate 结论：verify 175 全绿（新增 billing 20）+ 启动干净（0 命中/stderr 0 字节）+ Flyway 恰 9 行全 success=1 + 冒烟 12 行全过（信封备案 A/金额备案 B 如实记录）+ oper_log 6 action 计次齐 + V1~V7 迁移零改动 + 秘密零打印，Step 3（module-billing）验收 PASS。**

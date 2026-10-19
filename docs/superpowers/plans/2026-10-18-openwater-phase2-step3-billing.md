@@ -34,7 +34,7 @@
 - Modify: `openwater-server/pom.xml`（modules 段 + dependencyManagement 段）
 - Modify: `openwater-server/server/pom.xml`（dependencies 段）
 
-- [ ] **Step 1: 复制 metering pom 为 billing pom 并按差异表改写**
+- [x] **Step 1: 复制 metering pom 为 billing pom 并按差异表改写**
 
 以 `openwater-server/modules/module-metering/pom.xml` 全文为基底（先读它），仅做以下 6 处改写（其余行——XML 头/parent/relativePath 注释/六件套依赖/module-system 依赖及其注释/easyexcel 3.3.3 块及其注释/lombok/starter-test——逐字保留）：
 
@@ -69,7 +69,7 @@ XML 块 B（跨模块地址回填源，紧随块 A）：
         </dependency>
 ```
 
-- [ ] **Step 2: 根 pom `<modules>` 加行**
+- [x] **Step 2: 根 pom `<modules>` 加行**
 
 在 `openwater-server/pom.xml` 的 `<module>modules/module-metering</module>` 行之后加：
 
@@ -77,7 +77,7 @@ XML 块 B（跨模块地址回填源，紧随块 A）：
         <module>modules/module-billing</module>
 ```
 
-- [ ] **Step 3: 根 pom `<dependencyManagement>` 加条目（T1 教训：缺此行 server 无版本声明无法解析，首跑即红——本次直接写入 plan）**
+- [x] **Step 3: 根 pom `<dependencyManagement>` 加条目（T1 教训：缺此行 server 无版本声明无法解析，首跑即红——本次直接写入 plan）**
 
 在根 pom 中 `openwater-module-metering` 的 depMgmt 条目（含其上注释行）之后，追加同款两条：
 
@@ -90,7 +90,7 @@ XML 块 B（跨模块地址回填源，紧随块 A）：
         </dependency>
 ```
 
-- [ ] **Step 4: server pom 加依赖行**
+- [x] **Step 4: server pom 加依赖行**
 
 在 `openwater-server/server/pom.xml` 中 `openwater-module-metering` 依赖行（含其上注释行）之后追加：
 
@@ -102,12 +102,12 @@ XML 块 B（跨模块地址回填源，紧随块 A）：
         </dependency>
 ```
 
-- [ ] **Step 5: 编译验证**
+- [x] **Step 5: 编译验证**
 
 Run: `mvn -q "-pl" modules/module-billing -am compile`（workdir `openwater-server`）
 Expected: 零输出（-q 下无 ERROR），exit 0——billing pom 的跨模块依赖（metering/asset）解析成功。
 
-- [ ] **Step 6: 定点 commit**
+- [x] **Step 6: 定点 commit**
 
 ```bash
 git add openwater-server/modules/module-billing/pom.xml openwater-server/pom.xml openwater-server/server/pom.xml
@@ -126,7 +126,7 @@ git commit -m "feat(step3): T1 module-billing 骨架 pom 接线（+metering/asse
 - Create: `openwater-server/modules/module-billing/src/main/java/org/openwater/billing/excel/UrgeExcelVO.java`
 - Create: `openwater-server/modules/module-billing/src/main/java/org/openwater/billing/util/Aggregates.java`
 
-- [ ] **Step 1: Bill.java 全文**
+- [x] **Step 1: Bill.java 全文**
 
 ```java
 package org.openwater.billing.entity;
@@ -200,7 +200,7 @@ public class Bill extends MpBaseEntity {
 }
 ```
 
-- [ ] **Step 2: BillMapper.java + BillExcelVO.java 全文**
+- [x] **Step 2: BillMapper.java + BillExcelVO.java 全文**
 
 `org/openwater/billing/mapper/BillMapper.java`：
 
@@ -284,7 +284,7 @@ public class BillExcelVO {
 }
 ```
 
-- [ ] **Step 3: UrgeExcelVO.java 全文（旧源 11 String 列逐字）**
+- [x] **Step 3: UrgeExcelVO.java 全文（旧源 11 String 列逐字）**
 
 ```java
 package org.openwater.billing.excel;
@@ -333,7 +333,7 @@ public class UrgeExcelVO {
 }
 ```
 
-- [ ] **Step 4: Aggregates.java 全文（旧源逐字，仅换包 D-B5）**
+- [x] **Step 4: Aggregates.java 全文（旧源逐字，仅换包 D-B5）**
 
 ```java
 package org.openwater.billing.util;
@@ -363,12 +363,12 @@ public final class Aggregates {
 }
 ```
 
-- [ ] **Step 5: 编译验证**
+- [x] **Step 5: 编译验证**
 
 Run: `mvn -q "-pl" modules/module-billing -am compile`
 Expected: 零输出，exit 0。
 
-- [ ] **Step 6: 定点 commit**
+- [x] **Step 6: 定点 commit**
 
 ```bash
 git add openwater-server/modules/module-billing/src/main/java/org/openwater/billing/entity/Bill.java openwater-server/modules/module-billing/src/main/java/org/openwater/billing/mapper/BillMapper.java openwater-server/modules/module-billing/src/main/java/org/openwater/billing/excel/BillExcelVO.java openwater-server/modules/module-billing/src/main/java/org/openwater/billing/excel/UrgeExcelVO.java openwater-server/modules/module-billing/src/main/java/org/openwater/billing/util/Aggregates.java
@@ -384,7 +384,7 @@ git commit -m "feat(step3): T2 Bill 实体+Mapper+账单/催缴 ExcelVO+Aggregat
 - Create: `openwater-server/server/src/main/resources/db/migration/V8__billing.sql`
 - Create: `openwater-server/server/src/main/resources/db/migration/V9__billing_seed.sql`
 
-- [ ] **Step 1: V8__billing.sql 全文（spec §4 逐字）**
+- [x] **Step 1: V8__billing.sql 全文（spec §4 逐字）**
 
 ```sql
 -- =============================================================
@@ -428,7 +428,7 @@ CREATE TABLE `t_bill` (
 ) ENGINE = InnoDB DEFAULT CHARSET=utf8mb4 COMMENT ='账单';
 ```
 
-- [ ] **Step 2: V9__billing_seed.sql 全文（菜单 11 行 47xx + role_menu 11 对 + 逾期演示 1 行；版式照 V7__metering_seed.sql：列序一致、续行前置空格、NULL 字面量）**
+- [x] **Step 2: V9__billing_seed.sql 全文（菜单 11 行 47xx + role_menu 11 对 + 逾期演示 1 行；版式照 V7__metering_seed.sql：列序一致、续行前置空格、NULL 字面量）**
 
 ```sql
 -- =============================================================
@@ -461,7 +461,7 @@ INSERT INTO `t_bill` (`id`, `bill_no`, `customer_no`, `customer_name`, `company_
 (900000000000002001, 'BILL-URGE-DEMO-001', 'CUST-002', '李四', 'SEC001', '2026-05-01', 80.00, 200.00, 0.00, 0.00, 200.00, 0.00, 0, '2026-06-01 00:00:00', '2026-06-01 00:00:00', '2026-06-01 00:00:00', 0, 0);
 ```
 
-- [ ] **Step 3: 定点 commit**
+- [x] **Step 3: 定点 commit**
 
 ```bash
 git add openwater-server/server/src/main/resources/db/migration/V8__billing.sql openwater-server/server/src/main/resources/db/migration/V9__billing_seed.sql
@@ -478,7 +478,7 @@ git commit -m "feat(step3): T3 V8 t_bill DDL + V9 菜单/催缴演示种子（�
 - Create: `openwater-server/modules/module-billing/src/main/java/org/openwater/billing/service/BillingService.java`
 - Create: `openwater-server/modules/module-billing/src/main/java/org/openwater/billing/service/impl/BillingServiceImpl.java`
 
-- [ ] **Step 1: 写失败测试（全文）**
+- [x] **Step 1: 写失败测试（全文）**
 
 ```java
 package org.openwater.billing.service.impl;
@@ -735,12 +735,12 @@ class BillingServiceImplTest {
 }
 ```
 
-- [ ] **Step 2: 跑红**
+- [x] **Step 2: 跑红**
 
 Run: `mvn -q "-pl" modules/module-billing "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test`
 Expected: BUILD FAILURE，编译错 `找不到符号: 类 BillingServiceImpl`（TDD 红）。
 
-- [ ] **Step 3: 写接口 + 实现（全文）**
+- [x] **Step 3: 写接口 + 实现（全文）**
 
 `org/openwater/billing/service/BillingService.java`：
 
@@ -1034,13 +1034,13 @@ public class BillingServiceImpl extends ServiceImpl<BillMapper, Bill> implements
 }
 ```
 
-- [ ] **Step 4: 跑绿**
+- [x] **Step 4: 跑绿**
 
 Run: `mvn -q "-pl" modules/module-billing "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test`
 Expected: `Tests run: 15, Failures: 0, Errors: 0`（旧 9 + 新 6；metering 30 零回归）；EXIT=0。
 若遇 MP 懒解析异常（MybatisPlusException: Unable to get MybatisMapperProxy）→ 按 Step 1 已置的 entityClass 预防处理，不改产品码。
 
-- [ ] **Step 5: 定点 commit**
+- [x] **Step 5: 定点 commit**
 
 ```bash
 git add openwater-server/modules/module-billing/src/main/java/org/openwater/billing/service/BillingService.java openwater-server/modules/module-billing/src/main/java/org/openwater/billing/service/impl/BillingServiceImpl.java openwater-server/modules/module-billing/src/test/java/org/openwater/billing/service/impl/BillingServiceImplTest.java
@@ -1056,7 +1056,7 @@ git commit -m "feat(step3): T4 Billing service 幂等重放/核销原子/退款�
 - Test: `openwater-server/modules/module-billing/src/test/java/org/openwater/billing/controller/UrgeControllerTest.java`
 - Create: `openwater-server/modules/module-billing/src/main/java/org/openwater/billing/controller/UrgeController.java`
 
-- [ ] **Step 1: 写失败测试（全文）**
+- [x] **Step 1: 写失败测试（全文）**
 
 ```java
 package org.openwater.billing.controller;
@@ -1207,12 +1207,12 @@ class UrgeControllerTest {
 }
 ```
 
-- [ ] **Step 2: 跑红**
+- [x] **Step 2: 跑红**
 
 Run: `mvn -q "-pl" modules/module-billing "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test -Dtest=UrgeControllerTest`
 Expected: BUILD FAILURE，编译错 `找不到符号: 类 UrgeController`。
 
-- [ ] **Step 3: 写 UrgeController（全文，旧源 237 行逐字 port：路由 /urge→/api/billing/urge；@SysLog/@Operation→@PreAuthorize+@OperLog；未用 import DateTimeFormatter 砍除备案；Customer/CustomerMapper 用 module-asset 源 D-B1）**
+- [x] **Step 3: 写 UrgeController（全文，旧源 237 行逐字 port：路由 /urge→/api/billing/urge；@SysLog/@Operation→@PreAuthorize+@OperLog；未用 import DateTimeFormatter 砍除备案；Customer/CustomerMapper 用 module-asset 源 D-B1）**
 
 ```java
 package org.openwater.billing.controller;
@@ -1456,12 +1456,12 @@ public class UrgeController {
 }
 ```
 
-- [ ] **Step 4: 跑绿**
+- [x] **Step 4: 跑绿**
 
 Run: `mvn -q "-pl" modules/module-billing "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test`
 Expected: `UrgeControllerTest Tests run: 5, Failures: 0` + `BillingServiceImplTest Tests run: 15, Failures: 0` + metering 30 零回归；EXIT=0。
 
-- [ ] **Step 5: 定点 commit**
+- [x] **Step 5: 定点 commit**
 
 ```bash
 git add openwater-server/modules/module-billing/src/main/java/org/openwater/billing/controller/UrgeController.java openwater-server/modules/module-billing/src/test/java/org/openwater/billing/controller/UrgeControllerTest.java
@@ -1476,7 +1476,7 @@ git commit -m "feat(step3): T5 催缴 UrgeController 违约金试算/SQL 聚合�
 **Files:**
 - Create: `openwater-server/modules/module-billing/src/main/java/org/openwater/billing/controller/BillingController.java`
 
-- [ ] **Step 1: 写 BillingController 全文（旧源 89 行逐字 port：/billing→/api/billing；@SysLog/@Operation/@InternalApi→@PreAuthorize+@OperLog；Result&lt;Page&gt;→Result&lt;PageResult&gt; 备案；swagger import 砍除）**
+- [x] **Step 1: 写 BillingController 全文（旧源 89 行逐字 port：/billing→/api/billing；@SysLog/@Operation/@InternalApi→@PreAuthorize+@OperLog；Result&lt;Page&gt;→Result&lt;PageResult&gt; 备案；swagger import 砍除）**
 
 ```java
 package org.openwater.billing.controller;
@@ -1575,17 +1575,17 @@ public class BillingController {
 }
 ```
 
-- [ ] **Step 2: 编译验证**
+- [x] **Step 2: 编译验证**
 
 Run: `mvn -q "-pl" modules/module-billing -am compile`
 Expected: 零输出，exit 0。
 
-- [ ] **Step 3: 模块回归**
+- [x] **Step 3: 模块回归**
 
 Run: `mvn -q "-pl" modules/module-billing "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test`
 Expected: billing 20（15+5）+ metering 30 全绿零回归；EXIT=0。
 
-- [ ] **Step 4: 定点 commit**
+- [x] **Step 4: 定点 commit**
 
 ```bash
 git add openwater-server/modules/module-billing/src/main/java/org/openwater/billing/controller/BillingController.java
@@ -1601,12 +1601,12 @@ git commit -m "feat(step3): T6 BillingController 6 端点（@ss.hasPermi 6/6 + @
 - Modify: `docs/superpowers/plans/2026-10-18-openwater-phase2-step3-billing.md`（勾 checkbox）
 - Modify: `docs/superpowers/plans/2026-10-17-openwater-phase1-PROGRESS.md`（追加 Step 3 Gate 验收段）
 
-- [ ] **Step 1: `mvn clean verify` 全绿**
+- [x] **Step 1: `mvn clean verify` 全绿**
 
 Run: `mvn clean verify`（workdir `openwater-server`）
 Expected: **12 模块**全绿（framework×7+server+system/asset/metering/billing），总计 **175/175**（common 33/web 9/security 20/data 3/cache 7/system 28/asset 25/metering 30/billing 20；job/mq/server 0）。注意：实际模块数以根 `<modules>` 清点为准（12，非散文可能旧数）。
 
-- [ ] **Step 2: 打包 + 启动（deploy/.env 凭据注入；WATER_JWT_SECRET 现场 64 hex 不落盘；8080 占用复检；启动后 java 双杀回收）**
+- [x] **Step 2: 打包 + 启动（deploy/.env 凭据注入；WATER_JWT_SECRET 现场 64 hex 不落盘；8080 占用复检；启动后 java 双杀回收）**
 
 ```powershell
 # 打包
@@ -1619,7 +1619,7 @@ Start-Process -FilePath (Get-Command java).Source -ArgumentList "-jar","server\t
 # 登录冒烟后：Get-CimInstance Win32_Process 过滤 CommandLine 杀双 java 进程；8080 FREE 复检
 ```
 
-- [ ] **Step 3: Flyway + 冒烟 12 行（凭据自 deploy/.env；curl.exe；MySQL 取证 `docker exec -e MYSQL_PWD="…" deploy-mysql-1 mysql -u"…" openwater -e "…"` 禁内联 -p）**
+- [x] **Step 3: Flyway + 冒烟 12 行（凭据自 deploy/.env；curl.exe；MySQL 取证 `docker exec -e MYSQL_PWD="…" deploy-mysql-1 mysql -u"…" openwater -e "…"` 禁内联 -p）**
 
 | # | 断言 | 命令要点 | 期望 |
 |---|---|---|---|
@@ -1636,13 +1636,13 @@ Start-Process -FilePath (Get-Command java).Source -ArgumentList "-jar","server\t
 | 11 | operator 403 负检查 | operator/123456 登录→generate+settle 各一次 | 双 403「没有相关权限」，t_bill 行数不变（BAD_WRITE=0） |
 | 12 | Flyway+oper_log | `SELECT version,success FROM flyway_schema_history`；`SELECT action,COUNT(*) FROM t_sys_oper_log WHERE module='billing' GROUP BY action` | history 恰 **9 行**全 success=1（v1~v9）；6 action（generate/generate-batch/settle/rollback/export-bill/export-urge）各≥1 |
 
-- [ ] **Step 4: 进程回收确认（java 双杀 + 8080 FREE；临时 boot.out/boot.err 清理）**
+- [x] **Step 4: 进程回收确认（java 双杀 + 8080 FREE；临时 boot.out/boot.err 清理）**
 
-- [ ] **Step 5: PROGRESS 追加 Step 3 Gate 验收段**（插在 Step 2 Gate 段之后）：verify 结果/启动/Flyway 9 行/冒烟 12 行证据/oper_log 计次/散文滞后备案（模块 12、测试 175=155+20、checkbox 36/36 以实测为准）/遗留（回滚状态不降级瑕疵备案→Phase ③ 债务台账；催缴演示行留库备案；lateFee 日期基准备案）/资金链红线 R-B2/R-B3 首测通过记录
+- [x] **Step 5: PROGRESS 追加 Step 3 Gate 验收段**（插在 Step 2 Gate 段之后）：verify 结果/启动/Flyway 9 行/冒烟 12 行证据/oper_log 计次/散文滞后备案（模块 12、测试 175=155+20、checkbox 36/36 以实测为准）/遗留（回滚状态不降级瑕疵备案→Phase ③ 债务台账；催缴演示行留库备案；lateFee 日期基准备案）/资金链红线 R-B2/R-B3 首测通过记录
 
-- [ ] **Step 6: 本 plan 36 checkbox 全勾**
+- [x] **Step 6: 本 plan 36 checkbox 全勾**
 
-- [ ] **Step 7: docs 定点 commit**
+- [x] **Step 7: docs 定点 commit**
 
 ```bash
 git add docs/superpowers/plans/2026-10-18-openwater-phase2-step3-billing.md docs/superpowers/plans/2026-10-17-openwater-phase1-PROGRESS.md
