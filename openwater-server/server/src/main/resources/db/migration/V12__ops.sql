@@ -48,7 +48,7 @@ CREATE TABLE `t_repair_order` (
     `company_code`  VARCHAR(32)  DEFAULT NULL COMMENT '所属公司编码',
     `dispatcher`    VARCHAR(64)  DEFAULT NULL COMMENT '派单人',
     `handler`       VARCHAR(64)  DEFAULT NULL COMMENT '处理人',
-    `result`        VARCHAR(255) DEFAULT NULL COMMENT '处理结果',
+    `result`        VARCHAR(512) DEFAULT NULL COMMENT '处理结果',
     `dispatch_time` DATETIME     DEFAULT NULL COMMENT '派单时间',
     `finish_time`   DATETIME     DEFAULT NULL COMMENT '完成时间',
     -- 统一基列
