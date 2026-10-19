@@ -30,7 +30,7 @@
 - Modify: `openwater-server/pom.xml`（两处）
 - Modify: `openwater-server/server/pom.xml`（一处）
 
-- [ ] **Step 1: 新建 module-payment pom**
+- [x] **Step 1: 新建 module-payment pom**
 
 以 `modules/module-billing/pom.xml` 全文为基底（先读该文件），按下表差异改写（其余逐字保留含全部注释）：
 
@@ -45,7 +45,7 @@
 
 其余保留：XML 头/modelVersion/parent(relativePath 注释逐字)/六件套依赖+注释/module-system 依赖+注释/easyexcel 3.3.3 依赖+偏差注释块/lombok(provided)+注释/starter-test(test)。
 
-- [ ] **Step 2: 根 pom `<modules>` 加行**
+- [x] **Step 2: 根 pom `<modules>` 加行**
 
 在 `<module>modules/module-billing</module>` 行后加（同缩进 4 空格）：
 
@@ -53,7 +53,7 @@
         <module>modules/module-payment</module>
 ```
 
-- [ ] **Step 3: 根 pom `<dependencyManagement>` 加条目**
+- [x] **Step 3: 根 pom `<dependencyManagement>` 加条目**
 
 在 billing 条目（注释+dependency 两行式）之后加，同款式仅换名（T1 教训：缺此行 server 无版本声明无法解析，首跑即红——本次直接写入）：
 
@@ -66,7 +66,7 @@
         </dependency>
 ```
 
-- [ ] **Step 4: server pom 加依赖**
+- [x] **Step 4: server pom 加依赖**
 
 在 module-billing 依赖行（含其上注释行）之后加：
 
@@ -78,12 +78,12 @@
         </dependency>
 ```
 
-- [ ] **Step 5: 编译验证**
+- [x] **Step 5: 编译验证**
 
 Run: `mvn -q "-pl" modules/module-payment -am compile`（workdir `D:\shuiwu\openwater-server`）
 Expected: 零输出，exit 0。
 
-- [ ] **Step 6: 定点提交**
+- [x] **Step 6: 定点提交**
 
 ```bash
 git add openwater-server/modules/module-payment/pom.xml openwater-server/pom.xml openwater-server/server/pom.xml
@@ -106,7 +106,7 @@ git commit -m "feat(step4): T1 module-payment 骨架 pom 接线（billing 同款
 - Create: `openwater-server/modules/module-payment/src/main/java/org/openwater/payment/mapper/ReconcileRecordMapper.java`
 - Create: `openwater-server/modules/module-payment/src/main/java/org/openwater/payment/excel/IcCardTransExcelVO.java`
 
-- [ ] **Step 1: PaymentOrder 实体**
+- [x] **Step 1: PaymentOrder 实体**
 
 ```java
 package org.openwater.payment.entity;
@@ -173,7 +173,7 @@ public class PaymentOrder extends MpBaseEntity {
 }
 ```
 
-- [ ] **Step 2: IcCard 实体**
+- [x] **Step 2: IcCard 实体**
 
 ```java
 package org.openwater.payment.entity;
@@ -230,7 +230,7 @@ public class IcCard extends MpBaseEntity {
 }
 ```
 
-- [ ] **Step 3: IcCardTrans 实体（无 by 列，D-P7）**
+- [x] **Step 3: IcCardTrans 实体（无 by 列，D-P7）**
 
 ```java
 package org.openwater.payment.entity;
@@ -279,7 +279,7 @@ public class IcCardTrans extends MpBaseEntity {
 }
 ```
 
-- [ ] **Step 4: ReconcileRecord 实体**
+- [x] **Step 4: ReconcileRecord 实体**
 
 ```java
 package org.openwater.payment.entity;
@@ -347,7 +347,7 @@ public class ReconcileRecord extends MpBaseEntity {
 }
 ```
 
-- [ ] **Step 5: 四 Mapper（空接口款）**
+- [x] **Step 5: 四 Mapper（空接口款）**
 
 ```java
 package org.openwater.payment.mapper;
@@ -393,7 +393,7 @@ public interface ReconcileRecordMapper extends BaseMapper<ReconcileRecord> {
 }
 ```
 
-- [ ] **Step 6: IcCardTransExcelVO（9 列逐字）**
+- [x] **Step 6: IcCardTransExcelVO（9 列逐字）**
 
 ```java
 package org.openwater.payment.excel;
@@ -448,11 +448,11 @@ public class IcCardTransExcelVO {
 }
 ```
 
-- [ ] **Step 7: 编译验证**
+- [x] **Step 7: 编译验证**
 
 Run: `mvn -q "-pl" modules/module-payment -am compile` → 零输出，exit 0。
 
-- [ ] **Step 8: 定点提交**
+- [x] **Step 8: 定点提交**
 
 ```bash
 git add openwater-server/modules/module-payment/src/main/java/org/openwater/payment/entity/PaymentOrder.java openwater-server/modules/module-payment/src/main/java/org/openwater/payment/entity/IcCard.java openwater-server/modules/module-payment/src/main/java/org/openwater/payment/entity/IcCardTrans.java openwater-server/modules/module-payment/src/main/java/org/openwater/payment/entity/ReconcileRecord.java openwater-server/modules/module-payment/src/main/java/org/openwater/payment/mapper/PaymentOrderMapper.java openwater-server/modules/module-payment/src/main/java/org/openwater/payment/mapper/IcCardMapper.java openwater-server/modules/module-payment/src/main/java/org/openwater/payment/mapper/IcCardTransMapper.java openwater-server/modules/module-payment/src/main/java/org/openwater/payment/mapper/ReconcileRecordMapper.java openwater-server/modules/module-payment/src/main/java/org/openwater/payment/excel/IcCardTransExcelVO.java
@@ -468,7 +468,7 @@ git commit -m "feat(step4): T2 支付/IC卡/流水/对账实体+Mapper+ExcelVO�
 - Create: `openwater-server/server/src/main/resources/db/migration/V10__payment.sql`
 - Create: `openwater-server/server/src/main/resources/db/migration/V11__payment_seed.sql`
 
-- [ ] **Step 1: V10__payment.sql（spec §4 全文逐字）**
+- [x] **Step 1: V10__payment.sql（spec §4 全文逐字）**
 
 ```sql
 -- =============================================================
@@ -580,7 +580,7 @@ CREATE TABLE `t_reconcile_record` (
 ) ENGINE = InnoDB DEFAULT CHARSET=utf8mb4 COMMENT ='对账记录';
 ```
 
-- [ ] **Step 2: V11__payment_seed.sql（菜单 17 行+role_menu 17 对，列序照 V5/V7/V9）**
+- [x] **Step 2: V11__payment_seed.sql（菜单 17 行+role_menu 17 对，列序照 V5/V7/V9）**
 
 ```sql
 -- =============================================================
@@ -616,7 +616,7 @@ INSERT INTO t_sys_role_menu (role_id, menu_id) VALUES
  (2001, 4831), (2001, 4832);
 ```
 
-- [ ] **Step 3: 定点提交（纯静态落盘，连库归 Gate）**
+- [x] **Step 3: 定点提交（纯静态落盘，连库归 Gate）**
 
 ```bash
 git add openwater-server/server/src/main/resources/db/migration/V10__payment.sql openwater-server/server/src/main/resources/db/migration/V11__payment_seed.sql
@@ -633,7 +633,7 @@ git commit -m "feat(step4): T3 V10 四表 DDL + V11 菜单种子（回调幂等/
 - Create: `openwater-server/modules/module-payment/src/main/java/org/openwater/payment/service/PaymentService.java`
 - Create: `openwater-server/modules/module-payment/src/main/java/org/openwater/payment/service/impl/PaymentServiceImpl.java`
 
-- [ ] **Step 1: 写失败测试（旧 7 测逐字带入+D-P2 适配+新 5 红线测）**
+- [x] **Step 1: 写失败测试（旧 7 测逐字带入+D-P2 适配+新 5 红线测）**
 
 ```java
 package org.openwater.payment.service.impl;
@@ -893,12 +893,12 @@ class PaymentServiceImplTest {
 }
 ```
 
-- [ ] **Step 2: 跑红**
+- [x] **Step 2: 跑红**
 
 Run: `mvn -q "-pl" modules/module-payment "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test -Dtest=PaymentServiceImplTest`
 Expected: BUILD FAILURE，`找不到符号: 类 PaymentServiceImpl`（Compilation error）。
 
-- [ ] **Step 3: 写接口+实现（旧源逐字 port + D-P2/D-P7 适配）**
+- [x] **Step 3: 写接口+实现（旧源逐字 port + D-P2/D-P7 适配）**
 
 接口 `PaymentService.java`：
 
@@ -1108,13 +1108,13 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentOrderMapper, PaymentO
 }
 ```
 
-- [ ] **Step 4: 跑绿+回归**
+- [x] **Step 4: 跑绿+回归**
 
 Run: `mvn -q "-pl" modules/module-payment "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test`
 Expected: EXIT=0；`PaymentServiceImplTest Tests run: 12, Failures: 0, Errors: 0`；上游零回归（billing 20/metering 30/asset 25/system 28/common 33/web 9/security 20/cache 7/data 3）。
 若桩路由不符（如 selectOne/update 序列桩与 MP 实际调用错位）：按纪律 5 改桩+备案注释，产品码不动。
 
-- [ ] **Step 5: 定点提交**
+- [x] **Step 5: 定点提交**
 
 ```bash
 git add openwater-server/modules/module-payment/src/main/java/org/openwater/payment/service/PaymentService.java openwater-server/modules/module-payment/src/main/java/org/openwater/payment/service/impl/PaymentServiceImpl.java openwater-server/modules/module-payment/src/test/java/org/openwater/payment/service/impl/PaymentServiceImplTest.java
@@ -1131,7 +1131,7 @@ git commit -m "feat(step4): T4 Payment service 回调幂等/原子抢占/退款�
 - Create: `openwater-server/modules/module-payment/src/main/java/org/openwater/payment/service/IcCardService.java`
 - Create: `openwater-server/modules/module-payment/src/main/java/org/openwater/payment/service/impl/IcCardServiceImpl.java`
 
-- [ ] **Step 1: 写失败测试（旧 2 测逐字带入−HttpServletRequest + 新 5 红线测）**
+- [x] **Step 1: 写失败测试（旧 2 测逐字带入−HttpServletRequest + 新 5 红线测）**
 
 ```java
 package org.openwater.payment.service.impl;
@@ -1310,12 +1310,12 @@ class IcCardServiceImplTest {
 }
 ```
 
-- [ ] **Step 2: 跑红**
+- [x] **Step 2: 跑红**
 
 Run: `mvn -q "-pl" modules/module-payment "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test -Dtest=IcCardServiceImplTest`
 Expected: BUILD FAILURE，`找不到符号: 类 IcCardServiceImpl`。
 
-- [ ] **Step 3: 写接口+实现（旧源逐字 port + D-P1/D-P4 适配）**
+- [x] **Step 3: 写接口+实现（旧源逐字 port + D-P1/D-P4 适配）**
 
 接口 `IcCardService.java`：
 
@@ -1567,13 +1567,13 @@ public class IcCardServiceImpl extends ServiceImpl<IcCardMapper, IcCard> impleme
 }
 ```
 
-- [ ] **Step 4: 跑绿+回归**
+- [x] **Step 4: 跑绿+回归**
 
 Run: `mvn -q "-pl" modules/module-payment "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test`
 Expected: EXIT=0；`IcCardServiceImplTest Tests run: 7, Failures: 0, Errors: 0`；payment 合计 19；上游零回归。
 桩路由不符时按纪律 5 改桩+备案（如 selectOne 序列/update 匹配器）。
 
-- [ ] **Step 5: 定点提交**
+- [x] **Step 5: 定点提交**
 
 ```bash
 git add openwater-server/modules/module-payment/src/main/java/org/openwater/payment/service/IcCardService.java openwater-server/modules/module-payment/src/main/java/org/openwater/payment/service/impl/IcCardServiceImpl.java openwater-server/modules/module-payment/src/test/java/org/openwater/payment/service/impl/IcCardServiceImplTest.java
@@ -1590,7 +1590,7 @@ git commit -m "feat(step4): T5 IcCard service 原子余额/同事务流水/Redis
 - Create: `openwater-server/modules/module-payment/src/main/java/org/openwater/payment/service/ReconcileService.java`
 - Create: `openwater-server/modules/module-payment/src/main/java/org/openwater/payment/service/impl/ReconcileServiceImpl.java`
 
-- [ ] **Step 1: 写失败测试（全新增 5 测）**
+- [x] **Step 1: 写失败测试（全新增 5 测）**
 
 ```java
 package org.openwater.payment.service.impl;
@@ -1746,12 +1746,12 @@ class ReconcileServiceImplTest {
 }
 ```
 
-- [ ] **Step 2: 跑红**
+- [x] **Step 2: 跑红**
 
 Run: `mvn -q "-pl" modules/module-payment "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test -Dtest=ReconcileServiceImplTest`
 Expected: BUILD FAILURE，`找不到符号: 类 ReconcileServiceImpl`。
 
-- [ ] **Step 3: 写接口+实现（旧源逐字 port）**
+- [x] **Step 3: 写接口+实现（旧源逐字 port）**
 
 接口 `ReconcileService.java`：
 
@@ -1910,12 +1910,12 @@ public class ReconcileServiceImpl extends ServiceImpl<ReconcileRecordMapper, Rec
 
 （注：实现 import 头含 BusinessException——若编译器报未用 import 则删除该行并备案；旧源同款保留原则让位于编译卫生， 备案为格式适配。）
 
-- [ ] **Step 4: 跑绿+回归**
+- [x] **Step 4: 跑绿+回归**
 
 Run: `mvn -q "-pl" modules/module-payment "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test`
 Expected: EXIT=0；`ReconcileServiceImplTest Tests run: 5, Failures: 0, Errors: 0`；payment 合计 24；上游零回归。
 
-- [ ] **Step 5: 定点提交**
+- [x] **Step 5: 定点提交**
 
 ```bash
 git add openwater-server/modules/module-payment/src/main/java/org/openwater/payment/service/ReconcileService.java openwater-server/modules/module-payment/src/main/java/org/openwater/payment/service/impl/ReconcileServiceImpl.java openwater-server/modules/module-payment/src/test/java/org/openwater/payment/service/impl/ReconcileServiceImplTest.java
@@ -1932,7 +1932,7 @@ git commit -m "feat(step4): T6 Reconcile service 批次对账/自动对账 skip 
 - Create: `openwater-server/modules/module-payment/src/main/java/org/openwater/payment/controller/IcCardController.java`
 - Create: `openwater-server/modules/module-payment/src/main/java/org/openwater/payment/controller/ReconcileController.java`
 
-- [ ] **Step 1: 写三控制器（旧源逐字 port + D-P3/D-P5/PageResult 适配）**
+- [x] **Step 1: 写三控制器（旧源逐字 port + D-P3/D-P5/PageResult 适配）**
 
 `PaymentController.java`：
 
@@ -2162,15 +2162,15 @@ public class ReconcileController {
 }
 ```
 
-- [ ] **Step 2: 编译验证**
+- [x] **Step 2: 编译验证**
 
 Run: `mvn -q "-pl" modules/module-payment -am compile` → 零输出，exit 0。
 
-- [ ] **Step 3: 回归**
+- [x] **Step 3: 回归**
 
 Run: `mvn -q "-pl" modules/module-payment "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test` → EXIT=0；payment 24/0/0；上游零回归（控制器无单测，先例同款）。
 
-- [ ] **Step 4: 定点提交**
+- [x] **Step 4: 定点提交**
 
 ```bash
 git add openwater-server/modules/module-payment/src/main/java/org/openwater/payment/controller/PaymentController.java openwater-server/modules/module-payment/src/main/java/org/openwater/payment/controller/IcCardController.java openwater-server/modules/module-payment/src/main/java/org/openwater/payment/controller/ReconcileController.java
@@ -2182,35 +2182,35 @@ git commit -m "feat(step4): T7 三 Controller 11 端点（@ss.hasPermi 11/11 + @
 
 ### Task 8: Gate 验收
 
-- [ ] **Step 1: 全量验证**
+- [x] **Step 1: 全量验证**
 
 Run: `mvn clean verify`（workdir `D:\shuiwu\openwater-server`）
 Expected: BUILD SUCCESS；13 模块全绿；总计 175+24=**199**（payment 24=12+7+5）；零回归。
 
-- [ ] **Step 2: 打包+启动**
+- [x] **Step 2: 打包+启动**
 
 环境注入（deploy/.env 四键现场展开+`MYSQL_HOST=127.0.0.1`/`MYSQL_DB=openwater` 补注+REDIS_PORT=16379+`WATER_JWT_SECRET` 现场 64 hex 生成不落盘）；8080 复检（`Get-NetTCPConnection -LocalPort 8080` 确认 FREE，占用则按 Win32_Process CommandLine 过滤双杀）；若 Docker daemon 未运行先拉起+`docker start deploy-mysql-1 deploy-redis-1`；`mvn -q "-pl" server "-am" package -DskipTests`；真实 JVM 直启（`D:\Program Files\Java\jdk-17\bin\java.exe -jar`，绕 javapath shim）后台运行；boot 日志扫描：FATAL/APPLICATION FAILED/generated security password 0 命中、`Successfully applied 2 migrations … now at version v11`、Tomcat 8080。
 
-- [ ] **Step 3: Flyway 断言**
+- [x] **Step 3: Flyway 断言**
 
 ```bash
 docker exec -e MYSQL_PWD="<凭据自 deploy/.env>" deploy-mysql-1 mysql -u"<同>" openwater -e "SELECT version,success FROM flyway_schema_history ORDER BY installed_rank;"
 ```
 Expected: 恰 **11 行**（v1~v11）全 success=1。
 
-- [ ] **Step 4: 冒烟 14 行（spec §11 逐行；curl.exe；凭据/secret 零打印）**
+- [x] **Step 4: 冒烟 14 行（spec §11 逐行；curl.exe；凭据/secret 零打印）**
 
 按 spec §11 执行 1~14：admin 登录→generate 支付用账单（CUST-SM-PAY-00/2026-11-01/usage 10→total 28）→create payment（28/counter）→paySuccess TRADE-001→payStatus=2+bill paid=28 status=1→同参二次幂等→异 tradeNo 1501 拒→refund 10→payStatus=4+bill paid=18→refund 二次幂等→iccard open+recharge 100（balance=100+trans 0→100）→consume 30（balance=70+trans 100→70）→trans/page count=2→reconcile/run 显式→reconcile/page→operator 403 双端点+BAD_WRITE=0（DB 前后对照 bill/card/trans 行数）→oper_log module='payment' 9 action 全≥1。
 
-- [ ] **Step 5: 进程回收**
+- [x] **Step 5: 进程回收**
 
 双杀 java（Win32_Process CommandLine 过滤）→8080 FREE→java 进程 0；容器保持 Up。
 
-- [ ] **Step 6: PROGRESS 追加 Gate 验收段+备案清单**
+- [x] **Step 6: PROGRESS 追加 Gate 验收段+备案清单**
 
 `docs/superpowers/plans/2026-10-17-openwater-phase1-PROGRESS.md` Step 3 Gate 段后追加：verify/启动/Flyway/冒烟 14 行证据+备案（散文滞后按实测/lateFee 类日期漂移如有/plan 内联块缺陷如有/演示数据留库/容器 Up）+Phase ③ 债务新增（如有）。
 
-- [ ] **Step 7: plan checkbox 全勾+定点 docs 提交**
+- [x] **Step 7: plan checkbox 全勾+定点 docs 提交**
 
 本文件 41 个 checkbox 全勾（`- [ ]`→`- [x]`；L3 行内语法提及不动）；定点 add 本 plan+PROGRESS：
 

@@ -619,3 +619,91 @@ Docker daemon 运行中；开场 deploy-mysql-1/deploy-redis-1 双双 `Exited (0
 - **备案 B（rubric 金额自洽）**：第 8 行 settle 50 对 total=28 账单必触发 overpay 闸（50>28），rubric 序列内部金额不自洽；按字面执行并以实测为准（settle 拒付→rollback 50→尾态 paid=0/status=0 断言仍命中），另以 20 元补充探针补足部分核销→回滚全路径证据（见上）。
 - 容器 deploy-mysql-1（healthy）/deploy-redis-1 保持 **Up**；8080 回收后 **FREE**、java 进程 0 残留；boot.out/boot.err/token/xlsx 等临时产物均在系统临时目录并已清理（仓库零残留）。
 - **Gate 结论：verify 175 全绿（新增 billing 20）+ 启动干净（0 命中/stderr 0 字节）+ Flyway 恰 9 行全 success=1 + 冒烟 12 行全过（信封备案 A/金额备案 B 如实记录）+ oper_log 6 action 计次齐 + V1~V7 迁移零改动 + 秘密零打印，Step 3（module-billing）验收 PASS。**
+
+## Phase ② Step 4 Gate（验收，2026-10-19）
+
+**基线**：`d1ea80e`（T7 三 Controller；Step 4 提交链 `22d0386`spec→`18c0098`plan（散文 41 checkbox）→`a38580f`T1 骨架 pom→`4780274`T2 实体×4+Mapper×4+ExcelVO→`a5afae9`T3 V10/V11→`746468f`T4 Payment 12 测→`aed89dd`T5 IcCard 7 测→`ecc1227`T6 Reconcile 5 测→`d1ea80e`T7 Controller；`openwater-server/` 子树零脏，旧仓 water-supply-platform 全程零触碰）。
+
+### verify 计数（2026-10-19 13:58~14:00）
+
+`mvn clean verify`（openwater-server 根）→ **BUILD SUCCESS**，exit 0；Reactor 14 行（根聚合 + **13 模块**）全 SUCCESS。surefire 逐模块：
+
+| 模块 | tests | Failures | Errors |
+|---|---|---|---|
+| openwater-common | 33 | 0 | 0 |
+| starter-web | 9 | 0 | 0 |
+| starter-security | 20 | 0 | 0 |
+| starter-data | 3 | 0 | 0 |
+| starter-cache | 7 | 0 | 0 |
+| module-system | 28 | 0 | 0 |
+| module-asset | 25 | 0 | 0 |
+| module-metering | 30 | 0 | 0 |
+| module-billing | 20 | 0 | 0 |
+| **module-payment（本步新增）** | **24（PaymentServiceImplTest 12 + IcCardServiceImplTest 7 + ReconcileServiceImplTest 5）** | **0** | **0** |
+| （starter-job/mq、server | 0 | — | —） |
+| **合计** | **199** | **0** | **0** |
+
+（执行注：首跑 clean 阶段因上一会话孤儿 Maven 进程持有 openwater-common jar 报 `Failed to delete ...jar` FAILURE 一次；孤儿自行退出后复跑即绿，与代码无关。）
+
+### 打包启动实录
+
+verify 已产出 repackaged jar（`server/target/openwater-server-0.1.0-SNAPSHOT.jar` 94.9MB，14:00:29）直接启动零重打包；启动前 8080 复检 **FREE**；凭据自 deploy/.env 4 键（MYSQL_USER/MYSQL_PASSWORD/MYSQL_ROOT_PASSWORD/REDIS_PORT）变量展开（**零打印**）、WATER_JWT_SECRET 现场 RNG 64 hex（长度 64 校验通过，**不回显不落盘**），注入 MYSQL_HOST=127.0.0.1/MYSQL_DB=openwater/REDIS_PORT=16379；真实 JVM `D:\Program Files\Java\jdk-17\bin\java.exe` 直启（单进程 PID 6056）；**26s** 后 boot.out 扫到 `Tomcat started on port 8080`；boot.err **0 字节**；boot.out 扫描 FATAL / APPLICATION FAILED / generated security password **0 命中**；Flyway `Successfully applied 2 migrations ... now at version v11`（本首启落 V10 payment + V11 payment seed——库此前仅 v1~v9）。
+
+### 环境与容器
+
+Docker daemon 运行中（29.8.2）；deploy-mysql-1 **Up (healthy)**、deploy-redis-1 **Up**（开场即 Up 4 hours 免复活），`redis-cli ping`→**PONG**。
+
+### Flyway history（docker exec 只读取证）
+
+恰 **11 行全 success=1**：v1 init system / v2 seed / v3 adjust system / v4 asset / v5 asset menu seed / v6 metering / v7 metering seed / v8 billing / v9 billing seed / **v10 payment** / **v11 payment seed**（V1~V9 冻结未动，本步新落 V10/V11）。
+
+### 冒烟链实录（spec §11 共 14 行；curl.exe；种子 admin/admin123、operator/123456）
+
+| # | 动作 | 结果 | 断言/证据摘录 |
+|---|---|---|---|
+| 1 | admin 登录 POST /api/system/auth/login | 200 | **userId=5001**，accessToken 取得 |
+| 2 | POST /api/billing/generate（CUST-SM-PAY-00/2026-10-01/HQ001/usage 10） | 200 | **waterFee=28.00、totalAmount=28.00**（阶梯 10×2.8）、paidAmount=0、status=0、billNo=BILL-2026101924912491 |
+| 3 | POST /api/payment/create（payAmount=28/counter） | 200 | paymentNo=PAY-2026101914085751989243、payStatus=0、payChannel=counter |
+| 4 | POST /api/payment/success?tradeNo=TRADE-001 | 200 | **payStatus=2**；billing page 该单 **paid=28.00 status=1**（R-P1 核销联动） |
+| 5 | 同参二次 success（**幂等红线**） | 200 | 同 paymentNo、payStatus=2（重放不重建）；billing paid 仍 28.00（不重复核销） |
+| 6 | success 异 tradeNo=TRADE-999（**串单拒**） | 200 | code=**1301** msg=「支付单已成功且交易号不一致：PAY-…243」（备案 B；语义/报文逐字命中） |
+| 7 | POST /api/payment/refund?amount=10 | 200 | **payStatus=4**；billing 该单 **paid=18.00 status=1**（28-10 回滚联动；status 保持 1=旧源「回滚不降级」备案） |
+| 8 | 同参二次 refund（幂等） | 200 | payStatus=4 |
+| 9 | POST /api/payment/iccard/open CARD-SM-001 | 200 | **balance=0 status=0** |
+| 10 | POST iccard/recharge?cardNo=CARD-SM-001&amount=100 | 200 | **balance=100 totalRecharge=100** |
+| 11 | POST iccard/consume?cardNo=CARD-SM-001&amount=30 | 200 | **balance=70** |
+| 12 | GET iccard/trans/page?cardNo=CARD-SM-001 | 200 | **total=2**：recharge before=0→after=100 / consume before=100→after=70（R-P3 余额链） |
+| 13 | POST /api/payment/reconcile/run 显式 1 条（billNo=该单/bill_amount=28/paid_amount=28） | 200 | 返回 count=1、**diff=0 status=1**、batchNo=BATCH-202610191412425280；reconcile/page **total=1**（含本步支付单对账行）（备案 A：提示词「[]→autoReconcile」与 plan L2203/spec §11#11「显式」口径不一致，按 plan/spec 真值执行；[] 空数组实测 0 条——autoReconcile 仅扫 pay_status=2，退款后 payStatus=4 不入扫） |
+| 14 | operator/123456 登录（**userId=5002**）→ POST /api/payment/create + POST iccard/recharge | **403×2** | 双 **HTTP 403「没有相关权限」**；BAD_WRITE=0（t_payment_order 1→1、t_ic_card 1→1 前后对照） |
+
+补充调用（oper_log 补全）：POST iccard/report-loss?cardNo=CARD-SM-001 → 200 status=1（挂失）；GET iccard/trans/export → 200、**3929 字节** xlsx。
+
+（执行注：③ 首次尝试因 pwsh 双引号转义不生效，服务端收到字面 `\` 报 Jackson `Unexpected character '\'`→兜底 500 一次，单引号拼 JSON 复跑即过——客户端引号问题非代码缺陷；JSON 解析失败发生在 Controller 之前，未落库未计次。）
+
+### oper_log 计次（module='payment'，docker exec 只读）
+
+**9 action 全≥1**：create-payment=1 / pay-success=6（真实链 3：成功+幂等重放+异 tradeNo 拒；早期空 paymentNo 探针 3×1301）/ refund=2 / open-card=1 / recharge=1 / consume=1 / report-loss=1 / reconcile-run=2（[]空数组+显式各一）/ export-iccard-trans=1，合计 16 行。（@OperLog 对业务异常计次、对 403 与 JSON 解析失败不计次，与 Step 3 备案同款。）
+
+### 补充探针（Phase ③ 债务登记）
+
+- paySuccess/refund TODO 远端分叉（PaymentServiceImpl L112：远端核销成功后本地事务提交失败→远端已核销/本地未记录分叉；旧源逐字）技术债带入 Phase ③（本地消息表/TCC 备选）；**相关单测缺口**随带。
+- refund 抢占失败（claimed==0）回查双路径**无专属单测**（Phase ③ 台账）。
+- autoReconcile 语义实测：退款后订单（payStatus=4）不再进入自动对账（pay_status=2 过滤），[] 空数组跑批返回 0 条——代码语义自洽，冒烟口径见备案 A。
+
+### 遗留与备案清单
+
+- **备案清单（Task 8 十项全列）**：
+  ①plan 散文滞后：Task 7 标题 L1928 与 coverage L2226 称「11 端点/三控制器 11 端点」实际代码 **13 端点 13 权限码**；plan commit `18c0098` 与 L2215 称「41 个 checkbox」实测盘上 **43**（行首 `- [ ] **Step`）——T8 Gate 段追加步骤所致，本次全勾按实测 43 执行；
+  ②plan Task 5 测试块 `insert(any())` 二义→typed-any×5 备案（MP 3.5.7 insert(T)/insert(T,…) 双载重载歧义，同族第 4 度）；
+  ③spec §6 L191「字面量改 STATUS_* 常量对位」与 plan L935「字面量 0/2/4 保留旧款不改常量引用」措辞分歧——代码真值=字面量 0/2/4 逐字（PaymentServiceImpl L58/73/104/129/132 无 STATUS_ 常量），spec 措辞建议对齐不回改；
+  ④T7 commit message「11 端点/@ss.hasPermi 11/11」计数失准（代码正确 13/13）；
+  ⑤未用 import：BusinessException×3（三 ServiceImpl）+UpdateWrapper（IcCardServiceImpl）——plan 代码块自带，零功能影响；
+  ⑥TODO 远端分叉（PaymentServiceImpl L112）技术债带入 Phase ③；
+  ⑦currentOperator credentials「null」串边缘=D-P4 已知限制；
+  ⑧演示数据留库：CUST-SM-PAY-00 账单 BILL-2026101924912491 + 支付单 PAY-2026101914085751989243 + CARD-SM-001（挂失态）+ IC 流水 2 行 + 对账记录 1 行 + payment oper_log 16 行；
+  ⑨容器保持 Up（mysql healthy/redis）；
+  ⑩t_reconcile_record id 无 AUTO_INCREMENT（V10 原样，雪花显式携 id）。
+- **备案 A（⑬ 对账口径裁定）**：Gate 指令冒烟 ⑬「body=[]（空数组→autoReconcile）→记录数≥1」与 plan L2203「reconcile/run 显式」、spec §11#11「显式 1 条（bill_amount=28/paid_amount=28）→status=1」不一致；且退款链（第 7 行）后订单 payStatus=4，autoReconcile（pay_status=2 过滤）实测 [] 返回 0 条。按 plan/spec 真值执行显式 1 条 → diff=0 status=1、page total=1，验收结果全数命中；[] 口径如实记录（0 条，代码语义正确非缺陷）。
+- **备案 B（⑥ 信封码）**：Gate 指令/spec §11#6 预期 code=1501，实测 code=**1301**（ResultCode.PAYMENT_FAILED）——spec 自身 L44 亦载「PAYMENT_FAILED=1301 零新增」，spec L252 之「1501」为散文滞后；报文「支付单已成功且交易号不一致：PAY-…」逐字命中、HTTP 200+body code 业务级信封（Step 0 D-S0-1 口径），红线有效。
+- 回收：java 进程 **0 残留**、8080 复检 **FREE**；boot.out/boot.err/token/xlsx 临时产物均在系统临时目录 `opencode/step4gate/`（仓库零残留）。
+- **Gate 结论：verify 199 全绿（新增 payment 24）+ 启动干净（0 命中/stderr 0 字节/26s 起）+ Flyway 恰 11 行全 success=1 + 冒烟 14 行全过（备案 A 口径裁定/备案 B 信封如实记录）+ oper_log 9 action 计次齐 + V1~V9 迁移零改动 + 秘密零打印，Step 4（module-payment）验收 PASS。**
