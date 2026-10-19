@@ -59,6 +59,10 @@
       <dependency><groupId>org.openwater</groupId><artifactId>openwater-module-billing</artifactId><version>${project.version}</version></dependency>
       <!-- 内部模块（供下游依赖声明使用）：module-payment 于 Phase ② Step 4 接线;缺此行则 server 的无版本兄弟风格声明无法解析 -->
       <dependency><groupId>org.openwater</groupId><artifactId>openwater-module-payment</artifactId><version>${project.version}</version></dependency>
+      <!-- 内部模块（供下游依赖声明使用）：module-ops 于 Phase ② Step 5 接线;缺此行则 server 的无版本兄弟风格声明无法解析 -->
+      <dependency><groupId>org.openwater</groupId><artifactId>openwater-module-ops</artifactId><version>${project.version}</version></dependency>
+      <!-- 内部模块（供下游依赖声明使用）：module-report 于 Phase ② Step 5 接线;缺此行则 server 的无版本兄弟风格声明无法解析 -->
+      <dependency><groupId>org.openwater</groupId><artifactId>openwater-module-report</artifactId><version>${project.version}</version></dependency>
     </dependencies>
   </dependencyManagement>
 
@@ -76,5 +80,7 @@
     <module>modules/module-metering</module>
     <module>modules/module-billing</module>
     <module>modules/module-payment</module>
+    <module>modules/module-ops</module>
+    <module>modules/module-report</module>
   </modules>
 </project>
