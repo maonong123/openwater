@@ -1,0 +1,29 @@
+package org.openwater.ops.job;
+
+import org.openwater.ops.service.BillOverdueService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+/**
+ * 账单逾期标记任务：每天凌晨 1 点执行（旧 xxl-job 调度改为 @Scheduled，cron 与旧约定一致）。
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class BillOverdueJob {
+
+    private final BillOverdueService billOverdueService;
+
+    @Scheduled(cron = "0 0 1 * * ?")
+    public void execute() {
+        log.info("开始执行账单逾期标记任务");
+        try {
+            int count = billOverdueService.markOverdue();
+            log.info("账单逾期标记任务完成, 本次标记逾期账单数: {}", count);
+        } catch (Exception e) {
+            log.error("账单逾期标记任务执行失败", e);
+        }
+    }
+}
