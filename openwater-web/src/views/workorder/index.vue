@@ -291,7 +291,8 @@ async function loadStats() {
 async function handleExport() {
   exporting.value = true
   try {
-    await downloadGet('/api/workorder/workorder/export', {
+    // T1-R：quality 评审整改——旧 /api/workorder/workorder/export 死前缀，对齐 WorkOrderController @RequestMapping("/api/ops/workorder") 真值
+    await downloadGet('/api/ops/workorder/export', {
       status: query.status, orderType: query.orderType, keyword: query.keyword || undefined
     }, '维修工单.xlsx')
   } finally {

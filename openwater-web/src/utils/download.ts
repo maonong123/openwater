@@ -1,19 +1,17 @@
 import axios from 'axios'
-import { getToken, getUser } from '@/auth'
+import { getToken } from '@/auth'
 
 /**
  * 通用 Excel 导出下载：GET blob + Content-Disposition 文件名解析
+ * T1-R：quality 评审整改——X-User-Id/X-User-Name 头注入砍除（A1 口径统一：操作人由后端 OperLogAspect 取 SecurityContext，旧网关透传头死码）
  */
 export async function downloadGet(url: string, params: any = {}, fallbackName = '导出.xlsx') {
   const token = getToken()
-  const user = getUser()
   const resp = await axios.get(url, {
     responseType: 'blob',
     params,
     headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(user?.userId ? { 'X-User-Id': String(user.userId) } : {}),
-      ...(user?.username ? { 'X-User-Name': user.username } : {})
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
     },
     timeout: 60000
   })

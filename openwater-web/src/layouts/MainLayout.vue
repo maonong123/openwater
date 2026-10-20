@@ -11,6 +11,10 @@
         <!-- A5 动态菜单：V2~V13 DIR/MENU 节点全量渲染，path=路由 full path（与 A6 静态路由一致）。
              备案：在 plan 块基础上保留 :collapse/:collapse-transition 绑定（顶栏折叠按钮联动，plan 块未含）；
              icon 空值守卫移至 <component> 本身（plan 块置于 el-icon 上，闭包内 v-if 窄化在 vue-tsc 下不稳）。 -->
+        <!-- T1-R：quality 评审整改——routes 拉取失败时侧栏空态备案（菜单加载失败文案） -->
+        <div v-if="menuError && menus.length === 0" class="menu-error">
+          <el-empty :image-size="60" description="菜单加载失败，请刷新重试" />
+        </div>
         <el-menu
           :default-active="$route.path"
           :collapse="isCollapse"
@@ -49,11 +53,7 @@
           </el-breadcrumb>
         </div>
         <div class="header-right">
-          <el-tooltip content="数据大屏" placement="top">
-            <el-icon class="header-icon" @click="router.push('/bigscreen')">
-              <DataLine />
-            </el-icon>
-          </el-tooltip>
+          <!-- T1-R：quality 评审整改——数据大屏 icon push('/bigscreen') 砍除（路由未建，后端无对应页面） -->
           <el-tooltip content="全屏切换" placement="top">
             <el-icon class="header-icon" @click="toggleFullscreen">
               <FullScreen />
@@ -71,7 +71,8 @@
             <div class="notice-panel">
               <div class="notice-head">
                 <span>未处理报警</span>
-                <el-tag :type="alarmTotal > 0 ? 'danger' : 'success'" size="small" @click="router.push('/alarm')" style="cursor: pointer">
+                <!-- T1-R：quality 评审整改——/alarm 死链→/ops/alarm（A6 全路径路由真值） -->
+                <el-tag :type="alarmTotal > 0 ? 'danger' : 'success'" size="small" @click="router.push('/ops/alarm')" style="cursor: pointer">
                   {{ alarmTotal }} 条，去处理
                 </el-tag>
               </div>
@@ -185,7 +186,7 @@ import { changePassword } from '@/api/user'
 import { alarmStats } from '@/api/alarm'
 import { latestNotices, saveNotice, deleteNotice, type Notice } from '@/api/notice'
 // A5 动态菜单数据源。备案：plan 块写默认导入 `import request from '@/api/request'`，
-// 但 request.ts 默认导出为原始 AxiosInstance（无 code/data 包装），业务调用须用具名 request；
+// 但业务调用须用具名 request（默认导出已 T1-R 砍除，见 api/request.ts 备案）；
 // 同时 plan 块的 `import router from '@/router'` 与本文件既有 const router = useRouter() 冲突，复用既有实例。
 import { request } from '@/api/request'
 
@@ -194,22 +195,24 @@ import { request } from '@/api/request'
 //（grep MenuTreeVO 取证）——按盘面真值最小修正接口；模板仅消费 id/name/path/icon/children。
 interface MenuNode { id: number; name: string; path: string; component: string | null; icon: string | null; children?: MenuNode[] }
 const menus = ref<MenuNode[]>([])
+const menuError = ref(false) // T1-R：quality 评审整改——菜单拉取失败空态标记
 
 onMounted(async () => {
   // A5：动态菜单=GET /api/system/auth/routes（permsLoader.routeTreeOf），BUTTON(menuType=3) 已在后端过滤
-  const res = await request<MenuNode[]>({ url: '/system/auth/routes', method: 'get' })
-  if (res.code === 200 && res.data) menus.value = res.data
+  // T1-R：quality 评审整改——routes 拉取包 try/catch（原先失败未捕获，异常静默吞且无空态），失败置 menuError 侧栏显「菜单加载失败」
+  try {
+    const res = await request<MenuNode[]>({ url: '/system/auth/routes', method: 'get' })
+    if (res.code === 200 && res.data) menus.value = res.data
+  } catch {
+    menuError.value = true
+  }
 })
-
-function go(path: string) {
-  router.push(path)
-}
 
 const route = useRoute()
 const router = useRouter()
+// T1-R：quality 评审整改——死码砍除：go()/activeMenu 无模板与脚本引用（grep 实证），砍除
 const userStore = useUserStore()
 const isCollapse = ref(false)
-const activeMenu = computed(() => route.path)
 
 /* ---------- 通知中心 ---------- */
 const alarmTotal = ref(0)
@@ -393,6 +396,8 @@ onBeforeUnmount(() => {
   letter-spacing: 0.5px;
 }
 .menu-scrollbar { flex: 1; }
+/* T1-R：quality 评审整改——菜单拉取失败空态样式 */
+.menu-error { padding: 24px 8px; }
 
 .layout-aside :deep(.el-menu) {
   border-right: none;

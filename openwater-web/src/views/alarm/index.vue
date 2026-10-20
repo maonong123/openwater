@@ -204,7 +204,8 @@ const exporting = ref(false)
 async function handleExport() {
   exporting.value = true
   try {
-    await downloadGet('/api/alarm/alarm/export', {
+    // T1-R：quality 评审整改——旧 /api/alarm/alarm/export 死前缀，对齐 AlarmController @RequestMapping("/api/ops/alarm") 真值
+    await downloadGet('/api/ops/alarm/export', {
       alarmType: query.alarmType || undefined,
       level: query.level, status: query.status
     }, '报警列表.xlsx')

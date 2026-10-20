@@ -41,7 +41,7 @@
           <template #header>
             <div class="card-header">
               <span>最近工单</span>
-              <el-button link type="primary" @click="router.push('/workorder')">全部 →</el-button>
+              <el-button link type="primary" @click="router.push('/ops/workorder')">全部 →</el-button> <!-- T1-R：quality 评审整改——/workorder 死链→/ops/workorder -->
             </div>
           </template>
           <div v-if="recentOrders.length === 0" class="empty-tip">暂无工单</div>
@@ -101,7 +101,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  Bell, Suitcase, DocumentChecked, Tickets, DataLine, Plus, Edit, Money,
+  Bell, Suitcase, DocumentChecked, Tickets, Plus, Edit, Money,
   Warning, Monitor, User, Odometer, Operation, ArrowRight
 } from '@element-plus/icons-vue'
 import { useUserStore } from '@/store/user'
@@ -131,22 +131,25 @@ const healthDown = ref(0)
 const healthCheckedAt = ref('')
 const healthLoading = ref(true)
 
+// T1-R：quality 评审整改——待办卡 4 处死链对齐 A6 全路径路由真值（/alarm→/ops/alarm、/workorder→/ops/workorder、/customer→/asset/customer、/urge→/billing/urge）
 const todos = computed(() => [
-  { label: '未处理报警', value: alarmTotal.value, icon: Bell, color: 'danger', to: '/alarm' },
-  { label: '待派单工单', value: pendingOrders.value, icon: Suitcase, color: 'warning', to: '/workorder' },
-  { label: '待审核变更', value: pendingApplies.value, icon: DocumentChecked, color: 'primary', to: '/customer' },
-  { label: '逾期催缴账单', value: overdueBills.value, icon: Tickets, color: 'danger', to: '/urge' }
+  { label: '未处理报警', value: alarmTotal.value, icon: Bell, color: 'danger', to: '/ops/alarm' },
+  { label: '待派单工单', value: pendingOrders.value, icon: Suitcase, color: 'warning', to: '/ops/workorder' },
+  { label: '待审核变更', value: pendingApplies.value, icon: DocumentChecked, color: 'primary', to: '/asset/customer' },
+  { label: '逾期催缴账单', value: overdueBills.value, icon: Tickets, color: 'danger', to: '/billing/urge' }
 ])
 
+// T1-R：quality 评审整改——快捷入口 6 处死链对齐 A6 全路径真值（/customer→/asset/customer、/meterinfo→/asset/meter、
+// /billing→/billing/bill、/payment→/payment/pay、/alarm→/ops/alarm、/workorder→/ops/workorder）；
+// 数据大屏卡砍除（/bigscreen 路由未建，后端无对应页面）
 const shortcuts = [
-  { label: '客户档案', icon: User, color: '#1684fc', to: '/customer' },
-  { label: '表务管理', icon: Odometer, color: '#67c23a', to: '/meterinfo' },
-  { label: '账单管理', icon: Edit, color: '#e6a23c', to: '/billing' },
-  { label: '支付管理', icon: Money, color: '#9a66e8', to: '/payment' },
-  { label: '数据大屏', icon: DataLine, color: '#00d4ff', to: '/bigscreen' },
+  { label: '客户档案', icon: User, color: '#1684fc', to: '/asset/customer' },
+  { label: '表务管理', icon: Odometer, color: '#67c23a', to: '/asset/meter' },
+  { label: '账单管理', icon: Edit, color: '#e6a23c', to: '/billing/bill' },
+  { label: '支付管理', icon: Money, color: '#9a66e8', to: '/payment/pay' },
   { label: '系统监控', icon: Monitor, color: '#909399', to: '/system' },
-  { label: '报警中心', icon: Warning, color: '#f56c6c', to: '/alarm' },
-  { label: '工单管理', icon: Operation, color: '#2ee6ca', to: '/workorder' }
+  { label: '报警中心', icon: Warning, color: '#f56c6c', to: '/ops/alarm' },
+  { label: '工单管理', icon: Operation, color: '#2ee6ca', to: '/ops/workorder' }
 ]
 
 async function loadAll() {

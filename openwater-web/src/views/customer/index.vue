@@ -363,7 +363,8 @@ import { fmtTime } from '@/utils/format'
 import { useUserStore } from '@/store/user'
 
 const userStore = useUserStore()
-const isAdmin = computed(() => userStore.userInfo?.roleKey === 'admin')
+// T1-R：quality 评审整改——profile 返回 roles[]（无 roleKey 单值字段），admin 判定改读 roles[]（与 MainLayout isAdmin 同口径）
+const isAdmin = computed(() => (userStore.userInfo?.roles || []).includes('admin'))
 const pageTab = ref('list')
 
 const query = reactive({ current: 1, size: 10, keyword: '', companyCode: '', status: undefined as number | undefined })

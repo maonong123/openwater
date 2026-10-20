@@ -79,7 +79,7 @@ async function onLogin() {
     try {
       await userStore.login({ username: form.username, password: form.password })
       ElMessage.success('登录成功')
-      router.push('/dashboard')
+      router.push('/report/dashboard') // T1-R：quality 评审整改——/dashboard 死链，登录后落驾驶舱（A6 全路径路由真值）
     } catch (e: any) {
       ElMessage.error(e?.message || '登录失败')
     } finally {

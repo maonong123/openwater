@@ -23,6 +23,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'asset/customer', name: 'Customer', component: () => import('@/views/customer/index.vue'), meta: { title: '客户档案', requiresAuth: true } },
       { path: 'metering/meter', name: 'Meter', component: () => import('@/views/meter/index.vue'), meta: { title: '抄表管理', requiresAuth: true } },
       { path: 'asset/meter', name: 'MeterInfo', component: () => import('@/views/meterinfo/index.vue'), meta: { title: '表务管理', requiresAuth: true } },
+      { path: 'asset/meter/changes', name: 'MeterChanges', component: () => import('@/views/meterinfo/index.vue'), meta: { title: '表务台账', requiresAuth: true } }, // T1-R：quality 评审整改——补表务台账子路由（/asset/meter/changes，复用 meterinfo 页）
       { path: 'ops/workorder', name: 'WorkOrder', component: () => import('@/views/workorder/index.vue'), meta: { title: '工单管理', requiresAuth: true } },
       { path: 'ops/inspection', name: 'Inspection', component: () => import('@/views/inspection/index.vue'), meta: { title: '巡检管理', requiresAuth: true } },
       { path: 'billing/bill', name: 'Billing', component: () => import('@/views/billing/index.vue'), meta: { title: '账单管理', requiresAuth: true } },
@@ -35,7 +36,9 @@ const routes: RouteRecordRaw[] = [
       { path: 'report/report', name: 'Report', component: () => import('@/views/report/index.vue'), meta: { title: '统计报表', requiresAuth: true } },
       { path: 'profile', name: 'Profile', component: () => import('@/views/profile/index.vue'), meta: { title: '个人信息', requiresAuth: true } }
     ]
-  }
+  },
+  // T1-R：quality 评审整改——兜底 catchAll：未建页面菜单项（role/menu/dept/dict/notice 等）点击回落驾驶舱，Phase ③ 债务
+  { path: '/:pathMatch(.*)*', redirect: '/report/dashboard' }
 ]
 
 const router = createRouter({

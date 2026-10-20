@@ -32,6 +32,8 @@ service.interceptors.response.use(
   (response) => {
     const res = response.data as ApiResult
     if (res.code === 401) {
+      // T1-R：quality 评审整改——业务 401 分支补 ElMessage 提示（与 HTTP 401 分支口径对称，原先仅静默跳登录）
+      ElMessage.error('登录已过期，请重新登录')
       removeToken()
       router.push('/login')
       return Promise.reject(new Error('登录已过期，请重新登录'))
@@ -59,5 +61,4 @@ service.interceptors.response.use(
 export function request<T = any>(config: AxiosRequestConfig): Promise<ApiResult<T>> {
   return service.request(config) as Promise<ApiResult<T>>
 }
-
-export default service
+// T1-R：quality 评审整改——默认导出砍除（grep 实证零消费方，业务一律具名 request；service 变量保留内部使用）

@@ -264,7 +264,8 @@ function openCreate() {
 async function handleExport() {
   exporting.value = true
   try {
-    await downloadGet('/api/inspection/inspection/export', {
+    // T1-R：quality 评审整改——旧 /api/inspection/inspection/export 死前缀，对齐 InspectionController @RequestMapping("/api/ops/inspection") 真值
+    await downloadGet('/api/ops/inspection/export', {
       inspectType: query.inspectType, status: query.status, keyword: query.keyword || undefined
     }, '巡检任务.xlsx')
   } finally {
