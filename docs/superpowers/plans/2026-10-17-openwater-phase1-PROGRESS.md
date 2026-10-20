@@ -805,3 +805,40 @@ xlsx 导出三件：inspections.xlsx 3889B / work-orders.xlsx 3956B / monthly-re
 - **G2（Gate 阻断·T6 功能 bug）**：NoticeController.delete/{id} 静默空转——MpBaseEntity.deleted 带 @TableLogic，MP 实体式 updateById 将逻辑删除字段排除出 SET 子句（WHERE 另自动追加 deleted=0），UPDATE 不改变 deleted；DB 实证维护公告 id=2112400301535068161 deleted=0 未变、latest 仍返回（冒烟 #8 红线 FAIL）。旧源 updateById 款在旧实体（无 @TableLogic）下成立，OpenWater 基类升级后语义静默改变。修复路径：delete 改 `noticeMapper.deleteById(id)`（@TableLogic 下即逻辑删除 UPDATE SET deleted=1）或 `UpdateWrapper.set("deleted",1)`，并补「删除后 latest 不再返」断言（NoticeControllerTest 现 3 测未覆盖该红线）。
 - 回收：openwater java **0 残留**（java_total=0）、8080 复检 **FREE**；boot.out×3/boot.err×3/token×3/xlsx×3/probe.out×若干临时产物均在 `%TEMP%\opencode\step5gate\`（仓库零残留）。
 - **Gate 结论：verify 244 全绿（新增 ops 34+report 11）+ 启动干净（0 命中/stderr 0 字节/17.7s 起）+ Flyway 恰 13 行全 success=1 + 冒烟 15 行中 **#1/#2/#5/#6/#7/#9/#10/#11/#12/#13/#15 共 11 行全过**、#3/#4/#8/#14 四行受 G1/G2 阻断（幂等红线与联动闭环以 job 路径/DB 只读等价取证达标）+ 启停验证两轮 D-O8 本质达成（500 信封形态偏离备案）+ V1~V13 迁移零改动 + 秘密零打印——**存在 G1（AlarmController 未落盘，plan 缺陷）与 G2（Notice 逻辑删除空转，T6 bug）两项 Gate 阻断缺陷，Step 5（module-ops+module-report）验收 FAIL**，待修复后重跑受影响冒烟行（#3/#4/#8/#13 alarm 面/#14）复核。**
+
+---
+
+## Phase ② Step 5 Gate 复判（T11，2026-10-20）
+
+**基线**：`d975e50`（T10 修复链 `4491bdc` G2 Notice deleteById → `d975e50` G1 AlarmController 补落盘；`git status --porcelain -- openwater-server` 空，旧仓 water-supply-platform 存量脏区零触碰）。G1/G2 修复内容核对：`4491bdc` NoticeController.delete 改 `noticeMapper.deleteById(id)`（@TableLogic 下生成 UPDATE … SET deleted=1）+NoticeControllerTest.deleteMarksNoticeDeleted 改 verify deleteById；`d975e50` AlarmController 139 行六端（/api/ops/alarm 下 page/stats/timeliness/export/scan/handle/{id}；@PreAuthorize 六码 ops:alarm:*（V13 种子逐字）；@OperLog(module="ops") 恰三写端 scan-alarm/handle-alarm/export-alarm，读三端零挂牌）+AlarmControllerTest 5 测。
+
+### verify 计数（2026-10-20 13:53~13:55）
+
+`mvn clean verify`（openwater-server 根）→ **BUILD SUCCESS** exit 0，Reactor 16 行全 SUCCESS，2:05 min；surefire 逐模块：common 33 / starter-web 9 / starter-security 20 / starter-data 3 / starter-cache 7 / module-system 28 / module-asset 25 / module-metering 30 / module-billing 20 / module-payment 24 / **module-ops 39**（AlarmControllerTest 5 + AlarmServiceImplTest 12 + BillOverdueServiceImplTest 2 + OpsRoleServiceImplTest 1 + RepairOrderServiceImplTest 10 + InspectionControllerTest 6 + NoticeControllerTest 3）/ **module-report 11**（Dashboard 6 + Report 5）/ starter-job/mq 与 server 0。**合计 249 全绿（0 Failures / 0 Errors）**，逐模块对齐复判任务书（T9 基线 244 + AlarmControllerTest 5）。
+
+### 启动实录（真实 JVM 直启）
+
+Docker daemon 运行中，deploy-mysql-1 **Up (healthy)**、deploy-redis-1 Up（`redis-cli ping`→**PONG**，本会话开场即活未触发 docker start）。verify 产物 `server/target/openwater-server-0.1.0-SNAPSHOT.jar`（90.7MB，13:55:25 repackage）直接启动零重打包；启动前 8080 复检 **FREE**；.env 4 键（MYSQL_USER/MYSQL_PASSWORD/MYSQL_ROOT_PASSWORD/REDIS_PORT）变量展开注入（进程内 **5 env keys present**，**零打印**）+MYSQL_HOST=127.0.0.1/MYSQL_DB=openwater/REDIS_PORT=16379+现场 RNG 生成 WATER_JWT_SECRET（**长度 64 校验通过，零回显零落盘**）；真实 JVM `D:\Program Files\Java\jdk-17\bin\java.exe` 直启（PID 31944，13:58:09，无 javapath shim 无双层）；Redis 16379 连接初始化正常、Hikari 连库正常；**boot.err 0 字节**；boot.out 扫描 FATAL / APPLICATION FAILED / generated security password **0 命中**；Flyway history 恰 **13 行全 success=1**（启后复核 COUNT 仍 13，**V12/V13 已应用零新 apply**）。
+
+- **偏离备案（启动日志形态）**：「Tomcat started on port 8080」行未在 60s 轮询窗内现身 boot.out——根因：Windows 重定向下 JVM stdout **全缓冲 4KB 块刷写**，本次为 validate-only 启动日志量不足 4KB 滞留缓冲（T9 首启 17.7s 可见系 apply 2 migrations 日志量大撑满缓冲所致）。启动完成以**等价证据链**实证：HTTP `POST /api/system/auth/login` → **200 code=200 userId=5001**（启动后即测）+8080 LISTEN 属主=PID 31944+boot.err 0 字节+违禁串 0 命中。建议后续 Gate 启动轮询改 HTTP 探针口径（Phase ③ runbook）。
+
+### 冒烟复跑受影响行（MySQL 取证统一 docker exec -e MYSQL_PWD 变量展开零打印；curl.exe）
+
+| # | 动作 | 结果 | 断言/证据摘录 |
+|---|---|---|---|
+| 3 | admin POST /api/ops/alarm/scan ×2 | 200+200 | scan1 `{METER_ANOMALY=0,IC_LOW_BALANCE=0,RECONCILE_DIFF=0,BILL_OVERDUE=0}` 新增=0；**连续第二次 scan 新增=0（uk_type_biz 幂等红线 HTTP 面实证**——存量 bizNo（BILL:BILL-URGE-DEMO-001/IC:CARD-GATE-001）全在案，两连 0 比任务书「第二次=0」更强）；t_alarm 恒 2 行 |
+| 4 | admin 三读端 | 200×3 | page total=**2**（IC_LOW_BALANCE status=0 + BILL_OVERDUE status=1，PageResult 形态 current/size/records 齐）；stats **total=1**+byType 四键（未处理仅 IC_LOW_BALANCE）；timeliness **200** 顶层 **5 键**（avgHandleHours=0.0/byLevel 3 行/handledCount=1/within24Rate=100.0/over48Pending=0）——任务书「六键」散文串写自 workorder timeliness，实际 5 键备案 |
+| G2 | notice save→latest→delete→latest | 200×4 | save id=**2112424989376229377**（title=复判删除测试，publisher=admin）→latest **4 行含新行**（deleted=0）→delete/{id} 200 data=true→**再 latest 3 行不含该行（逻辑删除生效红线达成**，T9 时 3 行仍返）+DB `SELECT deleted FROM t_notice WHERE id=…` → **deleted=1** |
+| 5' | handle-alarm action | 200 | 未处理行=IC_LOW_BALANCE id=2112400591562801154（无需再触发）→POST /api/ops/alarm/handle/{id}?remark=复判处理 → 200 返回 status=**1**/handler=**admin**/handleRemark=复判处理/handleTime 落库；DB 复核 status=**1**+handle_time=14:06:00+utf8mb4 回读 remark 正确（首查「?」系 client charset 显示） |
+| 13 | operator(5002) 403 负检查 | 403×3 | GET /api/ops/alarm/page → **HTTP 403「没有相关权限」**（真实 403 非 500，G1 修复后 spec 形态达成）；POST /api/ops/alarm/scan → **403**；GET /api/report/monthly → **403**；**BAD_WRITE=0**（t_bill 6 / t_alarm 2 / t_repair_order 3 / t_notice 4 前后零变化——notice save/delete 由 admin 执行不计 operator 脏写） |
+| 14 | oper_log 终态 | **13+1 全≥1** | module='ops' **13 action 全≥1**：create-workorder=2/dispatch-workorder=1/finish-workorder=2/export-workorder=1/create-inspection=2/finish-inspection=1/report-abnormal=1/inspect-export=1/save-notice=2/delete-notice=2/**scan-alarm=2（两次 HTTP scan 计入；operator 403 不计）/handle-alarm=1/export-alarm=1**；module='report' **monthly-export=1** |
+| — | export-alarm action | 200 | admin GET /api/ops/alarm/export → **HTTP 200**/**4021B**/**alarms.xlsx**（filename*=utf-8''）/**PK 头 50 4B 03 04** |
+| — | 回归锚（T10 零破坏确认） | 200×4 | workorder/page 200 total=3 / notice/latest 200 rows=3 / report/monthly 200 **rows=12**（2026-10 行 supply=500/sold=290/nrw=42 同 T9；summary totalSupply=500/totalSold=370/nrw=26/totalReceivable=1082/totalReceived=788/recovery=72.83 逐值一致）/ dashboard/stats 200 八键（六业务键+anomalyCount+**currentUserId=5001**） |
+
+- **执行注（取证口径）**：monthly 首查误读 data.items 记 rows=0，复核实为 `data.rows` 12 行**数据完好**——解析口径错位非回归，如实备案；operator 403 三端与 T9 同款不落 oper_log（方法体前异常）。
+
+### 收尾与备案
+
+- 回收：java 进程 **0 残留**（Win32_Process CommandLine 过滤 openwater-server jar 命中 1 进程即真实 JVM 直启单层，杀后 java_left=0）、8080 复检 **FREE**；boot.out/boot.err/token×2/xlsx/JSON 探针临时产物均在 `%TEMP%\opencode\step5gate2\`（仓库零残留）。
+- **补遗（复判口径备案）**：① export-alarm 无专属单测——与 workorder/inspection/monthly-export export 端同款归冒烟面覆盖（EasyExcel 写流 mocking 无断言价值，沿用既有先例）；② 计数备案：全仓 249 = 33+9+20+3+7+28+25+30+20+24+**39**+11（ops 39=34+AlarmControllerTest 5），T9 段「244/ops 34」为修复前基线快照不改史；③ alarm timeliness 顶层 5 键 vs 任务书「六键」散文滞后（workorder timeliness 六键口径串写），代码真值以 AlarmServiceImpl.timeliness() 为准；④ V1~V13 迁移零改动、framework/旧仓零触碰、秘密零打印。
+- **Gate 复判结论：verify 249 全绿（ops 39）+ 启动干净（boot.err 0 字节/违禁串 0 命中/HTTP 200 等价实证/Flyway 13 行零新 apply）+ 受影响冒烟行全数达成（#3 幂等红线 HTTP 面、#4 三读端、G2 逻辑删除红线 HTTP+DB 双证、handle-alarm、#13 真实 403+BAD_WRITE=0、export-alarm、#14 oper_log 13 action 全≥1）+ 回归锚四连 200 零破坏——G1/G2 修复验收通过，Step 5（module-ops+module-report）Gate 复判 PASS。**
