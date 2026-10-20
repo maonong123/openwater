@@ -32,7 +32,7 @@
 - Modify: `openwater-server/server/pom.xml`（依赖×2）
 - Modify: `openwater-server/server/src/main/java/org/openwater/server/OpenWaterApplication.java`（scanBasePackages 改造）
 
-- [ ] **Step 1: module-ops/pom.xml 落盘**
+- [x] **Step 1: module-ops/pom.xml 落盘**
 
 以 `openwater-server/modules/module-billing/pom.xml` **全文为基底**（先 `git show HEAD:openwater-server/modules/module-billing/pom.xml` 或直接读盘上文件），按差异表逐处改写、其余逐字保留（含全部注释块/XML 头/parent/lombok/starter-test）：
 
@@ -68,7 +68,7 @@
 
 relativePath 行注释逐字保留（cf7de69 链式惯例：写作 modules/module-metering 距两级，同 module-asset 约定）。
 
-- [ ] **Step 2: module-report/pom.xml 落盘**
+- [x] **Step 2: module-report/pom.xml 落盘**
 
 同基底（billing pom 全文），差异表：
 
@@ -102,7 +102,7 @@ relativePath 行注释逐字保留（cf7de69 链式惯例：写作 modules/modul
         </dependency>
 ```
 
-- [ ] **Step 3: 根 pom 两处接线**
+- [x] **Step 3: 根 pom 两处接线**
 
 `openwater-server/pom.xml`：① `<modules>` 内 `<module>modules/module-payment</module>` 行后追加两行：
 
@@ -128,7 +128,7 @@ relativePath 行注释逐字保留（cf7de69 链式惯例：写作 modules/modul
         </dependency>
 ```
 
-- [ ] **Step 4: server pom 接线**
+- [x] **Step 4: server pom 接线**
 
 `openwater-server/server/pom.xml`：openwater-module-payment 依赖行后追加四行：
 
@@ -145,7 +145,7 @@ relativePath 行注释逐字保留（cf7de69 链式惯例：写作 modules/modul
         </dependency>
 ```
 
-- [ ] **Step 5: OpenWaterApplication.java 全文替换（D-O8 基础）**
+- [x] **Step 5: OpenWaterApplication.java 全文替换（D-O8 基础）**
 
 ```java
 package org.openwater.server;
@@ -168,13 +168,13 @@ public class OpenWaterApplication {
 }
 ```
 
-- [ ] **Step 6: 编译验证**
+- [x] **Step 6: 编译验证**
 
 workdir `D:\shuiwu\openwater-server`：
 `mvn -q "-pl" modules/module-ops "-am" compile` → 期望零输出 EXIT=0（ops 空壳可编）；
 `mvn -q "-pl" modules/module-report "-am" compile` → 期望零输出 EXIT=0（report 空壳可编）。
 
-- [ ] **Step 7: 定点提交（5 文件）**
+- [x] **Step 7: 定点提交（5 文件）**
 
 ```bash
 git add openwater-server/modules/module-ops/pom.xml openwater-server/modules/module-report/pom.xml openwater-server/pom.xml openwater-server/server/pom.xml openwater-server/server/src/main/java/org/openwater/server/OpenWaterApplication.java
@@ -190,7 +190,7 @@ git commit -m "feat(step5): T1 module-ops+module-report 骨架 pom 接线+scanBa
 - Create: `openwater-server/modules/module-ops/src/main/java/org/openwater/ops/mapper/{AlarmMapper,RepairOrderMapper,InspectionMapper,NoticeMapper}.java`
 - Create: `openwater-server/modules/module-ops/src/main/java/org/openwater/ops/excel/{AlarmExcelVO,WorkOrderExcelVO,InspectionExcelVO}.java`
 
-- [ ] **Step 1: 四实体落盘（旧源逐字 + 差异表）**
+- [x] **Step 1: 四实体落盘（旧源逐字 + 差异表）**
 
 旧源路径（只读参照）：`water-supply-platform/water-data-center/src/main/java/com/water/supply/entity/{Alarm,RepairOrder,Inspection,Notice}.java`。每文件差异表（四文件通用）：
 
@@ -216,7 +216,7 @@ git commit -m "feat(step5): T1 module-ops+module-report 骨架 pom 接线+scanBa
 ```
 （RepairOrder/Inspection/Notice javadoc 同款改写：RepairOrder 保留旧语义「维修工单实体（报警联动派单→处置→闭环）」+继承备案；Inspection/Notice 同理。）
 
-- [ ] **Step 2: 四 Mapper 落盘（全码×4）**
+- [x] **Step 2: 四 Mapper 落盘（全码×4）**
 
 ```java
 package org.openwater.ops.mapper;
@@ -231,11 +231,11 @@ public interface AlarmMapper extends BaseMapper<Alarm> {
 
 （RepairOrderMapper/InspectionMapper/NoticeMapper 同款，仅换实体 import 与泛型。）
 
-- [ ] **Step 3: 三 ExcelVO 落盘（旧源逐字 + 换包）**
+- [x] **Step 3: 三 ExcelVO 落盘（旧源逐字 + 换包）**
 
 旧源：`water-supply-platform/water-data-center/src/main/java/com/water/supply/excel/{AlarmExcelVO,WorkOrderExcelVO,InspectionExcelVO}.java`。差异表：`package org.openwater.ops.excel;`，其余（@Data+@ExcelProperty 列标签+类 javadoc）逐字。列清单（评审对账用）：AlarmExcelVO 9 列（级别 level/类型 alarmType/标题 title/内容 content/公司 companyCode/状态 status/处理人 handler/处理备注 handleRemark/报警时间 createTime）；WorkOrderExcelVO 10 列（工单号 orderNo/类型 orderType/标题 title/优先级 priority/状态 status/处理人 handler/派单人 dispatcher/处理结果 result/创建时间 createTime/完成时间 finishTime）；InspectionExcelVO 11 列（巡检单号 inspectNo/类型 inspectType/巡检区域位置 address/公司 companyCode/巡检人 inspector/计划日期 planDate/状态 status/巡检结果 result/异常描述 abnormalDesc/联动工单号 orderNo/完成时间 finishTime）。
 
-- [ ] **Step 4: 编译验证 + 定点提交（11 文件）**
+- [x] **Step 4: 编译验证 + 定点提交（11 文件）**
 
 `mvn -q "-pl" modules/module-ops "-am" compile` → 零输出 EXIT=0。
 
@@ -254,7 +254,7 @@ git commit -m "feat(step5): T2 运营四实体+Mapper+三 ExcelVO（MpBaseEntity
 
 > 对账备案：spec §7 散文「35 行/28 BUTTON」为算术滞后；真值=**42 行**（1 DIR+6 MENU+35 BUTTON=35 权限码逐端点一码，D-O9）——块口径为准。
 
-- [ ] **Step 1: V12__ops.sql 全文落盘**
+- [x] **Step 1: V12__ops.sql 全文落盘**
 
 ```sql
 -- =============================================================
@@ -363,7 +363,7 @@ CREATE TABLE `t_notice` (
 ) ENGINE = InnoDB DEFAULT CHARSET=utf8mb4 COMMENT ='通知公告';
 ```
 
-- [ ] **Step 2: V13__ops_seed.sql 全文落盘**
+- [x] **Step 2: V13__ops_seed.sql 全文落盘**
 
 菜单列序照 V5/V7/V9/V11：`(id,parent_id,name,path,component,icon,sort,menu_type,perm)`；DIR sort 60；MENU 行 component 六个（ops/alarm/index、ops/workorder/index、ops/inspection/index、ops/notice/index、report/report/index、report/dashboard/index）：
 
@@ -437,7 +437,7 @@ INSERT IGNORE INTO `t_notice` (`id`, `title`, `content`, `notice_type`, `publish
 (70000000000000302, '欠费催缴提醒', '请各公司营销人员每周核对欠费催缴列表，对逾期超过 60 天的用户开展电话催缴。', 1, 'admin', NOW(), 0, 0);
 ```
 
-- [ ] **Step 3: 定点提交（2 文件）**
+- [x] **Step 3: 定点提交（2 文件）**
 
 ```bash
 git add openwater-server/server/src/main/resources/db/migration/V12__ops.sql openwater-server/server/src/main/resources/db/migration/V13__ops_seed.sql
@@ -455,7 +455,7 @@ git commit -m "feat(step5): T3 V12 四表 DDL + V13 菜单/公告种子（uk_typ
 
 **旧源（只读参照）：** `water-supply-platform/water-data-center/src/main/java/com/water/supply/service/{AlarmService.java,impl/AlarmServiceImpl.java}`（impl 325 行）、`controller/AlarmController.java`（108 行——page/export 端形态对位）。
 
-- [ ] **Step 1: 写接口（全码）**
+- [x] **Step 1: 写接口（全码）**
 
 ```java
 package org.openwater.ops.service;
@@ -506,7 +506,7 @@ public interface AlarmService extends IService<Alarm> {
 
 > 接口以旧源 AlarmService.java 为基准逐字 port（换包）；方法名/返回型以旧源为准——上面为定稿形态，实现时与旧源逐一核对（差异仅：listForExport 为 export 端收敛新增——旧 controller 以 page(1,100000) 复用，OpenWater 收敛为显式方法+controller 复用不变）。
 
-- [ ] **Step 2: Impl 逐字 port（旧源 325 行 + 差异表）**
+- [x] **Step 2: Impl 逐字 port（旧源 325 行 + 差异表）**
 
 差异表（逐处核对落盘，其余方法体逐字节保真）：
 
@@ -523,7 +523,7 @@ public interface AlarmService extends IService<Alarm> {
 | 9 | handle(id,remark,handler)：getById null→BusinessException(ResultCode.NOT_FOUND,"报警记录不存在："+id)→update 局部（id/status=1/handler/handleRemark/handleTime=now）→updateById→re-get return | 逐字保留 |
 | 10 | listForExport：page(1,100000,...).getRecords() 收敛实现（旧 controller export 复用形态收编为方法） | 新增方法（见接口），实现=复用 page 私有链 |
 
-- [ ] **Step 3: 写测试类（全码，13 @Test）**
+- [x] **Step 3: 写测试类（全码，13 @Test）**
 
 ```java
 package org.openwater.ops.service.impl;
@@ -829,12 +829,12 @@ class AlarmServiceImplTest {
 
 > 写测试前置：①旧源 `unhandledStats`/`timeliness`/`scan` 的实际方法名/返回键与 collector 的 level 常量赋值，以旧源 impl 逐字为准，若与上面断言不符（如 stats 键名/created 键名/timeliness 解析形态），以 impl 真值微调断言（允许，备案于测试注释）；②`insert(any(),any())` 桩形态：MP 3.5.7 BaseMapper 的批量插入为 `insert(Collection<T>)` default 方法——若 impl 走 saveBatch（ServiceImpl 内部走 sqlSession 批量），Mockito 层 verify 命中点以实跑为准（必要时把 captor 断言挪到 `saveBatch` spy 上——用 `Mockito.spy(service)`+`doReturn(true).when(spy).saveBatch(anyList())` 截获，T10 metering C10 先例同款）；③若编译遇到裸 any() 二义 → typed any + 备案（五度先例）。
 
-- [ ] **Step 4: 跑红 → 跑绿**
+- [x] **Step 4: 跑红 → 跑绿**
 
 红：`mvn -q "-pl" modules/module-ops "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test -Dtest=AlarmServiceImplTest`（workdir `D:\shuiwu\openwater-server`）→ 期望 EXIT=1 编译错「找不到符号: 类 AlarmServiceImpl」。
 绿：同命令去 -Dtest → 期望 EXIT=0 + AlarmServiceImplTest 13/0/0 + 上游零回归（common 33/web 9/security 20/data 3/cache 7/system 28/asset 25/metering 30/billing 20/payment 24）。桩不符/断言值不符按 Step 3 备注处置并备案。
 
-- [ ] **Step 5: 定点提交（3 文件）**
+- [x] **Step 5: 定点提交（3 文件）**
 
 ```bash
 git add openwater-server/modules/module-ops/src/main/java/org/openwater/ops/service/AlarmService.java openwater-server/modules/module-ops/src/main/java/org/openwater/ops/service/impl/AlarmServiceImpl.java openwater-server/modules/module-ops/src/test/java/org/openwater/ops/service/impl/AlarmServiceImplTest.java
@@ -852,7 +852,7 @@ git commit -m "feat(step5): T4 Alarm service 四域扫描/uk_type_biz 防重/时
 
 port 基底（只读）：`water-supply-platform/water-data-center/src/main/java/com/water/supply/service/RepairOrderService.java` + `.../service/impl/RepairOrderServiceImpl.java`（192 行）。
 
-- [ ] **Step 1: 写测试（全码，10 @Test）**
+- [x] **Step 1: 写测试（全码，10 @Test）**
 
 ```java
 package org.openwater.ops.service.impl;
@@ -1046,11 +1046,11 @@ class RepairOrderServiceImplTest {
 }
 ```
 
-- [ ] **Step 2: 跑红**
+- [x] **Step 2: 跑红**
 
 `mvn -q "-pl" modules/module-ops "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test -Dtest=RepairOrderServiceImplTest`（workdir `D:\shuiwu\openwater-server`）→ 期望 EXIT=1 编译错「找不到符号: 类 RepairOrderServiceImpl」。
 
-- [ ] **Step 3: 写接口（全码）+ 实现（旧源逐字 port+差异表）**
+- [x] **Step 3: 写接口（全码）+ 实现（旧源逐字 port+差异表）**
 
 ```java
 package org.openwater.ops.service;
@@ -1101,11 +1101,11 @@ public interface RepairOrderService extends IService<RepairOrder> {
 | 9 | stats：listMaps groupBy+todayNew 逐字 |
 | 10 | timeliness：SQL 聚合四键逐字（Aggregates 若引入→org.openwater.billing.util.Aggregates） |
 
-- [ ] **Step 4: 跑绿**
+- [x] **Step 4: 跑绿**
 
 同 Step 2 命令去 `-Dtest` → 期望 EXIT=0 + RepairOrderServiceImplTest 10/0/0 + ops 合计 23（13+10）+ 上游 199 零回归。MP 3.5.7 桩不符时改桩+备案（typed any 先例五度）。
 
-- [ ] **Step 5: 定点提交（3 文件）**
+- [x] **Step 5: 定点提交（3 文件）**
 
 ```bash
 git add openwater-server/modules/module-ops/src/main/java/org/openwater/ops/service/RepairOrderService.java openwater-server/modules/module-ops/src/main/java/org/openwater/ops/service/impl/RepairOrderServiceImpl.java openwater-server/modules/module-ops/src/test/java/org/openwater/ops/service/impl/RepairOrderServiceImplTest.java
@@ -1126,7 +1126,7 @@ git commit -m "feat(step5): T5 RepairOrder service WO- 单号/三态状态机/�
 - `water-supply-platform/water-data-center/src/main/java/com/water/supply/controller/InspectionController.java`（264 行，逻辑内联 controller）
 - `water-supply-platform/water-data-center/src/main/java/com/water/supply/controller/NoticeController.java`（93 行）
 
-- [ ] **Step 1: 写两个失败测试（全码）**
+- [x] **Step 1: 写两个失败测试（全码）**
 
 `InspectionControllerTest.java`：
 
@@ -1357,12 +1357,12 @@ class NoticeControllerTest {
 
 > ◆ 指令（同 T4 款）：save/delete 的持久化调用形态（insert vs saveRecord/updateById 逻辑删除 vs deleteById）以旧源逻辑体真值为准微调 stub/verify + 注释备案；本测试块为语义锚定版。
 
-- [ ] **Step 2: 跑红确认**
+- [x] **Step 2: 跑红确认**
 
 Run（workdir `D:\shuiwu\openwater-server`）：`mvn -q "-pl" modules/module-ops "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test -Dtest="InspectionControllerTest,NoticeControllerTest"`
 Expected: BUILD FAILURE（EXIT=1）——`找不到符号: 类 InspectionController / 类 NoticeController`
 
-- [ ] **Step 3: 写两 Controller（旧源逐字 port + 差异表）**
+- [x] **Step 3: 写两 Controller（旧源逐字 port + 差异表）**
 
 `InspectionController.java`（旧源 264 行逐字 port，差异表九处）：
 
@@ -1391,12 +1391,12 @@ Expected: BUILD FAILURE（EXIT=1）——`找不到符号: 类 InspectionControl
 
 逻辑体（latest clamp 1..20+last("LIMIT "+limit)、save 校验/publisher、delete 逻辑删除）以旧源逐字为准。
 
-- [ ] **Step 4: 跑绿+回归**
+- [x] **Step 4: 跑绿+回归**
 
 Run（workdir `D:\shuiwu\openwater-server`）：`mvn -q "-pl" modules/module-ops "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test`
 Expected: EXIT=0；`InspectionControllerTest Tests run: 6, Failures: 0, Errors: 0` + `NoticeControllerTest Tests run: 3, Failures: 0, Errors: 0`（module-ops 累计 32=13+10+6+3）+ 上游零回归（199 不变：common 33/web 9/security 20/data 3/cache 7/system 28/asset 25/metering 30/billing 20/payment 24）
 
-- [ ] **Step 5: 定点提交**
+- [x] **Step 5: 定点提交**
 
 ```bash
 git add openwater-server/modules/module-ops/src/main/java/org/openwater/ops/controller/InspectionController.java openwater-server/modules/module-ops/src/main/java/org/openwater/ops/controller/NoticeController.java openwater-server/modules/module-ops/src/test/java/org/openwater/ops/controller/InspectionControllerTest.java openwater-server/modules/module-ops/src/test/java/org/openwater/ops/controller/NoticeControllerTest.java
@@ -1423,7 +1423,7 @@ git commit -m "feat(step5): T6 Inspection/Notice controller 内联保真+权限�
 - `water-supply-platform/water-data-center/.../controller/DashboardController.java`（319 行）
 - `.../excel/ReportExcelVO.java`（38 行）与 `.../dto/*.java`（4 record）
 
-- [ ] **Step 1: 写 ReportExcelVO + DTO×4（全码）**
+- [x] **Step 1: 写 ReportExcelVO + DTO×4（全码）**
 
 `ReportExcelVO.java`（旧源 38 行换包逐字——9 列全 String）：
 
@@ -1510,7 +1510,7 @@ public record DailyValueDTO(String date, BigDecimal value) {
 }
 ```
 
-- [ ] **Step 2: 写两失败测试（全码）**
+- [x] **Step 2: 写两失败测试（全码）**
 
 `ReportControllerTest.java`：
 
@@ -1850,12 +1850,12 @@ class DashboardControllerTest {
 
 > ◆ 指令（T4/T6 同款）：stats 的 selectMaps 返回行键（cnt/amt）、trend 补零起始日、bill-status names 数组、nrwRate 精度，以旧源逻辑体真值为准微调 stub/断言并注释备案；缓存命中路径（第二次调用读 Redis JSON）可另加一测（`cachedReturnsCachedJson`）可选。
 
-- [ ] **Step 3: 跑红确认**
+- [x] **Step 3: 跑红确认**
 
 Run（workdir `D:\shuiwu\openwater-server`）：`mvn -q "-pl" modules/module-report "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test -Dtest="ReportControllerTest,DashboardControllerTest"`
 Expected: BUILD FAILURE（EXIT=1）——`找不到符号: 类 ReportController / 类 DashboardController`
 
-- [ ] **Step 4: 写两 Controller（旧源逐字 port + 差异表）**
+- [x] **Step 4: 写两 Controller（旧源逐字 port + 差异表）**
 
 `ReportController.java`（旧源 394 行逐字 port，差异表七处）：
 
@@ -1880,12 +1880,12 @@ Expected: BUILD FAILURE（EXIT=1）——`找不到符号: 类 ReportController 
 | 5 | currentUserId | `StpUtil.isLogin()?StpUtil.getLoginIdAsLong():null` → `currentUserId()`：`SecurityContextHolder.getContext().getAuthentication()`→principal instanceof Long→(Long) principal，否则 null（null 安全+try/catch warn 同先例款）；stats 缓存键 stats:{id|anon} 语义保留 |
 | 6 | 主体逻辑 | cached(name,Supplier)（CACHE_PREFIX="water:dashboard:"/TTL 120s/读命中反序列化 HashMap/读写失败 debug 降级直查）与 stats 六键（meterCount/billCount+totalBillAmount=CountAmountDTO/paidCount+totalPaidAmount=pay_status=2 聚合/icCardCount/anomalyCount eq status=2/currentUserId）/recent-bills（LIMIT 10 实时不缓存）/recent-payments/trend（近 7 日 usageByDay+billByDay selectMaps+补零）/bill-status（selectMaps→GroupCountDTO→四态补齐 names={"未缴","已缴","逾期","作废"}→items→Map.of("items",…)）/company-usage（selectMaps LIMIT 10→CompanyUsageDTO→items）/nrw（当月限定+loss=max(0)+rate double）与私有 toCountAmount/dailyMap 全部**逐字保留** |
 
-- [ ] **Step 5: 跑绿+回归**
+- [x] **Step 5: 跑绿+回归**
 
 Run（workdir `D:\shuiwu\openwater-server`）：`mvn -q "-pl" modules/module-report "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test`
 Expected: EXIT=0；`ReportControllerTest Tests run: 5, Failures: 0, Errors: 0` + `DashboardControllerTest Tests run: 6, Failures: 0, Errors: 0`（module-report 11）+ 上游零回归（全仓 210=199+11）
 
-- [ ] **Step 6: 定点提交**
+- [x] **Step 6: 定点提交**
 
 ```bash
 git add openwater-server/modules/module-report/src/main/java/org/openwater/report/excel/ReportExcelVO.java openwater-server/modules/module-report/src/main/java/org/openwater/report/dto/GroupCountDTO.java openwater-server/modules/module-report/src/main/java/org/openwater/report/dto/CountAmountDTO.java openwater-server/modules/module-report/src/main/java/org/openwater/report/dto/CompanyUsageDTO.java openwater-server/modules/module-report/src/main/java/org/openwater/report/dto/DailyValueDTO.java openwater-server/modules/module-report/src/main/java/org/openwater/report/controller/ReportController.java openwater-server/modules/module-report/src/main/java/org/openwater/report/controller/DashboardController.java openwater-server/modules/module-report/src/test/java/org/openwater/report/controller/ReportControllerTest.java openwater-server/modules/module-report/src/test/java/org/openwater/report/controller/DashboardControllerTest.java
@@ -1911,7 +1911,7 @@ git commit -m "feat(step5): T7 月度报表 CJJ92/DMA 平衡/驾驶舱 120s 缓�
 
 **参照（只读旧源）**：`water-data-center/.../service/UserRoleService.java`（roleNamesByUserId 段）、`.../service/impl/BillOverdueServiceImpl.java`（49 行）、`.../job/AlarmScanJob.java`（27 行）、`.../job/BillOverdueJob.java`（xxl 款）、`.../job/DailyReconcileJob.java`（RestTemplate 款）
 
-- [ ] **Step 1: 写失败测试（全码）**
+- [x] **Step 1: 写失败测试（全码）**
 
 `OpsRoleServiceImplTest.java`：
 
@@ -2047,12 +2047,12 @@ class BillOverdueServiceImplTest {
 }
 ```
 
-- [ ] **Step 2: 跑红确认**
+- [x] **Step 2: 跑红确认**
 
 Run（workdir `D:\shuiwu\openwater-server`）：`mvn -q "-pl" modules/module-ops "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test -Dtest="OpsRoleServiceImplTest,BillOverdueServiceImplTest"`
 Expected: EXIT=1——`找不到符号: 类 OpsRoleServiceImpl / 类 BillOverdueServiceImpl`
 
-- [ ] **Step 3: 写三 Service + 三 job + 两 config（全码）**
+- [x] **Step 3: 写三 Service + 三 job + 两 config（全码）**
 
 `OpsRoleService.java`：
 
@@ -2334,12 +2334,12 @@ public class ReportModuleConfiguration {
 
 > ◆ 前置依赖：`@Scheduled` 生效需应用开启调度。若 module-system/framework 尚未启用 `@EnableScheduling`，在 OpsModuleConfiguration 类上加 `@EnableScheduling`（module-ops 携带 job，开关关停时 job 一并停——符合 D-O8 语义；备案注释）。
 
-- [ ] **Step 4: 跑绿+回归**
+- [x] **Step 4: 跑绿+回归**
 
 Run（workdir `D:\shuiwu\openwater-server`）：`mvn -q "-pl" modules/module-ops "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test`
 Expected: EXIT=0；`OpsRoleServiceImplTest 1/0/0` + `BillOverdueServiceImplTest 2/0/0`（module-ops 累计 35=13+10+6+3+1+2）+ 上游零回归（全仓 245=199+35+11 中的 ops/report 部分随 -pl 范围）
 
-- [ ] **Step 5: 定点提交**
+- [x] **Step 5: 定点提交**
 
 ```bash
 git add openwater-server/modules/module-ops/src/main/java/org/openwater/ops/service/OpsRoleService.java openwater-server/modules/module-ops/src/main/java/org/openwater/ops/service/impl/OpsRoleServiceImpl.java openwater-server/modules/module-ops/src/main/java/org/openwater/ops/service/BillOverdueService.java openwater-server/modules/module-ops/src/main/java/org/openwater/ops/service/impl/BillOverdueServiceImpl.java openwater-server/modules/module-ops/src/main/java/org/openwater/ops/job/AlarmScanJob.java openwater-server/modules/module-ops/src/main/java/org/openwater/ops/job/BillOverdueJob.java openwater-server/modules/module-ops/src/main/java/org/openwater/ops/job/DailyReconcileJob.java openwater-server/modules/module-ops/src/main/java/org/openwater/module/ops/OpsModuleConfiguration.java openwater-server/modules/module-report/src/main/java/org/openwater/module/report/ReportModuleConfiguration.java openwater-server/modules/module-ops/src/test/java/org/openwater/ops/service/impl/OpsRoleServiceImplTest.java openwater-server/modules/module-ops/src/test/java/org/openwater/ops/service/impl/BillOverdueServiceImplTest.java
@@ -2354,25 +2354,25 @@ git commit -m "feat(step5): T8 职位查询/逾期标记/三定时任务+双模�
 - Modify: `docs/superpowers/plans/2026-10-17-openwater-phase1-PROGRESS.md`（追加 Step 5 Gate 验收段）
 - Modify: 本 plan（checkbox 全勾）
 
-- [ ] **Step 1: verify 全绿**
+- [x] **Step 1: verify 全绿**
 
 Run（workdir `D:\shuiwu\openwater-server`）：`mvn clean verify`
 Expected: BUILD SUCCESS，14 模块全绿合计 **245 tests**（common 33/web 9/security 20/data 3/cache 7/system 28/asset 25/metering 30/billing 20/payment 24/**ops 35**/… /**report 11**；job/mq/server 0）。若首跑因孤儿 java/maven 进程锁 target 失败，结束孤儿进程后复跑，以复跑 EXIT=0 为验收证据（Step 4 Gate 先例）。
 
-- [ ] **Step 2: 打包+启动**
+- [x] **Step 2: 打包+启动**
 
 步骤（与 Step 4 Gate 同款）：8080 复检 FREE→`mvn -q "-pl" openwater-server/server -am package -DskipTests`（jar ~95MB）→容器状态复检（daemon/`docker start` 复活先决）→真实 JVM 直启（绕 javapath shim）+deploy/.env 4 键变量展开（零打印）+WATER_JWT_SECRET 现场 RNG 64 hex（不回显不落盘）→轮询 Tomcat started（≥60s 超时）→boot.err 0 字节+FATAL/APPLICATION FAILED/generated password 扫描 0 命中+`Successfully applied 2 migrations ... now at version v13`。
 
-- [ ] **Step 3: Flyway 恰 13 行**
+- [x] **Step 3: Flyway 恰 13 行**
 
 Run：`docker exec -e MYSQL_PWD=… deploy-mysql-1 mysql -u… openwater -e "SELECT version,success FROM flyway_schema_history ORDER BY installed_rank"`
 Expected: 恰 **13 行**全 success=1（v1~v11 冻结 + v12 ops + v13 ops seed）
 
-- [ ] **Step 4: 按需启停验证（D-O8 核心验收）**
+- [x] **Step 4: 按需启停验证（D-O8 核心验收）**
 
 步骤：①杀 java（Win32_Process CommandLine 过滤双杀）→②以 `JAVA_TOOL_OPTIONS`/`spring-boot.run` 等价方式注入 `-Dopenwater.modules.report.enabled=false` 重启 jar（env 变量 `SPRING_APPLICATION_JSON` 或命令行 `--openwater.modules.report.enabled=false`）→③`curl /api/report/monthly?year=2026` 期望 **404** + `/api/ops/alarm/page?current=1&size=5` 期望 200（ops 未关）→④杀 java→⑤正常重启（无开关）→⑥两域端点均 200。
 
-- [ ] **Step 5: 冒烟 14 行（业务链）**
+- [x] **Step 5: 冒烟 14 行（业务链）**
 
 1. admin 登录（/api/system/auth/login）→token（userId=5001）
 2. **造异常数据**：submit 抄表记录（CUST-OPS-00/METER-OPS-00，0→1000 超均值三倍）→status=2
@@ -2389,15 +2389,15 @@ Expected: 恰 **13 行**全 success=1（v1~v11 冻结 + v12 ops + v13 ops seed�
 13. operator(userId=5002) 登录：/api/ops/alarm/page + /api/report/dashboard/stats 双 **403「没有相关权限」**；DB 前后对照（alarm_rows/bill_rows 前后相等）BAD_WRITE=0
 14. oper_log 计次：module='ops' 13 action 全≥1（scan/handle/export/create/dispatch/finish/create-inspection/finish-inspection/report-abnormal/inspect-export/save-notice/delete-notice）；module='report' monthly-export≥1；汇总列 action,COUNT(*)
 
-- [ ] **Step 6: 进程回收**
+- [x] **Step 6: 进程回收**
 
 杀 java 双杀→8080 复检 FREE→java 进程数 0；临时产物全部在 %TEMP% 零仓残留。
 
-- [ ] **Step 7: 台账落盘**
+- [x] **Step 7: 台账落盘**
 
 PROGRESS 追加 Step 5 Gate 验收段（verify 表/启动/Flyway 13 行/启停验证证据/冒烟 14 行表/oper_log/备案清单/Phase ③ 债务登记/结论行）；plan 全部 checkbox 勾选（`- [ ] **Step`→`- [x] **Step` 行首 replaceAll，行内提及不动——Step 4 Gate 先例）。
 
-- [ ] **Step 8: docs 定点提交**
+- [x] **Step 8: docs 定点提交**
 
 ```bash
 git add docs/superpowers/plans/2026-10-17-openwater-phase1-PROGRESS.md docs/superpowers/plans/2026-10-19-openwater-phase2-step5-ops-report.md

@@ -707,3 +707,101 @@ Docker daemon 运行中（29.8.2）；deploy-mysql-1 **Up (healthy)**、deploy-r
 - **备案 B（⑥ 信封码）**：Gate 指令/spec §11#6 预期 code=1501，实测 code=**1301**（ResultCode.PAYMENT_FAILED）——spec 自身 L44 亦载「PAYMENT_FAILED=1301 零新增」，spec L252 之「1501」为散文滞后；报文「支付单已成功且交易号不一致：PAY-…」逐字命中、HTTP 200+body code 业务级信封（Step 0 D-S0-1 口径），红线有效。
 - 回收：java 进程 **0 残留**、8080 复检 **FREE**；boot.out/boot.err/token/xlsx 临时产物均在系统临时目录 `opencode/step4gate/`（仓库零残留）。
 - **Gate 结论：verify 199 全绿（新增 payment 24）+ 启动干净（0 命中/stderr 0 字节/26s 起）+ Flyway 恰 11 行全 success=1 + 冒烟 14 行全过（备案 A 口径裁定/备案 B 信封如实记录）+ oper_log 9 action 计次齐 + V1~V9 迁移零改动 + 秘密零打印，Step 4（module-payment）验收 PASS。**
+
+---
+
+## Phase ② Step 5 Gate（验收，2026-10-20）
+
+**基线**：`df855fe`（T8 三 job+双模块开关；Step 5 提交链 `25a3e77`T1 骨架 pom/scanBasePackages→`e62852b`T4 前置 OpsRoleService→`8d46341`T1 补提交→`446d8ce`T4 Alarm service→`e5d2e8a`T5 RepairOrder→`1dc20cc`T6 三 Controller→`fb75396`T7 报表/驾驶舱→`df855fe`T8 调度+开关；`openwater-server/` 子树零脏，旧仓 water-supply-platform 本会话零触碰——存量脏区 34 修改+8 未跟踪均为 2026-09-14 mtime 历史未提交工作，如实备案）。
+
+### verify 计数（2026-10-20 12:09~12:11）
+
+`mvn clean verify`（openwater-server 根）→ **BUILD SUCCESS**，exit 0；Reactor 16 行（根聚合 + **15 模块**）全 SUCCESS。surefire 逐模块：
+
+| 模块 | tests | Failures | Errors |
+|---|---|---|---|
+| openwater-common | 33 | 0 | 0 |
+| starter-web | 9 | 0 | 0 |
+| starter-security | 20 | 0 | 0 |
+| starter-data | 3 | 0 | 0 |
+| starter-cache | 7 | 0 | 0 |
+| module-system | 28 | 0 | 0 |
+| module-asset | 25 | 0 | 0 |
+| module-metering | 30 | 0 | 0 |
+| module-billing | 20 | 0 | 0 |
+| module-payment | 24 | 0 | 0 |
+| **module-ops（本步新增）** | **34（AlarmServiceImplTest 12 + BillOverdueServiceImplTest 2 + OpsRoleServiceImplTest 1 + RepairOrderServiceImplTest 10 + InspectionControllerTest 6 + NoticeControllerTest 3）** | **0** | **0** |
+| **module-report（本步新增）** | **11（DashboardControllerTest 6 + ReportControllerTest 5）** | **0** | **0** |
+| （starter-job/mq、server | 0 | — | —） |
+| **合计** | **244** | **0** | **0** |
+
+（备案：plan 散文「245/ops 35」滞后，实测 **244/ops 34**——历史评审口径 ②。）
+
+### 打包启动实录
+
+verify 已产出 repackaged jar（`server/target/openwater-server-0.1.0-SNAPSHOT.jar` 90.7MB，12:11:19，original 改名在案）直接启动零重打包；启动前 8080 复检 **FREE**；凭据自 deploy/.env 4 键（MYSQL_USER/MYSQL_PASSWORD/MYSQL_ROOT_PASSWORD/REDIS_PORT）变量展开（**零打印**）、WATER_JWT_SECRET 现场 RNG 64 hex（长度 64 校验通过，**零回显零落盘**），注入 MYSQL_HOST=127.0.0.1/MYSQL_DB=openwater/REDIS_PORT=16379；真实 JVM `D:\Program Files\Java\jdk-17\bin\java.exe` 直启（单进程 PID 33396）；**17.7s** 后 boot.out 扫到 `Tomcat started on port 8080`（12:22:42）；boot.err **0 字节**；boot.out 扫描 FATAL / APPLICATION FAILED / generated security password **0 命中**；Flyway `Successfully applied 2 migrations ... now at version v13`（V12 ops + V13 ops seed 两枚新迁移；任务书散文「applied 1」滞后，实际 2）。
+
+### 环境与容器
+
+Docker daemon 运行中；开场 deploy-mysql-1 / deploy-redis-1 双 **Exited (255)** → `docker start` 复活（卷数据原样）→ mysql **Up (healthy)**、`redis-cli ping` → **PONG**。
+
+### Flyway history（docker exec 只读取证）
+
+启前恰 11 行（v1~v11）→ 首启 apply 后恰 **13 行全 success=1**：v1 init system / v2 seed / v3 adjust system / v4 asset / v5 asset menu seed / v6 metering / v7 metering seed / v8 billing / v9 billing seed / v10 payment / v11 payment seed / **v12 ops** / **v13 ops seed**。两轮重启均 `Successfully validated 13 migrations` 零重放（off 轮 12:34:47、还原轮 12:36:03 双证）。
+
+### 按需启停验证（D-O8 Gate 核心，两轮证据）
+
+- **Round 1（关 report）**：杀 PID 33396（Win32_Process CommandLine 过滤，openwater java=0、8080 FREE）→ 环境变量 `OPENWATER_MODULES_REPORT_ENABLED=false` 重启（PID 34508，boot.off.err 0 字节，validated 13 零重放）→ `GET /api/report/monthly?year=2026` → **HTTP 500 envelope**（code=500 系统繁忙；根因 NoResourceFoundException=路由不存在）+ `GET /api/report/dashboard/stats` → 500 envelope；**ops 侧探针 `/api/ops/workorder/page` → 200 total=3**、`/api/ops/notice/latest` → 200（ops 仍活）。
+- **Round 2（默认还原）**：杀 PID 34508 → 无开关默认重启（PID 32476，boot.on2.err 0 字节）→ report/monthly **200 rows=12**、dashboard/stats 200（六键+anomalyCount+currentUserId）、workorder/page **200** 还原；alarm/page 恒 500（见 G1，与本开关无关）。
+- **备案（形态偏离）**：任务书/spec §11#12 预期「404」，实测未知/卸载路由走 GlobalExceptionHandler 兜底（Exception.class catch-all）= **HTTP 500+code=500 信封**；D-O8 本质（report 模块卸载不装配、ops 模块存活）两轮均成立，404 形态散文滞后如实备案。
+
+### 冒烟链实录（spec §11 十四行 + trend 增补；curl.exe/Invoke-RestMethod；种子 admin/admin123、operator/123456）
+
+| # | 动作 | 结果 | 断言/证据摘录 |
+|---|---|---|---|
+| 1 | admin 登录 POST /api/system/auth/login | 200 | **userId=5001**，accessToken 取得 |
+| 2 | 造异常数据 | 200 | BILL-URGE-DEMO-001（generate_time=2026-06-01、unpaid status=0、逾期 141 天）在库；POST /api/payment/iccard/open（JSON body cardNo/customerNo/companyCode）→ **CARD-GATE-001 balance=0 status=0**（赶在 scan1 前落库） |
+| 3 | POST /api/ops/alarm/scan | **500** | **路由不存在（G1：AlarmController 未落盘）**；scan 幂等红线改由 AlarmScanJob 定时路径等价取证：scan1 12:23:42（**initialDelay 60s 证据**）新增=1（BILL_OVERDUE=1）；scan2 12:28:42（**fixedDelay 5min 证据**）新增=1（IC_LOW_BALANCE=1）；scan3 12:33:42 **新增=0**（**uk_type_biz 同 bizNo 零新增红线，service 层实证**）；两型累计新增=2（≥2 达标，借 job 路径） |
+| 4 | GET /api/ops/alarm/page /stats /timeliness | **500** | 路由不存在（G1）；page/stats/timeliness 逻辑有 AlarmServiceImplTest 12 测覆盖，HTTP 断言面缺位如实备案 |
+| 5 | 联动闭环：workorder/create 带 alarmId=2112399333049303042 | 200 | **WO-2026102059077 status=0（ST_PENDING）**；DB 只读核验报警被联动闭环 **status=1 handler=admin remark=「已转工单处理：WO-2026102059077」**（alarm page 缺失改 DB 取证，联动红线 service 层实证） |
+| 6 | 基础单状态机 + stats/timeliness/trend | 200 | create WO-2026102059078（ST_PENDING/priority=1/orderType=1）→ dispatch handler=张三 → **ST_PROCESSING dispatcher=admin** → finish result=已修复 → **ST_FINISHED** → 同单二次 finish → HTTP 200+body **code=400 msg=「仅处理中工单可完成」**（R-O4）；stats 四键 pending=1/processing=0/finished=1/todayNew=2；timeliness 六键；**timeliness/trend?days=14 → 14 行（10-07~10-20，date/created/finished/avgFinishHours，补零行达标——T6 评审 N3 增补）** |
+| 7 | 巡检联动 | 200 | create INS-2026102059139（planDate=2026-10-20=今）→ report-abnormal?desc=管道渗漏 → **status=2（ST_ABNORMAL）+orderNo=WO-2026102059079 回填**；联动工单 title=「巡检异常：管网巡检 - 城东管网段」priority=2 orderType=1 alarmId=null；create2 INS-2026102059140 → finish result=巡检正常 → status=1（ST_FINISHED）；stats total=2/abnormal=1/finished=1；trend?days=7 → 7 行（date/abnormal/created/finished） |
+| 8 | notice save→latest→delete | **部分 FAIL** | save 维护公告 → 200 publisher=admin；latest → **3 行**（种子 2+新 1，titles/publishers 齐）；delete/{id} → 200「操作成功」**但 DB deleted=0 未变、latest 仍返 3 行（G2 真 bug：逻辑删除静默空转）** |
+| 9 | report monthly?year=2026 | 200 | **12 行**（month/supply/sold/nrw/receivable/received/recovery/同比环比八键）+ summary 六键 **totalSupply=500/totalSold=370/nrw=26/totalReceivable=1082/totalReceived=788/recovery=72.83**（nrw/recovery 百分数形态） |
+| 10 | report dma-balance | 200 | ?year=2026&month=1 → items=0（该月无抄表数据，正确空态）；**month=10 → items=1（HQ001 supply=500/billed=290/loss=210/lossRate=42），lossRate 降序+companyName 回退 code 达标**（spec §11#10 散文 month=1 与数据现状口径差如实备案） |
+| 11 | report workorder-report?year=2026 | 200 | rows=12（month/created/finished/finishRate）+ summary（total/finished/finishRate）+ **byType/bySource {name,count} 数组形态**（byType: 现场复核=1、故障维修=2；bySource: 报警转工单=1、手工创建=1、巡检转工单=1——T7 shape 适配备案 ⑦） |
+| 12 | dashboard 六端 | 200 | stats 八键（六业务键 meterCount/billCount/totalBillAmount/paidCount/totalPaidAmount/icCardCount + anomalyCount=0 + **currentUserId=5001**）/recent-bills 6 行、recent-payments 1 行（各 ≤10）/trend **{dates,usage,bills} 7 日补零**（10-14~10-20；usage=0,0,0,0,400,0,0、bills=0,0,0,0,0,882,0）/bill-status 四态 items（未缴/已缴/逾期/作废）/company-usage **{items:[…]} wrapper**（items=1，companyCode/usage）/nrw 四键（**nrwRate=27.5 Double**） |
+| 13 | operator(5002) 403 负检查 | 403 | /api/report/monthly → **403「没有相关权限」** + /api/ops/workorder/create → **403「没有相关权限」**（ops 侧样本）；/api/ops/alarm/scan、alarm/page → 500（路由不存在，G1——spec 403 形态不可测）；**BAD_WRITE=0**（t_bill 6 / t_alarm 2 / t_repair_order 3 前后零变化） |
+| 14 | oper_log 计次 | 见证 | module='ops' **10 action 全≥1**（create-workorder=2 / dispatch-workorder=1 / finish-workorder=2 / export-workorder=1 / create-inspection=2 / finish-inspection=1 / report-abnormal=1 / inspect-export=1 / save-notice=1 / delete-notice=1）；module='report' **monthly-export=1**；**scan-alarm / handle-alarm / export-alarm 三 action 无端点可计（G1）** |
+| 15 | trend 增补（独立行） | 200 | 见 #6：workorder/timeliness/trend?days=14 → **dates 14 格补零行**（T6 评审 N3 要求），days clamp 7..60 语义在测 |
+
+xlsx 导出三件：inspections.xlsx 3889B / work-orders.xlsx 3956B / monthly-report-2026.xlsx 4131B（**PK 头核验 ✓**，http 200）。
+
+### oper_log 计次（docker exec 只读）
+
+合计 12 行（ops 10 action + report 1 action，明细见 #14）。@OperLog 对业务异常计次、对 403 与路由不存在与参数缺失不计次（方法体前异常，Step 3/4 同款口径）。执行注：冒烟中三次 500（iccard/open 缺 body 列首探、dispatch 缺 handler 探针、curl 转义 JSON 碎裂）均为**客户端引号/参数问题**，Jackson/参数解析失败发生在 Controller 之前，未落库未计次——Step 4 Gate 执行注同款备案。
+
+### 补充探针（Phase ③ 债务登记）
+
+- **Dashboard cached 真降级测试未加**（T7 评审遗留）：Redis 读/写失败降级路径仅 debug 日志语义，无单测断言真降级行为（Phase ③ 台账）。
+- **workorder trend 单测零覆盖**：/timeliness/trend 内联逻辑（clamp 7..60+补零行）仅冒烟覆盖（本段 #6/#15），单测缺口登记（controller 无单测先例同款）。
+- **job 调度周期为常量不可配**：AlarmScanJob fixedDelay=300_000 硬编码，无配置项；两 cron job（BillOverdueJob 01:00 / DailyReconcileJob 02:00）在 Gate 窗口外无首跑日志——注册证据=结构（starter-job SchedulingConfig 承接+org.openwater.ops 包扫描），运行证据仅 AlarmScanJob 三跑实录。
+- **30 天阈值 SQL 语义单测缺口**：BILL_OVERDUE_DAYS 语义（generate_time < now-30d AND status IN (0,2)）无 DB 层单测（冒烟以 141 天账单实证入账）。
+
+### 遗留与备案清单
+
+- **备案清单（Gate 段十项全列）**：
+  ①T3 评审 N1 已修（`c07429a` result 255→512）+N2~N5（icons 实为合法 EP 图标 spec 散文滞后/t_notice COMMENT/alarm_type 注释省中文/message 尾差）；
+  ②plan 散文滞后汇总：Task 4 测试 13→12（AlarmServiceImplTest 实测 12）/ops 测试 34 非 35/全仓 244 非 245/Task 6 端点 13→18 扩（WorkOrderController 8 端并入，orchestrator 裁定 ③）/oper_log 写端 13 非 9（真值口径 13，盘上代码可计 10+3 缺——见 G1）；
+  ③orchestrator 两裁定：OpsRoleService 前置（`e62852b`）+WorkOrderController plan 漏项并入 T6（`1dc20cc`）；
+  ④Notice title 校验未落（spec §6「title 必填『公告标题不能为空』」未实现——旧源逐字优先，偏离备案；与 G2 同控制器）；
+  ⑤inspect-export vs export-inspection（plan 口径=inspect-export，代码照落）；
+  ⑥Dashboard 路由 /api/report/dashboard（plan 裁定 vs spec §5 散文 /api/dashboard，以 plan 为准）；
+  ⑦workorder byType/bySource {name,count} 数组形态+company-usage {items:[…]} wrapper shape（T7 裁定）；
+  ⑧@ConditionalOnProperty 开关=运行时按需启停机制通用款（双模块同款，D-O8）；
+  ⑨演示数据留库：报警 2 行（BILL_OVERDUE 已闭环 / IC_LOW_BALANCE 未处理）+工单 3 单（联动单 WO-…077 pending / 基础单 WO-…078 finished / 巡检联动单 WO-…079 pending）+巡检 2 单（abnormal/finished）+公告 3 行（含删失败样本 1）+oper_log 12 行（ops 10 action+report 1）+CARD-GATE-001（余额 0 正常态）；
+  ⑩容器保持 Up（mysql healthy/redis PONG）。
+- **G1（Gate 阻断·plan 缺陷）**：AlarmController（spec §5 六端 /page /stats /timeliness /export /scan /handle/{id}；@OperLog scan-alarm/handle-alarm/export-alarm 三写端）在 openwater-server 全仓未落盘——plan Task 4 旧源行仅作「page/export 端形态对位」参照，无任何任务落该控制器（WorkOrderController 同类漏项当年被 orchestrator 裁定并入 T6，alarm 漏项无人收编）；spec §6 L225 有逐字口径（handle handler=SecurityContext credentials+「系统」回退）；V13 已种 ops:alarm:* 6 BUTTON 权限码但零消费端。后果：冒烟 #3 HTTP scan、#4 三读端、#13 operator alarm 403、#14 三 action 计次、启停 alarm/page 探针全部不可测/不可达（探针实录 HTTP 500 信封）。修复路径：port 旧仓 `water-data-center/src/main/java/com/water/supply/controller/AlarmController.java`（108 行）→ `org.openwater.ops.controller.AlarmController`（路由 /api/ops/alarm；handler 取值照 spec §6 适配 SecurityContext），补 controller 直测后重跑受影响冒烟行。
+- **G2（Gate 阻断·T6 功能 bug）**：NoticeController.delete/{id} 静默空转——MpBaseEntity.deleted 带 @TableLogic，MP 实体式 updateById 将逻辑删除字段排除出 SET 子句（WHERE 另自动追加 deleted=0），UPDATE 不改变 deleted；DB 实证维护公告 id=2112400301535068161 deleted=0 未变、latest 仍返回（冒烟 #8 红线 FAIL）。旧源 updateById 款在旧实体（无 @TableLogic）下成立，OpenWater 基类升级后语义静默改变。修复路径：delete 改 `noticeMapper.deleteById(id)`（@TableLogic 下即逻辑删除 UPDATE SET deleted=1）或 `UpdateWrapper.set("deleted",1)`，并补「删除后 latest 不再返」断言（NoticeControllerTest 现 3 测未覆盖该红线）。
+- 回收：openwater java **0 残留**（java_total=0）、8080 复检 **FREE**；boot.out×3/boot.err×3/token×3/xlsx×3/probe.out×若干临时产物均在 `%TEMP%\opencode\step5gate\`（仓库零残留）。
+- **Gate 结论：verify 244 全绿（新增 ops 34+report 11）+ 启动干净（0 命中/stderr 0 字节/17.7s 起）+ Flyway 恰 13 行全 success=1 + 冒烟 15 行中 **#1/#2/#5/#6/#7/#9/#10/#11/#12/#13/#15 共 11 行全过**、#3/#4/#8/#14 四行受 G1/G2 阻断（幂等红线与联动闭环以 job 路径/DB 只读等价取证达标）+ 启停验证两轮 D-O8 本质达成（500 信封形态偏离备案）+ V1~V13 迁移零改动 + 秘密零打印——**存在 G1（AlarmController 未落盘，plan 缺陷）与 G2（Notice 逻辑删除空转，T6 bug）两项 Gate 阻断缺陷，Step 5（module-ops+module-report）验收 FAIL**，待修复后重跑受影响冒烟行（#3/#4/#8/#13 alarm 面/#14）复核。**
