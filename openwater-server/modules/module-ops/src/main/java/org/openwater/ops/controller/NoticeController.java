@@ -34,7 +34,8 @@ import java.util.List;
  * spec §6 SysUserMapper 显名链按 plan 差异表#3/#6 砍除备案）/currentUsername 改
  * currentOperator()（SecurityContext credentials+「系统」回退，asset 先例同款三行款）/
  * 逻辑体逐字（latest clamp 1..20+last LIMIT、save setId(null)+deleted(0)+publisher、
- * delete updateById 逻辑删除）。
+ * delete deleteById 逻辑删除——T10 G2：旧 updateById 实体式更新被 @TableLogic 排除致空转，
+ * 修正备案见 delete 方法行内注释）。
  */
 @Slf4j
 @RestController
@@ -71,10 +72,10 @@ public class NoticeController {
     @OperLog(module = "ops", action = "delete-notice")
     @PostMapping("/delete/{id}")
     public Result<Boolean> delete(@PathVariable("id") Long id) {
-        Notice update = new Notice();
-        update.setId(id);
-        update.setDeleted(1);
-        noticeMapper.updateById(update);
+        // T10 G2 修复备案：旧实体式 updateById(new Notice(){id;deleted=1})——MpBaseEntity.deleted
+        // 带 @TableLogic，MP 将逻辑字段排除出 SET 子句致 UPDATE 空转（DB deleted 仍 0、latest 仍返回）；
+        // deleteById 在 @TableLogic 下即生成 UPDATE ... SET deleted=1 的逻辑删除。
+        noticeMapper.deleteById(id);
         return Result.success(true);
     }
 
