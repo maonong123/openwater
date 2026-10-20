@@ -1,0 +1,74 @@
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import MainLayout from '@/layouts/MainLayout.vue'
+import { getToken, getUser } from '@/auth'
+
+// A6：静态路由 path 全路径化（对齐 V2~V13 菜单 path 真值）；meta.roles 页面级控制保留（守卫读 roles[]）
+const routes: RouteRecordRaw[] = [
+  {
+    path: '/login',
+    name: 'Login',
+    component: () => import('@/views/login/index.vue'),
+    meta: { title: '登录', requiresAuth: false }
+  },
+  {
+    path: '/',
+    component: MainLayout,
+    redirect: '/report/dashboard',
+    children: [
+      { path: 'report/dashboard', name: 'Dashboard', component: () => import('@/views/dashboard/index.vue'), meta: { title: '驾驶舱', requiresAuth: true } },
+      { path: 'workbench', name: 'Workbench', component: () => import('@/views/workbench/index.vue'), meta: { title: '工作台', requiresAuth: true } },
+      { path: 'ops/alarm', name: 'Alarm', component: () => import('@/views/alarm/index.vue'), meta: { title: '报警中心', requiresAuth: true } },
+      { path: 'metering/price-tier', name: 'Price', component: () => import('@/views/price/index.vue'), meta: { title: '水价管理', requiresAuth: true } },
+      { path: 'system/user', name: 'User', component: () => import('@/views/user/index.vue'), meta: { title: '用户管理', requiresAuth: true, roles: ['admin'] } },
+      { path: 'asset/customer', name: 'Customer', component: () => import('@/views/customer/index.vue'), meta: { title: '客户档案', requiresAuth: true } },
+      { path: 'metering/meter', name: 'Meter', component: () => import('@/views/meter/index.vue'), meta: { title: '抄表管理', requiresAuth: true } },
+      { path: 'asset/meter', name: 'MeterInfo', component: () => import('@/views/meterinfo/index.vue'), meta: { title: '表务管理', requiresAuth: true } },
+      { path: 'ops/workorder', name: 'WorkOrder', component: () => import('@/views/workorder/index.vue'), meta: { title: '工单管理', requiresAuth: true } },
+      { path: 'ops/inspection', name: 'Inspection', component: () => import('@/views/inspection/index.vue'), meta: { title: '巡检管理', requiresAuth: true } },
+      { path: 'billing/bill', name: 'Billing', component: () => import('@/views/billing/index.vue'), meta: { title: '账单管理', requiresAuth: true } },
+      { path: 'billing/urge', name: 'Urge', component: () => import('@/views/urge/index.vue'), meta: { title: '欠费催缴', requiresAuth: true } },
+      { path: 'payment/pay', name: 'Payment', component: () => import('@/views/payment/index.vue'), meta: { title: '支付管理', requiresAuth: true } },
+      { path: 'payment/iccard', name: 'IcCard', component: () => import('@/views/iccard/index.vue'), meta: { title: 'IC卡管理', requiresAuth: true } },
+      { path: 'payment/reconcile', name: 'Reconcile', component: () => import('@/views/reconcile/index.vue'), meta: { title: '对账管理', requiresAuth: true } },
+      { path: 'system/log', name: 'Log', component: () => import('@/views/log/index.vue'), meta: { title: '操作日志', requiresAuth: true } },
+      { path: 'system', name: 'System', component: () => import('@/views/system/index.vue'), meta: { title: '系统监控', requiresAuth: true, roles: ['admin'] } },
+      { path: 'report/report', name: 'Report', component: () => import('@/views/report/index.vue'), meta: { title: '统计报表', requiresAuth: true } },
+      { path: 'profile', name: 'Profile', component: () => import('@/views/profile/index.vue'), meta: { title: '个人信息', requiresAuth: true } }
+    ]
+  }
+]
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes
+})
+
+router.beforeEach((to, from, next) => {
+  const token = getToken()
+  if (to.meta.requiresAuth !== false && !token) {
+    next('/login')
+  } else if (to.path === '/login' && token) {
+    next('/report/dashboard')
+  } else {
+    // 页面级角色控制：meta.roles 声明的路由仅指定角色可入（roles 来自 profile）
+    const roles = (to.meta.roles as string[] | undefined) || []
+    if (roles.length > 0) {
+      // 备案（A6）：plan 块直读 localStorage.getItem('user') 与 auth.ts 存储键 'water_user' 不符
+      //（键恒空→admin 恒被弹回 dashboard），最小修正为复用 auth.getUser()（USER_KEY 同源）。
+      const user = getUser() || {}
+      const mine: string[] = user.roles || []
+      if (!roles.some((r: string) => mine.includes(r))) {
+        next('/report/dashboard')
+        return
+      }
+    }
+    next()
+  }
+})
+
+router.afterEach((to) => {
+  const title = to.meta.title as string | undefined
+  document.title = title ? `${title} - OpenWater · 智慧水务开源平台` : 'OpenWater · 智慧水务开源平台'
+})
+
+export default router

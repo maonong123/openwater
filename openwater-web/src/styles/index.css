@@ -1,0 +1,95 @@
+/* ============================================================
+   水务数据资源整合平台 - 全局设计系统
+   参照主流 Vue3 admin 模板（soybean/pure-admin/RuoYi）与
+   智慧水务平台视觉惯例定制：水务蓝主色 + 深蓝灰侧边栏 +
+   浅灰画布 + 8px 圆角软阴影卡片。
+   ============================================================ */
+
+:root {
+  /* 主题色（水务蓝）及派生色阶 */
+  --el-color-primary: #1684fc;
+  --el-color-primary-light-3: #46a1fd;
+  --el-color-primary-light-5: #8ac2fd;
+  --el-color-primary-light-7: #bcd6fe;
+  --el-color-primary-light-8: #d8e8fe;
+  --el-color-primary-light-9: #ecf4fe;
+  --el-color-primary-dark-2: #1269ca;
+
+  /* 圆角体系 */
+  --el-border-radius-base: 6px;
+  --el-border-radius-small: 4px;
+  --el-border-radius-round: 20px;
+
+  /* 语义变量 */
+  --water-page-bg: #f5f7fa;
+  --water-sidebar-bg: #1d2b3a;
+  --water-sidebar-text: #a3b1c2;
+  --water-header-height: 56px;
+  --water-card-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
+}
+
+* { box-sizing: border-box; }
+
+html, body, #app {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  background-color: var(--water-page-bg);
+  color: #303133;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- 卡片：统一 8px 圆角 + 软阴影 + 去边框 ---------- */
+.el-card {
+  border: none;
+  border-radius: 8px;
+  box-shadow: var(--water-card-shadow) !important;
+}
+.el-card__header {
+  border-bottom: 1px solid #f0f2f5;
+  padding: 14px 20px;
+}
+
+/* ---------- 表格：表头底色 + 行 hover + 圆角 ---------- */
+.el-table {
+  --el-table-header-bg-color: #f5f7fa;
+  --el-table-header-text-color: #606266;
+  --el-table-row-hover-bg-color: #ecf5ff;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.el-table th.el-table__cell {
+  font-weight: 600;
+}
+.el-table .el-table__cell { padding: 10px 0; }
+
+/* ---------- 分页 ---------- */
+.el-pagination { justify-content: flex-end; }
+
+/* ---------- 弹窗 / 抽屉圆角 ---------- */
+.el-dialog { border-radius: 10px; }
+.el-drawer { border-radius: 10px 0 0 0; }
+
+/* ---------- 细滚动条 ---------- */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: #c0c8d2; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #a3b1c2; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- 路由切换过渡 ---------- */
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.fade-slide-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
