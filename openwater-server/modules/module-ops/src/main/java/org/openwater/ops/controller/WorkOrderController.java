@@ -13,9 +13,7 @@ import org.openwater.system.log.OperLog;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.util.StringUtils;
+import org.openwater.web.context.CurrentUser;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -104,7 +102,7 @@ public class WorkOrderController {
     @PostMapping("/create")
     public Result<RepairOrder> create(@RequestBody RepairOrder order) {
         // 备案（spec §6）：旧传 null 占位——SecurityContext credentials+「系统」回退修正
-        return Result.success(repairOrderService.create(order, currentOperator()));
+        return Result.success(repairOrderService.create(order, CurrentUser.usernameOr("系统"))); // B1-1 收敛 CurrentUser 单源
     }
 
     @PreAuthorize("@ss.hasPermi('ops:workorder:dispatch')")
@@ -113,7 +111,7 @@ public class WorkOrderController {
     public Result<RepairOrder> dispatch(@PathVariable("id") Long id,
                                         @RequestParam("handler") String handler) {
         // 备案（spec §6 dispatch 传值同款）：旧传 null dispatcher（impl 落「系统」）——credentials 修正
-        return Result.success(repairOrderService.dispatch(id, handler, currentOperator()));
+        return Result.success(repairOrderService.dispatch(id, handler, CurrentUser.usernameOr("系统"))); // B1-1 收敛 CurrentUser 单源
     }
 
     @PreAuthorize("@ss.hasPermi('ops:workorder:finish')")
@@ -187,18 +185,5 @@ public class WorkOrderController {
             rows.add(row);
         }
         return Result.success(rows);
-    }
-
-    /**
-     * 当前操作者 username：principal=userId / credentials=username（AuthController#profile
-     * 同款读取，spec §1）；取不到回退「系统」（create/dispatch 传值备案，asset 先例同款三行款）。
-     */
-    private String currentOperator() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || auth.getCredentials() == null) {
-            return "系统";
-        }
-        String username = String.valueOf(auth.getCredentials());
-        return StringUtils.hasText(username) ? username : "系统";
     }
 }

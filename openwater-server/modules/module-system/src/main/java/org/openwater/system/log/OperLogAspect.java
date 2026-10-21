@@ -9,7 +9,7 @@ import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.openwater.mq.EventPublisher;
 import org.openwater.system.log.event.OperLogEvent;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.openwater.web.context.CurrentUser;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -77,16 +77,10 @@ public class OperLogAspect {
         if (operLog == null) return; // 与旧 saveLog 的 null 防御同构（绑字失效兜底）
         Method method = ((MethodSignature) pjp.getSignature()).getMethod();
 
-        Long userId = null;
-        String username = ANONYMOUS_USERNAME;
-        var auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.getPrincipal() instanceof Long id) {
-            userId = id;
-            Object credentials = auth.getCredentials();
-            if (credentials != null) {
-                username = credentials.toString();
-            }
-        }
+        // B1-1 收敛 CurrentUser 单源（契约 principal=Long/credentials=username，filter 组装同源；
+        // @OperLog 端点全部 authenticated，匿名 token 不可达——旧 principal instanceof 守卫随之收口）
+        Long userId = CurrentUser.userId();
+        String username = CurrentUser.usernameOr(ANONYMOUS_USERNAME);
 
         eventPublisher.publish(new OperLogEvent(
                 operLog.module(),

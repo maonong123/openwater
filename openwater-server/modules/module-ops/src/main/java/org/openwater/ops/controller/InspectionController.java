@@ -15,12 +15,11 @@ import org.openwater.ops.excel.InspectionExcelVO;
 import org.openwater.ops.mapper.InspectionMapper;
 import org.openwater.ops.service.RepairOrderService;
 import org.openwater.system.log.OperLog;
+import org.openwater.web.context.CurrentUser;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -51,7 +50,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * （ops:inspection:page|create|finish|report-abnormal|stats|trend|export）+@OperLog 四写端
  * （create-inspection/finish-inspection/report-abnormal/inspect-export——export action 取
  * plan Task 6 口径，spec §5 作 export-inspection，备案）/路由 /api/ops/inspection/operator
- * 改 private currentOperator()（SecurityContext credentials+「系统」回退，asset
+ * 改调 CurrentUser.usernameOr（SecurityContext credentials+「系统」回退，asset
  * MeterInfoServiceImpl 同款三行款；旧 @RequestHeader X-User-Name 删除备案）/page 返回
  * {@code Result<PageResult<Inspection>>}（PageResult.of 收敛）/create 调用点 currentOperator：
  * body inspector 空时回填 credentials（块锚定 saved.getInspector()=="admin"；旧源信任 body
@@ -111,7 +110,7 @@ public class InspectionController {
         // 备案（差异#5 create 调用点 currentOperator）：旧源信任 body 传入 inspector——
         // 空时以 SecurityContext credentials 回填（块锚定 saved.getInspector()=="admin"），body 有值保旧语义
         if (!StringUtils.hasText(inspection.getInspector())) {
-            inspection.setInspector(currentOperator());
+            inspection.setInspector(CurrentUser.usernameOr("系统")); // B1-1 收敛 CurrentUser 单源
         }
         inspectionMapper.insert(inspection);
         log.info("巡检任务创建: {}", inspection.getInspectNo());
@@ -149,7 +148,7 @@ public class InspectionController {
         order.setTitle("巡检异常：" + typeText(inspection.getInspectType()) + " - " + inspection.getAddress());
         order.setDescription(desc);
         order.setCompanyCode(inspection.getCompanyCode());
-        RepairOrder created = repairOrderService.create(order, currentOperator());
+        RepairOrder created = repairOrderService.create(order, CurrentUser.usernameOr("系统")); // B1-1 收敛 CurrentUser 单源
 
         Inspection update = new Inspection();
         update.setId(id);
@@ -278,18 +277,5 @@ public class InspectionController {
     private static String typeText(Integer t) {
         if (t == null) return "巡检";
         return t == 2 ? "表井巡检" : t == 3 ? "大表核查" : "管网巡检";
-    }
-
-    /**
-     * 当前操作者 username：principal=userId / credentials=username（AuthController#profile
-     * 同款读取，spec §1）；取不到回退「系统」（差异#5，IcCardServiceImpl/asset 先例同款三行款）。
-     */
-    private String currentOperator() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || auth.getCredentials() == null) {
-            return "系统";
-        }
-        String username = String.valueOf(auth.getCredentials());
-        return StringUtils.hasText(username) ? username : "系统";
     }
 }

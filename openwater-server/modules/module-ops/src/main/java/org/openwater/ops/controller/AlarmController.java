@@ -8,12 +8,10 @@ import org.openwater.ops.entity.Alarm;
 import org.openwater.ops.excel.AlarmExcelVO;
 import org.openwater.ops.service.AlarmService;
 import org.openwater.system.log.OperLog;
+import org.openwater.web.context.CurrentUser;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,7 +38,7 @@ import java.util.Map;
  * export-alarm，spec §5 矩阵注写 3；读三端 page/stats/timeliness 零挂牌）；
  * ③page 返回 {@code Result<Page<Alarm>>}→{@code Result<PageResult<Alarm>>}
  * （PageResult.of 收敛，WorkOrderController/Billing 先例同款）；
- * ④handle 的 @RequestHeader X-User-Name 不迁——currentOperator() 取 SecurityContext
+ * ④handle 的 @RequestHeader X-User-Name 不迁——CurrentUser.usernameOr 取 SecurityContext
  * credentials+「系统」回退（D-O6/spec §6 备案，三行款）；
  * ⑤export 行源 alarmService.page(1,100000)→listForExport()（plan Task 4 差异表
  * 「listForExport 收敛新增」接口定稿形态，9 列循环逐字保留）；
@@ -121,19 +119,6 @@ public class AlarmController {
     public Result<Alarm> handle(@PathVariable("id") Long id,
                                 @RequestParam(name = "remark", required = false) String remark) {
         // 差异④：旧 @RequestHeader X-User-Name 不迁——credentials+「系统」回退（spec §6 备案）
-        return Result.success(alarmService.handle(id, remark, currentOperator()));
-    }
-
-    /**
-     * 当前操作者 username：principal=userId / credentials=username（AuthController#profile
-     * 同款读取，spec §1）；取不到回退「系统」（差异④，WorkOrderController 先例同款三行款）。
-     */
-    private String currentOperator() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || auth.getCredentials() == null) {
-            return "系统";
-        }
-        String username = String.valueOf(auth.getCredentials());
-        return StringUtils.hasText(username) ? username : "系统";
+        return Result.success(alarmService.handle(id, remark, CurrentUser.usernameOr("系统"))); // B1-1 收敛 CurrentUser 单源
     }
 }

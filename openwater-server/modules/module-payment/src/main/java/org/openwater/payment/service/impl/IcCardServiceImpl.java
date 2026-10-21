@@ -12,8 +12,7 @@ import org.openwater.payment.mapper.IcCardTransMapper;
 import org.openwater.payment.service.IcCardService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.openwater.web.context.CurrentUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -145,26 +144,9 @@ public class IcCardServiceImpl extends ServiceImpl<IcCardMapper, IcCard> impleme
         trans.setAmount(amount);
         trans.setBalanceBefore(balanceBefore);
         trans.setBalanceAfter(balanceAfter);
-        trans.setOperatorName(currentOperator());
+        trans.setOperatorName(CurrentUser.usernameOr("系统")); // B1-1 收敛 CurrentUser 单源
         trans.setRemark(remark);
         icCardTransMapper.insert(trans);
-    }
-
-    /**
-     * 获取当前操作人：取 SecurityContext 登录名（credentials=username），取不到用"系统"
-     * （D-P4 备案：旧网关 X-User-Name 透传的模块单体替代，asset operator 取值先例同款）
-     */
-    private String currentOperator() {
-        String operator = null;
-        try {
-            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-            if (auth != null && auth.getCredentials() != null) {
-                operator = String.valueOf(auth.getCredentials());
-            }
-        } catch (Exception e) {
-            log.warn("获取当前操作人失败: {}", e.getMessage());
-        }
-        return (operator == null || operator.isBlank()) ? "系统" : operator;
     }
 
     @Override

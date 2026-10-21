@@ -36,6 +36,11 @@ public class OperLogListener {
         row.setIp(event.ip());
         row.setCostMs(event.costMs());
         row.setSuccess(event.success());
-        operLogMapper.insert(row);
+        try {
+            operLogMapper.insert(row);
+        } catch (Exception e) {
+            // B1-2：oper_log best-effort 降级（I-2 债务）——写失败仅告警不污染业务主流程
+            log.warn("oper_log 写入失败（best-effort 降级）module={} action={}", row.getModule(), row.getAction(), e);
+        }
     }
 }

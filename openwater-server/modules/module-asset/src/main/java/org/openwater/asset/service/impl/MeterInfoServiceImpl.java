@@ -15,7 +15,7 @@ import org.openwater.asset.service.MeterInfoService;
 import org.openwater.common.exception.BusinessException;
 import org.openwater.common.result.PageResult;
 import org.openwater.common.result.ResultCode;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.openwater.web.context.CurrentUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -196,7 +196,7 @@ public class MeterInfoServiceImpl implements MeterInfoService {
 
         // 操作人：旧 X-User-Name header 参 → SecurityContext username（空回退"系统"保旧文案）；
         // 旧 setDeleted(0) 由 @TableLogic 承担，不再手写
-        change.setOperator(currentUsername("系统"));
+        change.setOperator(CurrentUser.usernameOr("系统")); // B1-1 收敛 CurrentUser 单源
         if (!StringUtils.hasText(change.getCustomerNo())) change.setCustomerNo(old.getCustomerNo());
         if (!StringUtils.hasText(change.getCompanyCode())) change.setCompanyCode(old.getCompanyCode());
         meterChangeMapper.insert(change);
@@ -252,16 +252,4 @@ public class MeterInfoServiceImpl implements MeterInfoService {
         return stats;
     }
 
-    /**
-     * 当前操作者 username：principal=userId / credentials=username（AuthController#profile
-     * 同款读取，spec §1）；空回退 fallback（保旧"系统"文案）。
-     */
-    private String currentUsername(String fallback) {
-        var auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null) {
-            return fallback;
-        }
-        String username = String.valueOf(auth.getCredentials());
-        return StringUtils.hasText(username) ? username : fallback;
-    }
 }

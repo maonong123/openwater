@@ -8,6 +8,7 @@ import org.openwater.system.auth.dto.LoginRequest;
 import org.openwater.system.auth.dto.LoginResponse;
 import org.openwater.system.menu.MenuTreeVO;
 import org.openwater.system.service.PermsLoader;
+import org.openwater.web.context.CurrentUser;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -48,7 +49,8 @@ public class AuthController {
         Long userId = (Long) auth.getPrincipal();
         Map<String, Object> m = new HashMap<>();
         m.put("userId", userId);
-        m.put("username", String.valueOf(auth.getCredentials()));
+        // B1-1 收敛 CurrentUser 单源（credentials "null" 字面量→「系统」为有意修正备案）
+        m.put("username", CurrentUser.usernameOr("系统"));
         // authorities 为 ROLE_xxx（filter 组装），剥 ROLE_ 前缀还原角色编码（前缀常量与 filter 同源）
         m.put("roles", auth.getAuthorities().stream()
                 .map(a -> a.getAuthority().substring(JwtAuthenticationFilter.ROLE_PREFIX.length())).toList());

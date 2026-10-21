@@ -14,7 +14,7 @@ import org.openwater.asset.service.CustomerApplyService;
 import org.openwater.common.exception.BusinessException;
 import org.openwater.common.result.PageResult;
 import org.openwater.common.result.ResultCode;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.openwater.web.context.CurrentUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -92,7 +92,7 @@ public class CustomerApplyServiceImpl implements CustomerApplyService {
         apply.setApplyNo(nextApplyNo());
         apply.setOldOwner(customer.getCustomerName());
         apply.setStatus(CustomerApply.ST_PENDING);
-        apply.setApplicant(currentUsername("系统"));
+        apply.setApplicant(CurrentUser.usernameOr("系统")); // B1-1 收敛 CurrentUser 单源
         customerApplyMapper.insert(apply);
         log.info("客户变更申请提交: applyNo={}, customer={}, type={}",
                 apply.getApplyNo(), apply.getCustomerNo(), apply.getApplyType());
@@ -125,7 +125,7 @@ public class CustomerApplyServiceImpl implements CustomerApplyService {
         } else {
             apply.setStatus(CustomerApply.ST_REJECTED);
         }
-        apply.setAuditor(currentUsername("系统"));
+        apply.setAuditor(CurrentUser.usernameOr("系统")); // B1-1 收敛 CurrentUser 单源
         apply.setAuditRemark(req.auditRemark());
         // audit_time 保旧 LocalDateTime 口径（出处勘正：plan §Task 5 Step 4 ⑤）
         apply.setAuditTime(LocalDateTime.now());
@@ -145,19 +145,6 @@ public class CustomerApplyServiceImpl implements CustomerApplyService {
         }
         customer.setStatus(Customer.STATUS_CLOSED);
         customerMapper.updateById(customer);
-    }
-
-    /**
-     * 当前操作者 username：principal=userId / credentials=username（AuthController#profile
-     * 同款读取，spec §1）；空回退 fallback（保旧"系统"文案）。
-     */
-    private String currentUsername(String fallback) {
-        var auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null) {
-            return fallback;
-        }
-        String username = String.valueOf(auth.getCredentials());
-        return StringUtils.hasText(username) ? username : fallback;
     }
 
     /** 单号 CA+yyyyMMdd+%05d：当日 likeRight 前缀计数+1（并发窗口低风险登记，spec §8）。 */

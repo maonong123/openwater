@@ -8,9 +8,7 @@ import org.openwater.ops.entity.Notice;
 import org.openwater.ops.mapper.NoticeMapper;
 import org.openwater.system.log.OperLog;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.util.StringUtils;
+import org.openwater.web.context.CurrentUser;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,7 +30,7 @@ import java.util.List;
  * 判定整段删除（D-A3 权限码替代先例，dispatcher/StpUtil 旧 Sa-Token 链同因砍除）/
  * 构造注入仅 {@code final NoticeMapper}（isAdmin 砍除后 user 相关依赖无存，
  * spec §6 SysUserMapper 显名链按 plan 差异表#3/#6 砍除备案）/currentUsername 改
- * currentOperator()（SecurityContext credentials+「系统」回退，asset 先例同款三行款）/
+ * CurrentUser.usernameOr（SecurityContext credentials+「系统」回退；B1-1 收敛单源，私有方法删除）/
  * 逻辑体逐字（latest clamp 1..20+last LIMIT、save setId(null)+deleted(0)+publisher、
  * delete deleteById 逻辑删除——T10 G2：旧 updateById 实体式更新被 @TableLogic 排除致空转，
  * 修正备案见 delete 方法行内注释）。
@@ -60,7 +58,7 @@ public class NoticeController {
     @OperLog(module = "ops", action = "save-notice")
     @PostMapping("/save")
     public Result<Notice> save(@RequestBody Notice notice) {
-        String username = currentOperator();
+        String username = CurrentUser.usernameOr("系统"); // B1-1 收敛 CurrentUser 单源
         notice.setId(null);
         notice.setDeleted(0);
         notice.setPublisher(username);
@@ -78,17 +76,5 @@ public class NoticeController {
         noticeMapper.deleteById(id);
         return Result.success(true);
     }
-
-    /**
-     * 当前操作者 username：principal=userId / credentials=username（AuthController#profile
-     * 同款读取，spec §1）；取不到回退「系统」（差异#6，IcCardServiceImpl/asset 先例同款三行款）。
-     */
-    private String currentOperator() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || auth.getCredentials() == null) {
-            return "系统";
-        }
-        String username = String.valueOf(auth.getCredentials());
-        return StringUtils.hasText(username) ? username : "系统";
-    }
 }
+
