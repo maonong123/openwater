@@ -193,7 +193,13 @@ async function handleSuccess(row: PaymentOrder) {
   }
 }
 async function handleRefund(row: PaymentOrder) {
-  await ElMessageBox.confirm('确认退款？', '提示', { type: 'warning' })
+  // T5（T4 评审 P2-2）：confirm 包 try/catch 对齐 iccard handleLoss/billing 规范款——
+  // 用户取消时 ElMessageBox.confirm 以 reject 落 unhandled rejection（控制台报错）
+  try {
+    await ElMessageBox.confirm('确认退款？', '提示', { type: 'warning' })
+  } catch {
+    return // 用户取消
+  }
   const res = await refundPayment(row.paymentNo!, row.payAmount)
   if (res.code === 200) {
     ElMessage.success('退款处理成功')

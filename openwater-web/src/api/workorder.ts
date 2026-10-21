@@ -1,4 +1,5 @@
 import { request } from './request'
+import { downloadGet } from '@/utils/download'
 
 /**
  * OpenWater A10 对账备案（Step 6 T1；事实源=WorkOrderController @RequestMapping("/api/ops/workorder") 实码取证）：
@@ -9,7 +10,8 @@ import { request } from './request'
  * - 已接：GET  /ops/workorder/stats
  * - 已接：GET  /ops/workorder/timeliness
  * - 已接：GET  /ops/workorder/timeliness/trend（@RequestParam days，可空）
- * - 未接（T5 补）：GET /ops/workorder/export
+ * - 已接：GET  /ops/workorder/export（T5 补：blob 下载 downloadGet 直连，params: status/orderType/keyword；
+ *          WorkOrderController L71~100 实码）
  */
 
 export interface RepairOrder {
@@ -76,4 +78,9 @@ export interface OrderTrendPoint {
 /** 工单按日趋势（近 N 天） */
 export function orderTimelinessTrend(days = 14) {
   return request<OrderTrendPoint[]>({ url: '/ops/workorder/timeliness/trend', method: 'get', params: { days } })
+}
+
+/** 导出维修工单 Excel（blob 下载；params 与 page 同形：status/orderType/keyword，可空） */
+export function exportOrders(params: { status?: number; orderType?: number; keyword?: string }) {
+  return downloadGet('/api/ops/workorder/export', params, '维修工单.xlsx')
 }

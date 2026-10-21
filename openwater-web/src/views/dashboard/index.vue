@@ -57,7 +57,38 @@
       </el-col>
     </el-row>
 
-    <!-- 第四行：产销差(NRW)横幅 -->
+    <!-- 第四行：最近支付（T5 补接 /report/dashboard/recent-payments，LIMIT 10 实时） -->
+    <el-row :gutter="16" style="margin-top: 16px">
+      <el-col :span="24">
+        <el-card shadow="hover">
+          <template #header><span>最近支付</span></template>
+          <el-table :data="recentPayments" stripe size="small">
+            <el-table-column prop="paymentNo" label="支付单号" show-overflow-tooltip />
+            <el-table-column prop="billNo" label="账单号" show-overflow-tooltip />
+            <el-table-column prop="customerNo" label="用户编号" width="130" show-overflow-tooltip />
+            <el-table-column label="金额(元)" width="110" align="right">
+              <template #default="{ row }">{{ Number(row.payAmount ?? 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) }}</template>
+            </el-table-column>
+            <el-table-column label="支付方式" width="100">
+              <template #default="{ row }">{{ channelText(row.payChannel) }}</template>
+            </el-table-column>
+            <el-table-column label="状态" width="90">
+              <template #default="{ row }">
+                <el-tag size="small" :type="payStatusType(row.payStatus)">{{ payStatusText(row.payStatus) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="创建时间" width="170">
+              <template #default="{ row }">{{ fmtTime(row.createTime) }}</template>
+            </el-table-column>
+            <el-table-column label="支付时间" width="170">
+              <template #default="{ row }">{{ fmtTime(row.payTime) }}</template>
+            </el-table-column>
+          </el-table>
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <!-- 第五行：产销差(NRW)横幅 -->
     <el-row :gutter="16" style="margin-top: 16px">
       <el-col :span="24">
         <el-card shadow="hover">
@@ -90,7 +121,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import * as echarts from '@/utils/echarts'
 import {
-  getDashboardStats, getRecentBills, getTrend, getBillStatus, getCompanyUsage, getNrw
+  getDashboardStats, getRecentBills, getRecentPayments, getTrend, getBillStatus, getCompanyUsage, getNrw
 } from '@/api/dashboard'
 import type { Bill } from '@/types'
 
@@ -98,6 +129,18 @@ interface TrendData { dates: string[]; usage: number[]; bills: number[] }
 interface BillStatusItem { status: number; name: string; count: number; amount: number }
 interface CompanyUsage { companyCode: string; usage: number }
 interface NrwData { supplyVolume: number; billedVolume: number; lossVolume: number; nrwRate: number }
+// T5：recent-payments 行形状（后端 PaymentOrder 实码字段，types/index.ts 旧 PaymentOrder 无 createTime——
+// 本页局部声明避免触共享 types 文件；id/createTime 由 MpBaseEntity 基列实发）
+interface RecentPayment {
+  paymentNo?: string
+  billNo: string
+  customerNo: string
+  payAmount?: number
+  payChannel?: string
+  payStatus?: number
+  payTime?: string
+  createTime?: string
+}
 
 const trendRef = ref<HTMLDivElement>()
 const pieRef = ref<HTMLDivElement>()
@@ -106,7 +149,9 @@ let chartInstances: echarts.ECharts[] = []
 
 const cards = ref([
   { title: '仪表设备', value: 0, color: '#409EFF', icon: 'Odometer' },
-  { title: '本月账单', value: 0, color: '#67C23A', icon: 'Document' },
+  // T5 文案对齐：stats.billCount=全量 COUNT(*)（DashboardController L123~125 SQL 聚合无时间窗），
+  // 旧「本月账单」与实码口径不符 → 账单总数
+  { title: '账单总数', value: 0, color: '#67C23A', icon: 'Document' },
   { title: '应收总额', value: '¥0', color: '#E6A23C', icon: 'Money' },
   { title: '支付金额', value: '¥0', color: '#909399', icon: 'Coin' },
   { title: 'IC卡', value: 0, color: '#9A66E8', icon: 'CreditCard' },
@@ -114,6 +159,7 @@ const cards = ref([
 ])
 
 const recentBills = ref<Bill[]>([])
+const recentPayments = ref<RecentPayment[]>([])
 const billStatusItems = ref<BillStatusItem[]>([])
 const nrw = ref<Partial<NrwData>>({})
 
@@ -139,6 +185,22 @@ function billStatusText(s: number) {
 }
 function billStatusType(s: number) {
   return s === 1 ? 'success' : s === 2 ? 'danger' : s === 3 ? 'info' : 'warning'
+}
+
+/* ---------- 最近支付（T5 补接 /report/dashboard/recent-payments） ---------- */
+// 枚举文案对齐 payment 页现行款（PaymentOrder 状态 0创建 1支付中 2成功 3失败 4退款；渠道 wechat/alipay/bank/ic/counter）
+function payStatusText(s?: number) {
+  return s === 2 ? '成功' : s === 3 ? '失败' : s === 4 ? '已退款' : s === 1 ? '支付中' : '已创建'
+}
+function payStatusType(s?: number) {
+  return s === 2 ? 'success' : s === 3 ? 'danger' : s === 4 ? 'info' : 'warning'
+}
+function channelText(c?: string) {
+  const map: Record<string, string> = { wechat: '微信', alipay: '支付宝', bank: '银行代扣', ic: 'IC卡', counter: '柜台' }
+  return c ? (map[c] || c) : '-'
+}
+function fmtTime(v?: string) {
+  return v ? v.replace('T', ' ').slice(0, 19) : '-'
 }
 
 async function loadStats() {
@@ -219,7 +281,9 @@ async function loadCompanyUsage() {
   try {
     const res = await getCompanyUsage()
     if (res.code === 200) {
-      const list: CompanyUsage[] = res.data || []
+      // T5 形态修正：后端返回缓存 wrapper 本体 {items:[{companyCode,usage}]}（DashboardController
+      // L269~271 按块口径）——旧 `res.data || []` 直接把 Map 当数组 .map，对象无 map 运行期抛错
+      const list: CompanyUsage[] = res.data?.items || []
       const chart = barRef.value ? echarts.init(barRef.value) : null
       if (chart) {
         chart.setOption({
@@ -257,6 +321,17 @@ async function loadRecentBills() {
   }
 }
 
+async function loadRecentPayments() {
+  try {
+    const res = await getRecentPayments()
+    if (res.code === 200) {
+      recentPayments.value = res.data || []
+    }
+  } catch {
+    // request.ts 拦截器已 ElMessage.error，避免二次 toast
+  }
+}
+
 async function loadNrw() {
   try {
     const res = await getNrw()
@@ -273,7 +348,7 @@ function handleResize() {
 }
 
 onMounted(async () => {
-  await Promise.all([loadStats(), loadTrend(), loadBillStatus(), loadCompanyUsage(), loadRecentBills(), loadNrw()])
+  await Promise.all([loadStats(), loadTrend(), loadBillStatus(), loadCompanyUsage(), loadRecentBills(), loadRecentPayments(), loadNrw()])
   await nextTick()
   handleResize()
   window.addEventListener('resize', handleResize)

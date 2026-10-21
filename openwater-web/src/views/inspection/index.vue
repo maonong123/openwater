@@ -18,8 +18,8 @@
         <div class="card-header">
           <span>巡检管理</span>
           <div>
-            <el-button type="warning" :loading="exporting" @click="handleExport">导出 Excel</el-button>
-            <el-button type="primary" :icon="Plus" @click="openCreate">新建巡检任务</el-button>
+            <el-button v-perms="'ops:inspection:export'" type="warning" :loading="exporting" @click="handleExport">导出 Excel</el-button>
+            <el-button v-perms="'ops:inspection:create'" type="primary" :icon="Plus" @click="openCreate">新建巡检任务</el-button>
           </div>
         </div>
       </template>
@@ -76,8 +76,8 @@
         <el-table-column label="操作" width="150" fixed="right" align="center">
           <template #default="{ row }">
             <template v-if="row.status === 0">
-              <el-button link type="success" @click="openFinish(row)">完成</el-button>
-              <el-button link type="danger" @click="openAbnormal(row)">异常上报</el-button>
+              <el-button v-perms="'ops:inspection:finish'" link type="success" @click="openFinish(row)">完成</el-button>
+              <el-button v-perms="'ops:inspection:report-abnormal'" link type="danger" @click="openAbnormal(row)">异常上报</el-button>
             </template>
             <span v-else>-</span>
           </template>
@@ -160,10 +160,9 @@ import { reactive, ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as echarts from '@/utils/echarts'
 import { Search, Plus } from '@element-plus/icons-vue'
-import { pageInspections, createInspection, finishInspection, reportAbnormal, inspectionStats, inspectionTrend, type Inspection } from '@/api/inspection'
+import { pageInspections, createInspection, finishInspection, reportAbnormal, inspectionStats, inspectionTrend, exportInspections, type Inspection } from '@/api/inspection'
 // 备案（T1 Step 10 编译门）：operators.ts 已随砍除清单删除——getOperatorOptions 平移安置于 api/user.ts（直调 /system/user/page），Task 5 页面甄别复核
 import { getOperatorOptions, type OperatorOption } from '@/api/user'
-import { downloadGet } from '@/utils/download'
 
 const query = reactive({
   current: 1,
@@ -264,10 +263,11 @@ function openCreate() {
 async function handleExport() {
   exporting.value = true
   try {
-    // T1-R：quality 评审整改——旧 /api/inspection/inspection/export 死前缀，对齐 InspectionController @RequestMapping("/api/ops/inspection") 真值
-    await downloadGet('/api/ops/inspection/export', {
+    // T5：导出收敛 api 层（exportInspections→downloadGet blob 直连 /api/ops/inspection/export），
+    // params 与 page 同形（inspectType/status/keyword，可空）——InspectionController L231~234 实码
+    await exportInspections({
       inspectType: query.inspectType, status: query.status, keyword: query.keyword || undefined
-    }, '巡检任务.xlsx')
+    })
   } finally {
     exporting.value = false
   }

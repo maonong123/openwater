@@ -9,7 +9,7 @@
               <el-select v-model="year" style="width: 120px" @change="loadAll">
                 <el-option v-for="y in yearOptions" :key="y" :label="y + ' 年'" :value="y" />
               </el-select>
-              <el-button type="warning" :loading="exporting" @click="handleExport">导出 Excel</el-button>
+              <el-button v-perms="'report:report:monthly-export'" type="warning" :loading="exporting" @click="handleExport">导出 Excel</el-button>
             </template>
             <template v-else-if="activeTab === 'dma'">
               <el-date-picker v-model="dmaMonth" type="month" placeholder="选择月份" style="width: 140px" value-format="YYYY-MM" :clearable="false" @change="loadDma" />
@@ -175,16 +175,18 @@
             <el-col :span="12">
               <div class="distribution-title">工单类型分布</div>
               <div class="distribution-list">
-                <div v-for="(value, key) in workorderReportData.byType" :key="key" class="distribution-item">
-                  <span>{{ key }}</span><strong>{{ value }}</strong>
+                <!-- T5 契约修正：后端 byType/bySource 为 List<{name,count}>（ReportController L340~366 实码），
+                     旧 Record 迭代形态按数组渲染出下标+[object Object]——改按 item.name/item.count 消费 -->
+                <div v-for="item in workorderReportData.byType" :key="item.name" class="distribution-item">
+                  <span>{{ item.name }}</span><strong>{{ item.count }}</strong>
                 </div>
               </div>
             </el-col>
             <el-col :span="12">
               <div class="distribution-title">工单来源分布</div>
               <div class="distribution-list">
-                <div v-for="(value, key) in workorderReportData.bySource" :key="key" class="distribution-item">
-                  <span>{{ key }}</span><strong>{{ value }}</strong>
+                <div v-for="item in workorderReportData.bySource" :key="item.name" class="distribution-item">
+                  <span>{{ item.name }}</span><strong>{{ item.count }}</strong>
                 </div>
               </div>
             </el-col>
@@ -343,14 +345,16 @@ const workorderReportData = ref<WorkOrderReport>({
   year: new Date().getFullYear(),
   rows: [],
   summary: { total: 0, finished: 0, finishRate: null },
-  byType: {},
-  bySource: {}
+  byType: [],
+  bySource: []
 })
 const workorderChartRef = ref<HTMLDivElement>()
 let workorderChart: echarts.ECharts | null = null
+// T5 契约修正：bySource 为 List<{name,count}> 数组——按 name 归类求和（报警转/巡检转=联动工单口径）
 const workorderReportSourceTotal = computed(() =>
-  Number(workorderReportData.value.bySource['报警转工单'] || 0)
-  + Number(workorderReportData.value.bySource['巡检转工单'] || 0)
+  (workorderReportData.value.bySource || [])
+    .filter(i => i.name === '报警转工单' || i.name === '巡检转工单')
+    .reduce((sum, i) => sum + Number(i.count || 0), 0)
 )
 
 async function loadWorkorder() {

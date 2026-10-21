@@ -27,8 +27,8 @@
         <div class="card-header">
           <span>工单管理</span>
           <div>
-            <el-button type="warning" :loading="exporting" @click="handleExport">导出 Excel</el-button>
-            <el-button type="primary" :icon="Plus" @click="openCreate()">新建工单</el-button>
+            <el-button v-perms="'ops:workorder:export'" type="warning" :loading="exporting" @click="handleExport">导出 Excel</el-button>
+            <el-button v-perms="'ops:workorder:create'" type="primary" :icon="Plus" @click="openCreate()">新建工单</el-button>
           </div>
         </div>
       </template>
@@ -87,8 +87,8 @@
         </el-table-column>
         <el-table-column label="操作" width="140" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button v-if="row.status === 0" link type="primary" @click="openDispatch(row)">派单</el-button>
-            <el-button v-if="row.status === 1" link type="success" @click="openFinish(row)">完成</el-button>
+            <el-button v-if="row.status === 0" v-perms="'ops:workorder:dispatch'" link type="primary" @click="openDispatch(row)">派单</el-button>
+            <el-button v-if="row.status === 1" v-perms="'ops:workorder:finish'" link type="success" @click="openFinish(row)">完成</el-button>
             <span v-if="row.status === 2" class="result-text" :title="row.result">{{ row.result || '-' }}</span>
           </template>
         </el-table-column>
@@ -174,10 +174,9 @@ import { reactive, ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as echarts from '@/utils/echarts'
 import { Search, Plus } from '@element-plus/icons-vue'
-import { pageOrders, createOrder, dispatchOrder, finishOrder, orderStats, orderTimeliness, orderTimelinessTrend, type RepairOrder, type OrderTimeliness } from '@/api/workorder'
+import { pageOrders, createOrder, dispatchOrder, finishOrder, orderStats, orderTimeliness, orderTimelinessTrend, exportOrders, type RepairOrder, type OrderTimeliness } from '@/api/workorder'
 // 备案（T1 Step 10 编译门）：operators.ts 已随砍除清单删除——getOperatorOptions 平移安置于 api/user.ts（直调 /system/user/page），Task 5 页面甄别复核
 import { getOperatorOptions, type OperatorOption } from '@/api/user'
-import { downloadGet } from '@/utils/download'
 
 const query = reactive({
   current: 1,
@@ -291,10 +290,11 @@ async function loadStats() {
 async function handleExport() {
   exporting.value = true
   try {
-    // T1-R：quality 评审整改——旧 /api/workorder/workorder/export 死前缀，对齐 WorkOrderController @RequestMapping("/api/ops/workorder") 真值
-    await downloadGet('/api/ops/workorder/export', {
+    // T5：导出收敛 api 层（exportOrders→downloadGet blob 直连 /api/ops/workorder/export），
+    // params 与 page 同形（status/orderType/keyword，可空）——WorkOrderController L74~77 实码
+    await exportOrders({
       status: query.status, orderType: query.orderType, keyword: query.keyword || undefined
-    }, '维修工单.xlsx')
+    })
   } finally {
     exporting.value = false
   }

@@ -24,7 +24,12 @@ const routes: RouteRecordRaw[] = [
       { path: 'asset/customer', name: 'Customer', component: () => import('@/views/customer/index.vue'), meta: { title: '客户档案', requiresAuth: true } },
       { path: 'metering/meter', name: 'Meter', component: () => import('@/views/meter/index.vue'), meta: { title: '抄表管理', requiresAuth: true } },
       { path: 'asset/meter', name: 'MeterInfo', component: () => import('@/views/meterinfo/index.vue'), meta: { title: '表务管理', requiresAuth: true } },
-      { path: 'asset/meter/changes', name: 'MeterChanges', component: () => import('@/views/meterinfo/index.vue'), meta: { title: '表务台账', requiresAuth: true } }, // T1-R：quality 评审整改——补表务台账子路由（/asset/meter/changes，复用 meterinfo 页）
+      { path: 'asset/meter/changes', name: 'MeterChanges', component: () => import('@/views/meterinfo/index.vue'), meta: { title: '表务台账', requiresAuth: true } },
+      // T5 决议（B-e，二选一之②）：/asset/meter/changes 为复用路由——V5 种子菜单 4530「表务台账」path
+      // 固定指向此路径（种子冻结不可改），meterinfo 页组件不读 route.path（grep 实证零 useRoute），
+      // 故路由保留复用现状；现状=点击菜单「表务台账」进入表务管理同一页面（页面内变更台账数据在
+      // 换表记录抽屉可见）。Phase ③ 债务：拆独立「表务台账」页（换表/停用/报废流水台账）后本路由
+      // 改指新组件，届时组件名 MeterChanges 同步换装。
       { path: 'ops/workorder', name: 'WorkOrder', component: () => import('@/views/workorder/index.vue'), meta: { title: '工单管理', requiresAuth: true } },
       { path: 'ops/inspection', name: 'Inspection', component: () => import('@/views/inspection/index.vue'), meta: { title: '巡检管理', requiresAuth: true } },
       { path: 'billing/bill', name: 'Billing', component: () => import('@/views/billing/index.vue'), meta: { title: '账单管理', requiresAuth: true } },

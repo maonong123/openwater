@@ -77,12 +77,20 @@ export interface WorkOrderReportRow {
   finishRate: number | null
 }
 
+export interface ReportDistItem {
+  name: string
+  count: number
+}
+
 export interface WorkOrderReport {
   year: number
   rows: WorkOrderReportRow[]
   summary: { total: number; finished: number; finishRate: number | null }
-  byType: Record<string, number>
-  bySource: Record<string, number>
+  // T5 契约修正：后端 ReportController 实码返回 List<Map>（行 {name, count}，L340~366
+  // byType 三类「故障维修/现场复核/催缴协办」、bySource 三类「报警转工单/巡检转工单/手工创建」），
+  // 旧 Record<string, number> 声明与实码断裂（v-for 按 Record 迭代数组 → 渲染下标+[object Object]）。
+  byType: ReportDistItem[]
+  bySource: ReportDistItem[]
 }
 
 /** 年度工单统计（按月、类型、来源） */

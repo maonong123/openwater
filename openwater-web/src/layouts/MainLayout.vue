@@ -111,7 +111,11 @@
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item command="profile" :icon="User">个人信息</el-dropdown-item>
-                <el-dropdown-item command="password" :icon="Lock">修改密码</el-dropdown-item>
+                <!-- T5 决议（B-c）：修改密码入口砍除——OpenWater 后端无自助改密端点（grep 全仓取证：
+                     module-system 仅 PUT /api/system/user/{id}/password 管理员重置@PreAuthorize
+                     system:user:resetPassword；AuthController 仅 login/profile/routes/perms/logout），
+                     旧弹窗运行期恒 404；密码变更走系统管理-用户管理（admin 重置），Phase ③ 若后端
+                     补自助改密端点再恢复入口 -->
                 <el-dropdown-item command="logout" :icon="SwitchButton" divided>退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -155,24 +159,7 @@
       </template>
     </el-dialog>
 
-    <!-- 修改密码弹窗 -->
-    <el-dialog v-model="pwdDialogVisible" title="修改密码" width="440px">
-      <el-form ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-width="100px">
-        <el-form-item label="原密码" prop="oldPassword">
-          <el-input v-model="pwdForm.oldPassword" type="password" show-password placeholder="请输入原密码" />
-        </el-form-item>
-        <el-form-item label="新密码" prop="newPassword">
-          <el-input v-model="pwdForm.newPassword" type="password" show-password placeholder="不少于 6 位" />
-        </el-form-item>
-        <el-form-item label="确认新密码" prop="confirmPassword">
-          <el-input v-model="pwdForm.confirmPassword" type="password" show-password placeholder="请再次输入新密码" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="pwdDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleChangePassword">确认修改</el-button>
-      </template>
-    </el-dialog>
+    <!-- T5 决议（B-c）：修改密码弹窗砍除——后端无自助改密端点（运行期 404 死功能），见上方下拉项处备案 -->
   </el-container>
 </template>
 
@@ -181,8 +168,7 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { User, Lock, SwitchButton, Close, Loading } from '@element-plus/icons-vue'
-import { changePassword } from '@/api/user'
+import { User, SwitchButton, Close, Loading } from '@element-plus/icons-vue'
 import { alarmStats } from '@/api/alarm'
 import { latestNotices, saveNotice, deleteNotice, type Notice } from '@/api/notice'
 // A5 动态菜单数据源。备案：plan 块写默认导入 `import request from '@/api/request'`，
@@ -287,57 +273,14 @@ function toggleFullscreen() {
   }
 }
 
-const pwdDialogVisible = ref(false)
-const pwdFormRef = ref()
-const pwdForm = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' })
-const pwdRules = {
-  oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
-  newPassword: [
-    { required: true, message: '请输入新密码', trigger: 'blur' },
-    { min: 6, message: '新密码不能少于 6 位', trigger: 'blur' }
-  ],
-  confirmPassword: [
-    { required: true, message: '请再次输入新密码', trigger: 'blur' },
-    {
-      validator: (rule: any, value: any, callback: any) => {
-        if (value !== pwdForm.newPassword) callback(new Error('两次输入的新密码不一致'))
-        else callback()
-      },
-      trigger: 'blur'
-    }
-  ]
-}
-
-function openPwdDialog() {
-  Object.assign(pwdForm, { oldPassword: '', newPassword: '', confirmPassword: '' })
-  pwdDialogVisible.value = true
-}
-
-async function handleChangePassword() {
-  if (!pwdFormRef.value) return
-  await pwdFormRef.value.validate(async (valid: boolean) => {
-    if (!valid) return
-    try {
-      const res = await changePassword({ oldPassword: pwdForm.oldPassword, newPassword: pwdForm.newPassword })
-      if (res.code === 200) {
-        ElMessage.success('密码已修改，请重新登录')
-        pwdDialogVisible.value = false
-        await userStore.logout()
-        router.push('/login')
-      }
-    } catch {
-      // 失败由拦截器统一提示，弹窗保持打开
-    }
-  })
-}
+// T5 决议（B-c）：修改密码弹窗态/校验/openPwdDialog/handleChangePassword 随弹窗砍除
+// （后端无自助改密端点，changePassword 占位 404 死功能——处置成文见下拉项处备案）
 
 async function handleCommand(cmd: string) {
   if (cmd === 'logout') {
     await ElMessageBox.confirm('确定退出登录吗？', '提示', { type: 'warning' }).catch(() => {})
     await userStore.logout()
     router.push('/login')
-  } else if (cmd === 'password') {
-    openPwdDialog()
   } else if (cmd === 'profile') {
     router.push('/profile').catch(() => {})
   }

@@ -30,8 +30,8 @@
             <span class="header-tip">每 5 分钟自动扫描一次，也可手动扫描</span>
           </span>
           <div>
-            <el-button type="warning" :loading="exporting" @click="handleExport">导出 Excel</el-button>
-            <el-button type="primary" :loading="scanning" :icon="Refresh" @click="handleScan">立即扫描</el-button>
+            <el-button v-perms="'ops:alarm:export'" type="warning" :loading="exporting" @click="handleExport">导出 Excel</el-button>
+            <el-button v-perms="'ops:alarm:scan'" type="primary" :loading="scanning" :icon="Refresh" @click="handleScan">立即扫描</el-button>
           </div>
         </div>
       </template>
@@ -104,8 +104,8 @@
         <el-table-column label="操作" width="130" fixed="right" align="center">
           <template #default="{ row }">
             <template v-if="row.status === 0">
-              <el-button link type="primary" @click="openHandle(row)">处理</el-button>
-              <el-button link type="warning" @click="openToOrder(row)">转工单</el-button>
+              <el-button v-perms="'ops:alarm:handle'" link type="primary" @click="openHandle(row)">处理</el-button>
+              <el-button v-perms="'ops:workorder:create'" link type="warning" @click="openToOrder(row)">转工单</el-button>
             </template>
             <span v-else>-</span>
           </template>
@@ -175,9 +175,8 @@
 import { reactive, ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search, Refresh, RefreshLeft } from '@element-plus/icons-vue'
-import { pageAlarms, alarmStats, scanAlarms, handleAlarm, alarmTimeliness, type Alarm, type AlarmTimeliness } from '@/api/alarm'
+import { pageAlarms, alarmStats, scanAlarms, handleAlarm, alarmTimeliness, exportAlarms, type Alarm, type AlarmTimeliness } from '@/api/alarm'
 import { createOrder } from '@/api/workorder'
-import { downloadGet } from '@/utils/download'
 
 const query = reactive({
   current: 1,
@@ -204,11 +203,12 @@ const exporting = ref(false)
 async function handleExport() {
   exporting.value = true
   try {
-    // T1-R：quality 评审整改——旧 /api/alarm/alarm/export 死前缀，对齐 AlarmController @RequestMapping("/api/ops/alarm") 真值
-    await downloadGet('/api/ops/alarm/export', {
+    // T5：导出收敛 api 层（exportAlarms→downloadGet blob 直连 /api/ops/alarm/export），
+    // params 与 page 同形（alarmType/level/status，可空）——AlarmController L84~87 实码
+    await exportAlarms({
       alarmType: query.alarmType || undefined,
       level: query.level, status: query.status
-    }, '报警列表.xlsx')
+    })
   } finally {
     exporting.value = false
   }

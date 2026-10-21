@@ -27,7 +27,8 @@
             </el-descriptions-item>
             <el-descriptions-item label="创建时间">{{ userInfo.createTime || '-' }}</el-descriptions-item>
           </el-descriptions>
-          <el-button type="primary" :icon="Edit" style="margin-top: 16px" @click="openEdit">编辑资料</el-button>
+          <!-- T5 决议（B-d）：编辑资料入口砍除——后端无 update-profile 端点（保存恒 404），
+               页面改只读展示；资料变更 Phase ③ 若后端补端点再恢复 -->
         </el-card>
       </el-col>
 
@@ -39,60 +40,32 @@
               <el-tag size="small">{{ firstRole === 'admin' ? '超级管理员' : firstRole === 'manager' ? '供水公司管理员' : firstRole === 'operator' ? '操作员' : (firstRole || '普通用户') }}</el-tag>
             </el-descriptions-item>
             <el-descriptions-item label="密码安全">
-              密码支持在右上角用户菜单「修改密码」中自助更改，新密码长度不少于 6 位；连续输错 5 次将锁定 15 分钟。
+              OpenWater 后端未提供自助改密端点（T5 取证：仅管理员在「用户管理」中重置，PUT /user/{id}/password）；如需修改密码请联系系统管理员，新密码长度不少于 6 位。
             </el-descriptions-item>
             <el-descriptions-item label="资料可见性">
               昵称会显示在页面右上角的用户菜单中；手机号与邮箱仅用于系统内联系方式记录。
             </el-descriptions-item>
             <el-descriptions-item label="操作日志">
-              修改资料与密码的操作均会记录到「操作日志」，可在系统管理中追溯。
+              密码重置等敏感操作会记录到「操作日志」，可在系统管理中追溯。
             </el-descriptions-item>
           </el-descriptions>
         </el-card>
       </el-col>
     </el-row>
-
-    <el-dialog v-model="editVisible" title="编辑资料" width="460px">
-      <el-form ref="formRef" :model="form" :rules="formRules" label-width="80px">
-        <el-form-item label="昵称" prop="nickname">
-          <el-input v-model="form.nickname" placeholder="显示在右上角用户菜单" />
-        </el-form-item>
-        <el-form-item label="手机号" prop="phone">
-          <el-input v-model="form.phone" placeholder="11 位手机号" maxlength="11" />
-        </el-form-item>
-        <el-form-item label="邮箱" prop="email">
-          <el-input v-model="form.email" placeholder="name@example.com" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="save">保存</el-button>
-      </template>
-    </el-dialog>
+    <!-- T5 决议（B-d）：编辑资料弹窗砍除——后端无 update-profile 端点（PUT /system/user/update-profile
+         运行期恒 404，api/user.ts 占位已删），页面改只读展示（个人信息卡保留） -->
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Edit } from '@element-plus/icons-vue'
+import { ref, computed, onMounted } from 'vue'
 import { getCurrentUser } from '@/api/login'
-import { updateUserProfile } from '@/api/user'
 import { useUserStore } from '@/store/user'
 
 const userStore = useUserStore()
-// A3 适配备案：profile 返回 roles[]（无 roleKey 单值）——取首个角色做展示映射；Task 5 页面甄别复核
+// A3 适配备案：profile 返回 roles[]（无 roleKey 单值）——取首个角色做展示映射；T5 复核保留
 const firstRole = computed(() => (userStore.userInfo?.roles || [])[0] || '')
 const userInfo = ref<any>({})
-const editVisible = ref(false)
-const saving = ref(false)
-const formRef = ref()
-const form = reactive({ nickname: '', phone: '', email: '' })
-const formRules = {
-  nickname: [{ required: true, message: '昵称不能为空', trigger: 'blur' }],
-  phone: [{ pattern: /^1\d{10}$/, message: '手机号格式不正确', trigger: 'blur' }],
-  email: [{ type: 'email', message: '邮箱格式不正确', trigger: 'blur' }]
-}
 
 async function load() {
   try {
@@ -103,31 +76,6 @@ async function load() {
   } catch (e) {
     console.error('加载个人信息失败', e)
   }
-}
-
-function openEdit() {
-  form.nickname = userInfo.value.nickname || ''
-  form.phone = userInfo.value.phone || ''
-  form.email = userInfo.value.email || ''
-  editVisible.value = true
-}
-
-async function save() {
-  if (!formRef.value) return
-  await formRef.value.validate(async (valid: boolean) => {
-    if (!valid) return
-    saving.value = true
-    try {
-      const res = await updateUserProfile({ ...form })
-      if (res.code === 200) {
-        ElMessage.success('资料更新成功')
-        editVisible.value = false
-        await load()
-      }
-    } finally {
-      saving.value = false
-    }
-  })
 }
 
 onMounted(load)

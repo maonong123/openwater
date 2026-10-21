@@ -7,8 +7,13 @@ import { request } from './request'
  * - 已接：PUT    /system/user（body UserUpdateRequest——更新用户，注意无 /update 子路径）
  * - 已接：DELETE /system/user/delete/{id} → 实码为 DELETE /system/user/{id}（无 /delete 子路径）
  * - 已接：PUT    /system/user/{id}/password（body PasswordResetRequest{newPassword}，管理员重置）
- * - 无后端端点（占位备案，调用点 MainLayout 修改密码弹窗 / profile 页，T2/T5 甄别处置）：
- *   change-password、update-profile、status/{id}/{status}（UserAdminController 无此三端点）
+ * - 已处置（T5 决议 B-c/B-d）：后端无自助改密/改资料端点（grep 全仓取证，module-system 仅
+ *   PUT /system/user/{id}/password 管理员重置@PreAuthorize system:user:resetPassword）——
+ *   MainLayout 修改密码弹窗+入口、profile 页编辑资料弹窗均已砍除（只读展示保留），
+ *   change-password / update-profile 两占位函数本文件删除（原指向 /system/user/change-password、
+ *   /system/user/update-profile 运行期恒 404）；Phase ③ 若后端补自助改密/资料端点再恢复
+ * - 无后端端点占位保留：status/{id}/{status}（UserAdminController 无此端点，user 页调用点已砍，
+ *   Phase ③ 债务见函数处备案）
  * - 备案（R35）：resetUserPassword 保持旧签名（id 单参）→ 固定值 '123456' 重置（后端注释自认旧流程=固定值重置）；
  *   Task 2 页面甄别时再议改双参签名。
  * - 供 T2 参考的后端同域路由实查：/api/system/menu/tree(GET)+/{id}(DELETE)、/api/system/role/list(GET)
@@ -55,15 +60,9 @@ export function resetUserPassword(id: string | number) {
 export function updateUserStatus(id: string | number, status: number) {
   return request({ url: `/system/user/status/${id}/${status}`, method: 'post' })
 }
-// A10 备案：后端无自助改密端点——占位保留（MainLayout 修改密码弹窗调用点，编译面不破），
-// 运行期 404，Task 2/T5 甄别处置。
-export function changePassword(data: { oldPassword: string; newPassword: string }) {
-  return request({ url: '/system/user/change-password', method: 'put', data })
-}
-// A10 备案：后端无 update-profile 端点——占位保留（profile/index.vue 调用点），运行期 404，Task 5 甄别处置。
-export function updateUserProfile(data: { nickname?: string; phone?: string; email?: string }) {
-  return request({ url: '/system/user/update-profile', method: 'put', data })
-}
+// T5 决议（B-c/B-d）：changePassword / updateUserProfile 两占位函数砍除（后端无对应端点，
+// 运行期恒 404；消费点 MainLayout 弹窗与 profile 编辑弹窗已同步砍除——处置成文见上文件头备案）。
+// Phase ③ 若后端补自助改密/资料端点，按实码重接。
 
 /* ---------- 操作人/人员选项（operators.ts 平移安置） ---------- */
 // A10 备案：旧 operators.ts（GET /log/log/operators）随砍除清单删除——OpenWater 后端无操作日志聚合端点。
