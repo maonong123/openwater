@@ -4,9 +4,10 @@
       <div class="card-header">
         <span>IC卡管理</span>
         <div>
-          <el-button type="warning" @click="handleExportTrans" :loading="exporting">导出流水</el-button>
-          <el-button type="primary" @click="openDialog">开卡</el-button>
-          <el-button type="success" @click="openRecharge">充值</el-button>
+          <!-- T4 备案：写端按钮挂 v-perms（R-W4；码=V11 BUTTON 4827/4821/4822 种子逐字 iccard:trans:export/card:open/card:recharge） -->
+          <el-button v-perms="'iccard:trans:export'" type="warning" @click="handleExportTrans" :loading="exporting">导出流水</el-button>
+          <el-button v-perms="'iccard:card:open'" type="primary" @click="openDialog">开卡</el-button>
+          <el-button v-perms="'iccard:card:recharge'" type="success" @click="openRecharge">充值</el-button>
         </div>
       </div>
     </template>
@@ -28,8 +29,10 @@
       </el-table-column>
       <el-table-column label="操作" width="200">
         <template #default="{ row }">
-          <el-button v-if="row.status === 0" size="small" type="warning" @click="handleLoss(row)">挂失</el-button>
-          <el-button size="small" @click="openConsume(row)">扣费</el-button>
+          <!-- T4 备案：挂失/扣费挂 v-perms（码=V11 BUTTON 4824/4823 种子逐字）；扣费限 status=0——
+               后端 ensureTradeable 非正常卡拒绝交易（IcCardServiceImpl L130~135，原子更新 eq(status,0) L68/L94） -->
+          <el-button v-if="row.status === 0" v-perms="'iccard:card:loss'" size="small" type="warning" @click="handleLoss(row)">挂失</el-button>
+          <el-button v-if="row.status === 0" v-perms="'iccard:card:consume'" size="small" @click="openConsume(row)">扣费</el-button>
           <el-button link size="small" type="info" @click="openTrans(row)">流水</el-button>
         </template>
       </el-table-column>
@@ -271,7 +274,8 @@ async function loadTrans() {
     const res = await pageCardTrans({ current: transQuery.current, size: transQuery.size, cardNo: transCardNo.value })
     if (res.code === 200) {
       transList.value = res.data.records
-      transTotal.value = res.data.total
+      // T4 备案：total Number() 兜底（后端 PageResult total 为 Long，对齐五页分页口径）
+      transTotal.value = Number(res.data.total)
     }
   } finally {
     transLoading.value = false

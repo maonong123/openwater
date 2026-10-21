@@ -7,7 +7,8 @@
             欠费催缴
             <span class="header-tip">出账满 {{ config.overdueDays }} 天未缴清进入催缴；违约金 = 欠费本金 × {{ rateText }} × 逾期天数，封顶不超本金</span>
           </span>
-          <el-button type="warning" :loading="exporting" @click="handleExport">导出催缴单</el-button>
+          <!-- T4 备案：导出按钮挂 v-perms（R-W4；码=V9 BUTTON 4722 种子逐字 billing:urge:export，与 @PreAuthorize 逐字一致） -->
+          <el-button v-perms="'billing:urge:export'" type="warning" :loading="exporting" @click="handleExport">导出催缴单</el-button>
         </div>
       </template>
 

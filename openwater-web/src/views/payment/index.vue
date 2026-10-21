@@ -11,7 +11,8 @@
             <el-option label="失败" :value="3" />
             <el-option label="已退款" :value="4" />
           </el-select>
-          <el-button type="primary" @click="openDialog">创建支付</el-button>
+          <!-- T4 备案：写端按钮挂 v-perms（R-W4；码=V11 BUTTON 4811 种子逐字 payment:pay:create） -->
+          <el-button v-perms="'payment:pay:create'" type="primary" @click="openDialog">创建支付</el-button>
         </div>
       </div>
     </template>
@@ -36,8 +37,12 @@
       </el-table-column>
       <el-table-column label="操作" width="160">
         <template #default="{ row }">
-          <el-button v-if="canManagePayment && row.payStatus === 0" size="small" type="success" @click="handleSuccess(row)">支付成功</el-button>
-          <el-button v-if="canManagePayment && row.payStatus === 2" size="small" type="warning" @click="handleRefund(row)">退款</el-button>
+          <!-- T4 备案：按钮级权限收编 v-perms（码=V11 BUTTON 4812/4813 种子逐字），替代旧 v-if 角色门
+               canManagePayment(['admin','paymanager'])——OpenWater 权限事实源=@ss.hasPermi + 种子 role_menu，
+               角色码 paymanager 在 openwater-server 种子零对应（旧 V2 遗留）；
+               回调状态放宽 0→0/1（后端原子抢占 in(pay_status,0,1)，PaymentServiceImpl L98） -->
+          <el-button v-if="row.payStatus === 0 || row.payStatus === 1" v-perms="'payment:pay:success'" size="small" type="success" @click="handleSuccess(row)">支付成功</el-button>
+          <el-button v-if="row.payStatus === 2" v-perms="'payment:pay:refund'" size="small" type="warning" @click="handleRefund(row)">退款</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -78,15 +83,14 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { pagePayment, createPayment, paySuccess, refundPayment } from '@/api/payment'
 import { fmtTime } from '@/utils/format'
 import type { PaymentOrder } from '@/types'
-import { useUserStore } from '@/store/user'
 
-const userStore = useUserStore()
-const canManagePayment = computed(() => userStore.hasRole(['admin', 'paymanager']))
+// T4 备案：canManagePayment 角色门移除（旧 water-web 遗留 hasRole(['admin','paymanager'])，
+// paymanager 角色在 OpenWater 种子零对应）——写端按钮改挂 v-perms（perms 为后端 @PreAuthorize 同源事实源）
 
 const list = ref<PaymentOrder[]>([])
 const total = ref(0)
