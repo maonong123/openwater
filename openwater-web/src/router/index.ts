@@ -21,6 +21,12 @@ const routes: RouteRecordRaw[] = [
       { path: 'ops/alarm', name: 'Alarm', component: () => import('@/views/alarm/index.vue'), meta: { title: '报警中心', requiresAuth: true } },
       { path: 'metering/price-tier', name: 'Price', component: () => import('@/views/price/index.vue'), meta: { title: '水价管理', requiresAuth: true } },
       { path: 'system/user', name: 'User', component: () => import('@/views/user/index.vue'), meta: { title: '用户管理', requiresAuth: true, roles: ['admin'] } },
+      // T4：系统管理四子页（V2__seed 3200~3500 四菜单项路由落地，侧栏可点→catchAll 兜底解除；
+      // meta.roles:['admin'] 对齐 system/user 行款——种子四菜单仅授 admin 角色）
+      { path: 'system/role', name: 'Role', component: () => import('@/views/system/role/index.vue'), meta: { title: '角色管理', requiresAuth: true, roles: ['admin'] } },
+      { path: 'system/menu', name: 'Menu', component: () => import('@/views/system/menu/index.vue'), meta: { title: '菜单管理', requiresAuth: true, roles: ['admin'] } },
+      { path: 'system/dept', name: 'Dept', component: () => import('@/views/system/dept/index.vue'), meta: { title: '部门管理', requiresAuth: true, roles: ['admin'] } },
+      { path: 'system/dict', name: 'Dict', component: () => import('@/views/system/dict/index.vue'), meta: { title: '字典管理', requiresAuth: true, roles: ['admin'] } },
       { path: 'asset/customer', name: 'Customer', component: () => import('@/views/customer/index.vue'), meta: { title: '客户档案', requiresAuth: true } },
       { path: 'metering/meter', name: 'Meter', component: () => import('@/views/meter/index.vue'), meta: { title: '抄表管理', requiresAuth: true } },
       { path: 'asset/meter', name: 'MeterInfo', component: () => import('@/views/meterinfo/index.vue'), meta: { title: '表务管理', requiresAuth: true } },
@@ -45,7 +51,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'profile', name: 'Profile', component: () => import('@/views/profile/index.vue'), meta: { title: '个人信息', requiresAuth: true } }
     ]
   },
-  // T1-R：quality 评审整改——兜底 catchAll：未建页面菜单项（role/menu/dept/dict/notice 等）点击回落驾驶舱，Phase ③ 债务
+  // T1-R：quality 评审整改——兜底 catchAll：未建页面菜单项点击回落驾驶舱（T4 已落 role/menu/dept/dict 四路由，
+  // 兜底余项：notice 等 Phase ③ 债务）
   { path: '/:pathMatch(.*)*', redirect: '/report/dashboard' }
 ]
 
