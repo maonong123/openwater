@@ -347,6 +347,7 @@ onMounted(() => {
   loadNotices()
   noticeTimer = window.setInterval(loadNotices, 60 * 1000)
   // 兼容旧缓存：登录态存在但缺 roles 时刷新一次用户信息（A3：profile 形状 roleKey→roles[]）
+  // （T3：perms 重拉改由路由守卫承担——见 router/index.ts 备案，此处不再无条件重拉）
   if (!userStore.userInfo?.roles) {
     userStore.fetchUserInfo()
   }

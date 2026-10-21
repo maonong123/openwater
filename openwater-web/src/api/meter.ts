@@ -11,7 +11,7 @@ import type { MeterReadRecord, PageResult } from '@/types'
  * - 已接：GET  /metering/meter/export（blob 下载，axios 直连不走拦截器）
  * - 已接：POST /metering/meter/import（multipart file；axios 直连不走拦截器）
  * - 已接：GET  /metering/meter/template（blob 下载，axios 直连不走拦截器）
- * - 未接（T3 补）：GET /metering/meter/anomaly-count
+ * - 已接：GET  /metering/meter/anomaly-count（T3 补接：后端实有 MeterReadController#anomalyCount→Result<Long>，页面头部角标消费）
  * 备案（A1）：blob/上传直连 axios——旧 X-User-Id/X-User-Name 头注入砍除，操作人由后端 OperLogAspect 取 SecurityContext。
  */
 
@@ -34,6 +34,11 @@ export function submitMeterRead(data: MeterReadRecord) {
 /** 仅异常记录可标记正常 */
 export function markNormal(id: string | number) {
   return request({ url: `/metering/meter/mark-normal/${String(id)}`, method: 'post' })
+}
+
+/** 异常抄表记录数（T3 补接：页面头部角标消费；后端 Result<Long>，Long→String 序列化故消费端 Number() 兜底） */
+export function meterAnomalyCount() {
+  return request<number>({ url: '/metering/meter/anomaly-count', method: 'get' })
 }
 
 /**

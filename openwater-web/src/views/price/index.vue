@@ -3,7 +3,8 @@
     <template #header>
       <div class="card-header">
         <span>阶梯水价管理</span>
-        <el-button type="primary" @click="openDialog">新增档位</el-button>
+        <!-- T3 备案：写端按钮挂 v-perms（R-W4；码=V7 BUTTON 4622/4623 种子逐字；seed 无 update 码，编辑同走 save） -->
+        <el-button v-perms="'metering:price:save'" type="primary" @click="openDialog">新增档位</el-button>
       </div>
     </template>
 
@@ -25,8 +26,8 @@
       </el-table-column>
       <el-table-column label="操作" width="140">
         <template #default="{ row }">
-          <el-button size="small" type="primary" link @click="openDialog(row)">编辑</el-button>
-          <el-button size="small" type="danger" link @click="handleDelete(row)">删除</el-button>
+          <el-button v-perms="'metering:price:save'" size="small" type="primary" link @click="openDialog(row)">编辑</el-button>
+          <el-button v-perms="'metering:price:delete'" size="small" type="danger" link @click="handleDelete(row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>

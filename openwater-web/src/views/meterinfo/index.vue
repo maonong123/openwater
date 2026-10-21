@@ -15,7 +15,8 @@
       <template #header>
         <div class="card-header">
           <span>表务管理</span>
-          <el-button type="primary" :icon="Plus" @click="openAdd">新装水表</el-button>
+          <!-- T3 备案：写端按钮挂 v-perms（R-W4；码=V5 BUTTON 4522/4523/4525/4524 种子逐字） -->
+          <el-button v-perms="'asset:meter:save'" type="primary" :icon="Plus" @click="openAdd">新装水表</el-button>
         </div>
       </template>
 
@@ -57,15 +58,16 @@
         </el-table-column>
         <el-table-column label="操作" width="170" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button v-if="row.status === 0 || row.status === 2" link type="warning" @click="openChange(row)">换表</el-button>
+            <el-button v-perms="'asset:meter:update'" link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button v-if="row.status === 0 || row.status === 2" v-perms="'asset:meter:change'" link type="warning" @click="openChange(row)">换表</el-button>
             <el-dropdown style="margin-left: 6px; vertical-align: middle" @command="(cmd: string) => onRowCommand(cmd, row)">
               <el-button link type="primary">更多<el-icon><ArrowDown /></el-icon></el-button>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item v-if="row.status === 2" command="repair">维修完成</el-dropdown-item>
-                  <el-dropdown-item command="suspend">停用</el-dropdown-item>
-                  <el-dropdown-item command="scrap" divided>报废</el-dropdown-item>
+                  <!-- T3 备案：维修完成走 change 端点（asset:meter:change）；停用/报废走 status 端点（asset:meter:status） -->
+                  <el-dropdown-item v-if="row.status === 2" v-perms="'asset:meter:change'" command="repair">维修完成</el-dropdown-item>
+                  <el-dropdown-item v-perms="'asset:meter:status'" command="suspend">停用</el-dropdown-item>
+                  <el-dropdown-item v-perms="'asset:meter:status'" command="scrap" divided>报废</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
             </el-dropdown>

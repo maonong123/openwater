@@ -7,7 +7,7 @@
       <template #header>
         <div class="card-header">
           <span>客户档案</span>
-          <el-button type="primary" :icon="Plus" @click="openAdd">新增客户</el-button>
+          <el-button v-perms="'asset:customer:save'" type="primary" :icon="Plus" @click="openAdd">新增客户</el-button>
         </div>
       </template>
 
@@ -55,15 +55,16 @@
         </el-table-column>
         <el-table-column label="操作" width="178" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openProfile(row)">360视图</el-button>
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button v-perms="'asset:customer:profile'" link type="primary" @click="openProfile(row)">360视图</el-button>
+            <el-button v-perms="'asset:customer:update'" link type="primary" @click="openEdit(row)">编辑</el-button>
             <el-dropdown style="margin-left: 6px; vertical-align: middle" @command="(cmd: string) => onRowCommand(cmd, row)">
               <el-button link type="primary">更多<el-icon><ArrowDown /></el-icon></el-button>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item command="apply">变更申请</el-dropdown-item>
-                  <el-dropdown-item v-if="row.status !== 2" command="close" divided>销户</el-dropdown-item>
-                  <el-dropdown-item command="delete">删除</el-dropdown-item>
+                  <!-- T3 备案：写端按钮挂 v-perms（R-W4；码=V5 BUTTON 种子逐字 asset:apply:create/customer:status/customer:delete） -->
+                  <el-dropdown-item v-perms="'asset:apply:create'" command="apply">变更申请</el-dropdown-item>
+                  <el-dropdown-item v-if="row.status !== 2" v-perms="'asset:customer:status'" command="close" divided>销户</el-dropdown-item>
+                  <el-dropdown-item v-perms="'asset:customer:delete'" command="delete">删除</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
@@ -144,7 +145,8 @@
             </el-table-column>
             <el-table-column label="操作" width="90" fixed="right" align="center">
               <template #default="{ row }">
-                <el-button v-if="row.status === 0 && isAdmin" link type="primary" @click="openAudit(row)">审核</el-button>
+                <!-- T3 备案：审核按钮显隐改读权限码 asset:apply:audit（V5 BUTTON 4533 种子真值；旧 isAdmin 角色硬编码砍除） -->
+                <el-button v-if="row.status === 0" v-perms="'asset:apply:audit'" link type="primary" @click="openAudit(row)">审核</el-button>
                 <span v-else>-</span>
               </template>
             </el-table-column>
@@ -268,84 +270,63 @@
       </el-descriptions>
 
       <el-tabs v-model="activeTab">
-        <el-tab-pane label="抄表记录" name="meter">
-          <el-table :data="profileData.meterReads || []" size="small" border max-height="320">
+        <!-- T3 备案：原跨域四段（meterReads/bills/payments/icCards/icTrans）砍除——后端 profile 实码为 D-A2
+             资产域四段契约（customer/meters/changes/applies，CustomerServiceImpl profile() 实码；跨域段后端注释
+             占位待 Phase ③ 渐补），原四段消费无数据源恒为空表，改接资产域三段（文案取 V5 菜单/既有页既有词）。 -->
+        <el-tab-pane label="水表档案" name="meters">
+          <el-table :data="profileData.meters || []" size="small" border max-height="320">
             <el-table-column prop="meterNo" label="表号" width="120" />
-            <el-table-column prop="lastRead" label="上次读数" width="100" align="right" />
-            <el-table-column prop="currentRead" label="本次读数" width="100" align="right" />
-            <el-table-column prop="usageAmount" label="用量" width="90" align="right" />
-            <el-table-column label="时间" width="160">
-              <template #default="{ row }">{{ fmtTime(row.readTime || row.createTime) }}</template>
-            </el-table-column>
-            <el-table-column label="状态" align="center">
-              <template #default="{ row }">
-                <el-tag size="small" :type="row.status === 2 ? 'danger' : 'success'">
-                  {{ row.status === 2 ? '异常' : '正常' }}
-                </el-tag>
-              </template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
-        <el-tab-pane label="账单" name="bill">
-          <el-table :data="profileData.bills || []" size="small" border max-height="320">
-            <el-table-column prop="billNo" label="账单号" width="170" />
-            <el-table-column prop="totalAmount" label="应收" width="90" align="right" />
-            <el-table-column prop="paidAmount" label="已缴" width="90" align="right" />
+            <el-table-column prop="meterModel" label="型号" width="110" />
+            <el-table-column prop="caliber" label="口径" width="80" align="center" />
+            <el-table-column prop="installAddress" label="安装位置" min-width="140" show-overflow-tooltip />
             <el-table-column label="状态" width="80" align="center">
               <template #default="{ row }">
-                <el-tag size="small" :type="row.status === 1 ? 'success' : row.status === 2 ? 'danger' : 'warning'">
-                  {{ billStatusText(row.status) }}
+                <el-tag size="small" :type="meterStatusType(row.status)">
+                  {{ meterStatusText(row.status) }}
                 </el-tag>
               </template>
-            </el-table-column>
-            <el-table-column label="出账时间">
-              <template #default="{ row }">{{ fmtTime(row.generateTime) }}</template>
             </el-table-column>
           </el-table>
         </el-tab-pane>
-        <el-tab-pane label="缴费记录" name="pay">
-          <el-table :data="profileData.payments || []" size="small" border max-height="320">
-            <el-table-column prop="paymentNo" label="支付单号" width="190" />
-            <el-table-column prop="payAmount" label="金额" width="100" align="right" />
-            <el-table-column prop="payChannel" label="渠道" width="90" align="center" />
-            <el-table-column label="状态" width="90" align="center">
-              <template #default="{ row }">
-                <el-tag size="small" :type="row.payStatus === 2 ? 'success' : row.payStatus === 4 ? 'info' : 'warning'">
-                  {{ payStatusText(row.payStatus) }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="支付时间">
-              <template #default="{ row }">{{ fmtTime(row.payTime || row.createTime) }}</template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
-        <el-tab-pane label="IC卡" name="ic">
-          <el-table :data="profileData.icCards || []" size="small" border max-height="150">
-            <el-table-column prop="cardNo" label="卡号" />
-            <el-table-column prop="balance" label="余额" width="100" align="right" />
-            <el-table-column prop="totalRecharge" label="累计充值" width="110" align="right" />
-            <el-table-column label="状态" width="90" align="center">
-              <template #default="{ row }">
-                <el-tag size="small" :type="row.status === 0 ? 'success' : 'warning'">
-                  {{ row.status === 0 ? '正常' : '已挂失' }}
-                </el-tag>
-              </template>
-            </el-table-column>
-          </el-table>
-          <el-table :data="profileData.icTrans || []" size="small" border max-height="220" style="margin-top: 8px">
-            <el-table-column prop="cardNo" label="卡号" width="140" />
+        <el-tab-pane label="表务流转" name="changes">
+          <el-table :data="profileData.changes || []" size="small" border max-height="320">
             <el-table-column label="类型" width="80" align="center">
               <template #default="{ row }">
-                <span :style="{ color: row.transType === 'recharge' ? '#67c23a' : '#f56c6c' }">
-                  {{ row.transType === 'recharge' ? '充值' : '扣费' }}
-                </span>
+                <el-tag size="small" :type="row.changeType === 2 ? 'success' : 'warning'" effect="plain">
+                  {{ changeTypeText(row.changeType) }}
+                </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="amount" label="金额" width="90" align="right" />
-            <el-table-column prop="balanceAfter" label="变动后余额" width="110" align="right" />
+            <el-table-column prop="oldMeterNo" label="原表号" width="120" />
+            <el-table-column label="新表号" width="120">
+              <template #default="{ row }">{{ row.newMeterNo || '-' }}</template>
+            </el-table-column>
+            <el-table-column prop="operator" label="操作人" width="90" />
             <el-table-column label="时间">
               <template #default="{ row }">{{ fmtTime(row.createTime) }}</template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+        <el-tab-pane label="变更申请" name="applies">
+          <el-table :data="profileData.applies || []" size="small" border max-height="320">
+            <el-table-column prop="applyNo" label="申请单号" width="160" />
+            <el-table-column label="类型" width="80" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.applyType === 1 ? 'primary' : 'danger'" effect="plain">
+                  {{ row.applyType === 1 ? '过户' : '销户' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="新户名" width="100">
+              <template #default="{ row }">{{ row.newOwner || '-' }}</template>
+            </el-table-column>
+            <el-table-column prop="reason" label="申请原因" min-width="140" show-overflow-tooltip />
+            <el-table-column label="状态" width="90" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.status === 0 ? 'warning' : row.status === 1 ? 'success' : 'info'">
+                  {{ applyStatusText(row.status) }}
+                </el-tag>
+              </template>
             </el-table-column>
           </el-table>
         </el-tab-pane>
@@ -355,16 +336,12 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, computed, onMounted, watch } from 'vue'
+import { reactive, ref, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Plus, ArrowDown } from '@element-plus/icons-vue'
 import { pageCustomers, saveCustomer, updateCustomer, updateCustomerStatus, deleteCustomer, customerProfile, pageCustomerApplies, createCustomerApply, auditCustomerApply, type Customer } from '@/api/customer'
 import { fmtTime } from '@/utils/format'
-import { useUserStore } from '@/store/user'
 
-const userStore = useUserStore()
-// T1-R：quality 评审整改——profile 返回 roles[]（无 roleKey 单值字段），admin 判定改读 roles[]（与 MainLayout isAdmin 同口径）
-const isAdmin = computed(() => (userStore.userInfo?.roles || []).includes('admin'))
 const pageTab = ref('list')
 
 const query = reactive({ current: 1, size: 10, keyword: '', companyCode: '', status: undefined as number | undefined })
@@ -383,7 +360,7 @@ const formRules = {
 
 const profileVisible = ref(false)
 const profileData = ref<any>({})
-const activeTab = ref('meter')
+const activeTab = ref('meters')
 
 function statusText(s: number) {
   return s === 1 ? '暂停' : s === 2 ? '销户' : '正常'
@@ -391,11 +368,15 @@ function statusText(s: number) {
 function waterUseText(t: number) {
   return t === 2 ? '非居民' : t === 3 ? '特种' : '居民生活'
 }
-function billStatusText(s: number) {
-  return s === 1 ? '已缴' : s === 2 ? '逾期' : s === 3 ? '作废' : '未缴'
+// T3 备案：360 抽屉资产域段枚举文案（实码常量：MeterInfo ST_IN_USE 0..ST_SCRAPPED 4 / MeterChange TYPE_REPLACE 1..TYPE_REMOVE 3）
+function meterStatusText(s: number) {
+  return ['在用', '停用', '故障', '已拆除', '已报废'][s] ?? String(s)
 }
-function payStatusText(s: number) {
-  return s === 2 ? '成功' : s === 4 ? '已退款' : '待支付'
+function meterStatusType(s: number) {
+  return s === 0 ? 'success' : s === 2 ? 'danger' : s === 1 ? 'warning' : 'info'
+}
+function changeTypeText(t: number) {
+  return t === 2 ? '维修' : t === 3 ? '拆表' : '换表'
 }
 
 async function loadData() {
@@ -568,7 +549,7 @@ watch(pageTab, (t) => {
 })
 
 async function openProfile(row: Customer) {
-  activeTab.value = 'meter'
+  activeTab.value = 'meters'
   const res = await customerProfile(row.id!)
   if (res.code === 200) {
     profileData.value = res.data || {}

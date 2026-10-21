@@ -23,11 +23,13 @@
             <el-option label="已出账" :value="1" />
             <el-option label="异常" :value="2" />
           </el-select>
+          <!-- T3 备案：anomaly-count 角标为 T3 新增消费点（V7 BUTTON 4614「异常角标」既有能力，T1 备案未接） -->
+          <el-tag v-if="anomalyCount > 0" type="danger" effect="plain">异常 {{ anomalyCount }} 条</el-tag>
           <el-button type="primary" plain @click="onSearch">查询</el-button>
-          <el-button type="info" :icon="Document" @click="handleDownloadTemplate">下载模板</el-button>
-          <el-button type="success" :icon="Upload" :loading="importing" @click="triggerImport">导入 Excel</el-button>
-          <el-button type="warning" :icon="Download" :loading="exporting" @click="handleExport">导出 Excel</el-button>
-          <el-button type="primary" :icon="Plus" @click="openDialog">提交抄表</el-button>
+          <el-button v-perms="'metering:meter:template'" type="info" :icon="Document" @click="handleDownloadTemplate">下载模板</el-button>
+          <el-button v-perms="'metering:meter:import'" type="success" :icon="Upload" :loading="importing" @click="triggerImport">导入 Excel</el-button>
+          <el-button v-perms="'metering:meter:export'" type="warning" :icon="Download" :loading="exporting" @click="handleExport">导出 Excel</el-button>
+          <el-button v-perms="'metering:meter:submit'" type="primary" :icon="Plus" @click="openDialog">提交抄表</el-button>
         </div>
       </div>
     </template>
@@ -49,7 +51,7 @@
       </el-table-column>
       <el-table-column label="操作" width="110" fixed="right">
         <template #default="{ row }">
-          <el-button v-if="row.status === 2" link type="success" @click="handleMarkNormal(row)">标记正常</el-button>
+          <el-button v-if="row.status === 2" v-perms="'metering:meter:mark-normal'" link type="success" @click="handleMarkNormal(row)">标记正常</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -95,13 +97,20 @@
 import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Upload, Download, Document } from '@element-plus/icons-vue'
-import { pageMeter, submitMeterRead, exportMeterExcel, importMeterExcel, downloadMeterTemplate, markNormal } from '@/api/meter'
+import { pageMeter, submitMeterRead, exportMeterExcel, importMeterExcel, downloadMeterTemplate, markNormal, meterAnomalyCount } from '@/api/meter'
 import type { MeterReadRecord } from '@/types'
 
 const list = ref<MeterReadRecord[]>([])
 const total = ref(0)
 const loading = ref(false)
 const query = reactive({ current: 1, size: 10, companyCode: '', status: undefined as number | undefined })
+// T3 备案：anomaly-count 角标（后端 Result<Long>，Long→String 序列化故 Number() 兜底）
+const anomalyCount = ref(0)
+
+async function loadAnomalyCount() {
+  const res = await meterAnomalyCount()
+  if (res.code === 200) anomalyCount.value = Number(res.data) || 0
+}
 
 const exporting = ref(false)
 const importing = ref(false)
@@ -163,13 +172,25 @@ async function submit() {
   if (!formRef.value) return
   await formRef.value.validate(async (valid: boolean) => {
     if (!valid) return
-    const res = await submitMeterRead(form)
+    // T3 备案：后端 submitMeterRead 幂等键校验 readTime 必传（MeterReadServiceImpl L42-45「抄表幂等键缺失」），
+    // 旧源页面本就无该输入项（旧仓库同缺陷）；提交时补当前本地时间。JacksonConfig 仅 Long→String、
+    // 无 LocalDateTime 全局格式（application.yml 仅 time-zone）→ 解析口径取 ISO 'T' 形态（yyyy-MM-ddTHH:mm:ss）。
+    const payload = { ...form, readTime: nowIsoLocal() }
+    const res = await submitMeterRead(payload)
     if (res.code === 200) {
       ElMessage.success('抄表提交成功')
       dialogVisible.value = false
       loadData()
+      loadAnomalyCount()
     }
   })
+}
+
+/** 本地时间 ISO 形态（东八区业务口径，避免 toISOString 的 UTC 偏移） */
+function nowIsoLocal(): string {
+  const d = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
 }
 
 /** 导出 Excel */
@@ -216,6 +237,7 @@ async function handleFileSelected(e: Event) {
     const count = await importMeterExcel(file)
     ElMessage.success(`导入成功，共 ${count} 条记录`)
     loadData()
+    loadAnomalyCount()
   } catch (e: any) {
     ElMessage.error(e?.message || '导入失败')
   } finally {
@@ -237,13 +259,17 @@ async function handleMarkNormal(row: MeterReadRecord) {
     if (res.code === 200) {
       ElMessage.success('已标记为正常')
       loadData()
+      loadAnomalyCount()
     }
   } catch {
     // 失败由拦截器统一提示
   }
 }
 
-onMounted(loadData)
+onMounted(() => {
+  loadData()
+  loadAnomalyCount()
+})
 </script>
 
 <style scoped>
