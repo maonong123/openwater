@@ -50,8 +50,8 @@ export function deleteUser(id: string | number) {
 export function resetUserPassword(id: string | number) {
   return request({ url: `/system/user/${id}/password`, method: 'put', data: { newPassword: '123456' } })
 }
-// A10 备案：后端 UserAdminController 无 status 端点——占位保留（user/index.vue 既有调用点），
-// 运行期将 404，Task 2 页面甄别处置（隐藏状态列或改 PUT /system/user）。
+// T2 备案：后端 UserAdminController 无 status 端点——user/index.vue 调用点已砍除（页面操作列备案注释），
+// 本占位函数无消费点保留（Phase ③ 债务：若需启停走 PUT /system/user 的 status 字段）。
 export function updateUserStatus(id: string | number, status: number) {
   return request({ url: `/system/user/status/${id}/${status}`, method: 'post' })
 }

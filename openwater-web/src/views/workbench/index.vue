@@ -69,29 +69,9 @@
           </div>
         </el-card>
 
-        <!-- 服务状态 -->
-        <el-card>
-          <template #header>
-            <div class="card-header">
-              <span>服务健康</span>
-              <el-button link type="primary" @click="router.push('/system')">详情 →</el-button>
-            </div>
-          </template>
-          <div v-if="healthLoading" class="empty-tip">检测中…</div>
-          <template v-else>
-            <div class="health-summary">
-              <span class="status-dot" :class="healthAllUp ? 'ok' : 'bad'" />
-              {{ healthAllUp ? '全部服务在线' : `${healthDown} 项离线` }}
-              <span class="health-time">{{ healthCheckedAt }}</span>
-            </div>
-            <div class="health-tags">
-              <el-tag v-for="s in healthServices" :key="s.address" size="small"
-                :type="s.up ? 'success' : 'danger'" effect="plain" class="health-tag">
-                {{ s.name.replace('服务', '') }}
-              </el-tag>
-            </div>
-          </template>
-        </el-card>
+        <!-- T2 备案：服务健康卡砍除——唯一数据源 GET /system/system/health 在 OpenWater 后端无对应端点
+             （原为微服务健康检查，OpenWater 单体架构无此域），运行期恒 404；Phase ③ 债务。
+             同源系统监控页（views/system）一并砍除，详见 router/index.ts 备案。 -->
       </el-col>
     </el-row>
   </div>
@@ -102,7 +82,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Bell, Suitcase, DocumentChecked, Tickets, Plus, Edit, Money,
-  Warning, Monitor, User, Odometer, Operation, ArrowRight
+  Warning, User, Odometer, Operation, ArrowRight
 } from '@element-plus/icons-vue'
 import { useUserStore } from '@/store/user'
 import { alarmStats } from '@/api/alarm'
@@ -110,7 +90,6 @@ import { orderStats, pageOrders } from '@/api/workorder'
 import { pageCustomerApplies } from '@/api/customer'
 import { pageUrge } from '@/api/urge'
 import { latestNotices } from '@/api/notice'
-import { request } from '@/api/request'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -125,11 +104,6 @@ const pendingApplies = ref(0)
 const overdueBills = ref(0)
 const recentOrders = ref<any[]>([])
 const notices = ref<any[]>([])
-const healthServices = ref<any[]>([])
-const healthAllUp = ref(true)
-const healthDown = ref(0)
-const healthCheckedAt = ref('')
-const healthLoading = ref(true)
 
 // T1-R：quality 评审整改——待办卡 4 处死链对齐 A6 全路径路由真值（/alarm→/ops/alarm、/workorder→/ops/workorder、/customer→/asset/customer、/urge→/billing/urge）
 const todos = computed(() => [
@@ -141,13 +115,13 @@ const todos = computed(() => [
 
 // T1-R：quality 评审整改——快捷入口 6 处死链对齐 A6 全路径真值（/customer→/asset/customer、/meterinfo→/asset/meter、
 // /billing→/billing/bill、/payment→/payment/pay、/alarm→/ops/alarm、/workorder→/ops/workorder）；
-// 数据大屏卡砍除（/bigscreen 路由未建，后端无对应页面）
+// 数据大屏卡砍除（/bigscreen 路由未建，后端无对应页面）；
+// T2：系统监控卡砍除（views/system 页同步砍除，后端无健康检查域，详见 router 备案）
 const shortcuts = [
   { label: '客户档案', icon: User, color: '#1684fc', to: '/asset/customer' },
   { label: '表务管理', icon: Odometer, color: '#67c23a', to: '/asset/meter' },
   { label: '账单管理', icon: Edit, color: '#e6a23c', to: '/billing/bill' },
   { label: '支付管理', icon: Money, color: '#9a66e8', to: '/payment/pay' },
-  { label: '系统监控', icon: Monitor, color: '#909399', to: '/system' },
   { label: '报警中心', icon: Warning, color: '#f56c6c', to: '/ops/alarm' },
   { label: '工单管理', icon: Operation, color: '#2ee6ca', to: '/ops/workorder' }
 ]
@@ -159,10 +133,9 @@ async function loadAll() {
     pageCustomerApplies({ status: 0, size: 1, current: 1 }),
     pageUrge({ current: 1, size: 1 }),
     pageOrders({ current: 1, size: 5 }),
-    latestNotices(5),
-    request<any>({ url: '/system/system/health', method: 'get' })
+    latestNotices(5)
   ])
-  const [alarm, wostats, applies, urge, orders, notice, health] = results.map(r =>
+  const [alarm, wostats, applies, urge, orders, notice] = results.map(r =>
     r.status === 'fulfilled' ? r.value : null
   )
   if (alarm?.code === 200 && alarm.data) alarmTotal.value = Number(alarm.data.total || 0)
@@ -171,15 +144,6 @@ async function loadAll() {
   if (urge?.code === 200) overdueBills.value = Number(urge.data?.total || 0)
   if (orders?.code === 200 && orders.data) recentOrders.value = orders.data.records || []
   if (notice?.code === 200 && notice.data) notices.value = notice.data
-  if (health?.code === 200 && health.data) {
-    healthServices.value = (health.data.items || []).filter(
-      (i: any) => /^127\.0\.0\.1:80\d{2}$/.test(i.address)
-    )
-    healthAllUp.value = !!health.data.allUp
-    healthDown.value = Number(health.data.down || 0)
-    healthCheckedAt.value = health.data.checkedAt || ''
-  }
-  healthLoading.value = false
 }
 
 onMounted(loadAll)
@@ -253,9 +217,4 @@ onMounted(loadAll)
 .empty-tip { text-align: center; color: #c0c4cc; font-size: 13px; padding: 16px 0; }
 
 .card-header { display: flex; justify-content: space-between; align-items: center; }
-
-.health-summary { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #303133; }
-.health-time { font-size: 12px; color: #c0c4cc; font-weight: 400; margin-left: auto; }
-.health-tags { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
-.health-tag { margin: 0; }
 </style>

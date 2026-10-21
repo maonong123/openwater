@@ -32,7 +32,9 @@ const routes: RouteRecordRaw[] = [
       { path: 'payment/iccard', name: 'IcCard', component: () => import('@/views/iccard/index.vue'), meta: { title: 'IC卡管理', requiresAuth: true } },
       { path: 'payment/reconcile', name: 'Reconcile', component: () => import('@/views/reconcile/index.vue'), meta: { title: '对账管理', requiresAuth: true } },
       { path: 'system/log', name: 'Log', component: () => import('@/views/log/index.vue'), meta: { title: '操作日志', requiresAuth: true } },
-      { path: 'system', name: 'System', component: () => import('@/views/system/index.vue'), meta: { title: '系统监控', requiresAuth: true, roles: ['admin'] } },
+      // T2 备案：系统监控页无 OpenWater 后端对应，砍除（Phase ③ 债务可按 /api/system/log+dict 重造）——
+      // 原页唯一数据源 GET /system/system/health 在 openwater-server 全源码零对应（微服务健康检查域，
+      // OpenWater 单体架构无此域）；meta.roles: ['admin'] 守卫样例随页移除（/system/user 行保留同款守卫）。
       { path: 'report/report', name: 'Report', component: () => import('@/views/report/index.vue'), meta: { title: '统计报表', requiresAuth: true } },
       { path: 'profile', name: 'Profile', component: () => import('@/views/profile/index.vue'), meta: { title: '个人信息', requiresAuth: true } }
     ]
