@@ -29,7 +29,7 @@
 - Create（copy）: `openwater-web/**` ← water-web（排除 node_modules/dist/.git）
 - Modify（copy 后适配）: `openwater-web/src/api/request.ts`、`src/api/login.ts`、`src/store/user.ts`、`src/directives/permission.ts`、`src/layouts/MainLayout.vue`、`src/router/index.ts`、`package.json`、`src/main.ts`
 
-- [ ] **Step 1: 全仓 copy 基底（含砍除）**
+- [x] **Step 1: 全仓 copy 基底（含砍除）**
 
 ```powershell
 robocopy D:\shuiwu\water-web D:\shuiwu\openwater-web /E /XD node_modules dist .git /XF package-lock.json
@@ -46,7 +46,7 @@ Remove-Item -Force D:\shuiwu\openwater-web\src\api\company.ts,
 
 Expected: openwater-web 就位；views 20 目录；api 18 文件（含 notice.ts）。
 
-- [ ] **Step 2: A1 request.ts（全文替换）**
+- [x] **Step 2: A1 request.ts（全文替换）**
 
 ```ts
 import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios'
@@ -114,7 +114,7 @@ export function request<T = any>(config: AxiosRequestConfig): Promise<ApiResult<
 export default service
 ```
 
-- [ ] **Step 3: A2 login.ts（全文替换）**
+- [x] **Step 3: A2 login.ts（全文替换）**
 
 ```ts
 import request from '@/api/request'
@@ -161,7 +161,7 @@ export function fetchPerms() {
 }
 ```
 
-- [ ] **Step 4: A3 store/user.ts（全文替换）**
+- [x] **Step 4: A3 store/user.ts（全文替换）**
 
 ```ts
 import { defineStore } from 'pinia'
@@ -229,7 +229,7 @@ export const useUserStore = defineStore('user', () => {
 })
 ```
 
-- [ ] **Step 5: A4 directives/permission.ts（全文替换）**
+- [x] **Step 5: A4 directives/permission.ts（全文替换）**
 
 ```ts
 import type { App, Directive } from 'vue'
@@ -272,7 +272,7 @@ export function setupPermsDirective(app: App) {
 export default permission
 ```
 
-- [ ] **Step 6: A5 MainLayout.vue 侧栏动态菜单（差异表编辑）**
+- [x] **Step 6: A5 MainLayout.vue 侧栏动态菜单（差异表编辑）**
 
 读 copy 后的 `openwater-web/src/layouts/MainLayout.vue`，把**静态菜单数组/列表段**替换为动态渲染（保留顶栏/用户区/退出逻辑不动）：
 
@@ -314,7 +314,7 @@ function go(path: string) {
 
 Expected: 侧栏渲染 V2~V13 全部 DIR/MENU 节点；菜单 path 即路由 full path（与 A6 一致）。
 
-- [ ] **Step 7: A6 router/index.ts（全文替换）**
+- [x] **Step 7: A6 router/index.ts（全文替换）**
 
 ```ts
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
@@ -391,7 +391,7 @@ router.afterEach((to) => {
 export default router
 ```
 
-- [ ] **Step 8: A7/A8/A9 三小件**
+- [x] **Step 8: A7/A8/A9 三小件**
 
 - A7：`vite.config.ts` **零改**（proxy '/api'→127.0.0.1:8080 已对 OpenWater 单体；manualChunks/alias 复用）——仅确认不碰。
 - A8：`package.json` 改 `"name": "openwater-web"`、`"version": "0.1.0"`（scripts/deps 全保留）。
@@ -404,7 +404,7 @@ setupPermissionDirective(app)
 setupPermsDirective(app)
 ```
 
-- [ ] **Step 9: A10 api 层 URL 全扫描对齐（机械步骤+对账表）**
+- [x] **Step 9: A10 api 层 URL 全扫描对齐（机械步骤+对账表）**
 
 ```powershell
 Select-String -Path D:\shuiwu\openwater-web\src\api\*.ts -Pattern "url: '([^']+)'" | ForEach-Object { $_.Line.Trim() }
@@ -441,7 +441,7 @@ Select-String -Path D:\shuiwu\openwater-server\modules\module-*\src\main\java\or
 
 产出：对账表写入各 api 文件头 javadoc 备案段（文件级，一行一端点）。
 
-- [ ] **Step 10: npm install + 编译门**
+- [x] **Step 10: npm install + 编译门**
 
 ```powershell
 npm --prefix D:\shuiwu\openwater-web install
@@ -450,7 +450,7 @@ npm --prefix D:\shuiwu\openwater-web run build
 
 Expected: build 零错（vue-tsc 严格检查通过）。TS 报错：最小修正+备案（砍除页面遗留引用/import 类型缺失为高发区）。
 
-- [ ] **Step 11: 定点 commit**
+- [x] **Step 11: 定点 commit**
 
 ```powershell
 git add openwater-web/
@@ -463,10 +463,10 @@ git commit -m "feat(step6): T1 openwater-web 平移+对接适配层（A1~A10，b
 **Files:**
 - Verify/Modify: `openwater-web/src/views/user/index.vue`、`src/views/system/index.vue`、`src/views/log/index.vue`、`src/api/user.ts`
 
-- [ ] **Step 1: log 页数据源对齐**——`log/index.vue` 改接 `GET /api/system/log/oper-page`（后端 LogQueryController 实查：oper-page/login-page 两端；PageResult<SysOperLog>）。旧页若分页参数不同（page/size→current/size）对齐。
-- [ ] **Step 2: user 页适配**——`user/index.vue` 消费 api/user.ts（A10 已对齐 /system/user/*）；页面内 `roleKey`/单角色引用改 `roles[]`（v-permission 值不变）；若页面调用字典接口核实 /api/system/dict/*。
-- [ ] **Step 3: system 监控页甄别**——读 `system/index.vue`：若数据源为 dataAccess 域/kafka/健康检查类无 OpenWater 对应 → 从 views+router 删除并 javadoc 备案；若有 /api/system/dict/menu 对应页 → 保留适配。二选一必须成文。
-- [ ] **Step 4: build 绿 + 定点 commit**
+- [x] **Step 1: log 页数据源对齐**——`log/index.vue` 改接 `GET /api/system/log/oper-page`（后端 LogQueryController 实查：oper-page/login-page 两端；PageResult<SysOperLog>）。旧页若分页参数不同（page/size→current/size）对齐。
+- [x] **Step 2: user 页适配**——`user/index.vue` 消费 api/user.ts（A10 已对齐 /system/user/*）；页面内 `roleKey`/单角色引用改 `roles[]`（v-permission 值不变）；若页面调用字典接口核实 /api/system/dict/*。
+- [x] **Step 3: system 监控页甄别**——读 `system/index.vue`：若数据源为 dataAccess 域/kafka/健康检查类无 OpenWater 对应 → 从 views+router 删除并 javadoc 备案；若有 /api/system/dict/menu 对应页 → 保留适配。二选一必须成文。
+- [x] **Step 4: build 绿 + 定点 commit**
 
 ```powershell
 npm --prefix D:\shuiwu\openwater-web run build
@@ -479,9 +479,9 @@ git commit -m "feat(step6): T2 系统域页面甄别（log→oper-page/user→ro
 **Files:**
 - Verify/Modify: `openwater-web/src/views/customer/index.vue`、`views/meter/index.vue`、`views/meterinfo/index.vue`、`views/price/index.vue` + 对应 api 文件
 
-- [ ] **Step 1: 逐页 API 契约核验**——每页：URL/参数名（current/size/status/companyCode）/body 字段（customerNo/meterNo/lastRead/currentRead/readTime…）对齐 OpenWater 实码（后端 controller 取证 grep 同 A10）；过户申请面（apply create/page/audit）在 customer 页核实权限码 `asset:apply:audit`。
-- [ ] **Step 2: 修复申报**——参数/字段名不一致处最小修正+行内备案。
-- [ ] **Step 3: build 绿 + 定点 commit**
+- [x] **Step 1: 逐页 API 契约核验**——每页：URL/参数名（current/size/status/companyCode）/body 字段（customerNo/meterNo/lastRead/currentRead/readTime…）对齐 OpenWater 实码（后端 controller 取证 grep 同 A10）；过户申请面（apply create/page/audit）在 customer 页核实权限码 `asset:apply:audit`。
+- [x] **Step 2: 修复申报**——参数/字段名不一致处最小修正+行内备案。
+- [x] **Step 3: build 绿 + 定点 commit**
 
 ```powershell
 npm --prefix D:\shuiwu\openwater-web run build
@@ -494,9 +494,9 @@ git commit -m "feat(step6): T3 资产计量域页面甄别（customer/meter/mete
 **Files:**
 - Verify/Modify: `openwater-web/src/views/billing/index.vue`、`views/urge/index.vue`、`views/payment/index.vue`、`views/iccard/index.vue`、`views/reconcile/index.vue` + 对应 api 文件
 
-- [ ] **Step 1: 逐页 API 契约核验**——billing（generate/generate-batch/settle?billNo=&paidAmount= @RequestParam 款/rollback?billNo=&refundAmount=/page?status=/export?status=）；urge（page?current=&size=&companyCode=&keyword=/export 同参）；payment（create body/success?paymentNo=&tradeNo=/refund?paymentNo=&amount=/page?payStatus=）；iccard（open body/recharge?cardNo=&amount=/consume 同/report-loss?cardNo=/page/trans/page?cardNo=&current=&size=/trans/export）；reconcile（run body List/page?status=）。**@RequestParam 端点前端须用 params 而非 data**（billing settle/rollback/payment success/refund/iccard recharge 等全数核验）。
-- [ ] **Step 2: 修复申报**——参数传递形态（params vs data）/字段名/状态字典（pay_status 0创建1支付中2成功3失败4退款；bill status 0未缴1已缴2逾期3作废）不一致处最小修正+行内备案。
-- [ ] **Step 3: build 绿 + 定点 commit**
+- [x] **Step 1: 逐页 API 契约核验**——billing（generate/generate-batch/settle?billNo=&paidAmount= @RequestParam 款/rollback?billNo=&refundAmount=/page?status=/export?status=）；urge（page?current=&size=&companyCode=&keyword=/export 同参）；payment（create body/success?paymentNo=&tradeNo=/refund?paymentNo=&amount=/page?payStatus=）；iccard（open body/recharge?cardNo=&amount=/consume 同/report-loss?cardNo=/page/trans/page?cardNo=&current=&size=/trans/export）；reconcile（run body List/page?status=）。**@RequestParam 端点前端须用 params 而非 data**（billing settle/rollback/payment success/refund/iccard recharge 等全数核验）。
+- [x] **Step 2: 修复申报**——参数传递形态（params vs data）/字段名/状态字典（pay_status 0创建1支付中2成功3失败4退款；bill status 0未缴1已缴2逾期3作废）不一致处最小修正+行内备案。
+- [x] **Step 3: build 绿 + 定点 commit**
 
 ```powershell
 npm --prefix D:\shuiwu\openwater-web run build
@@ -509,9 +509,9 @@ git commit -m "feat(step6): T4 计费支付域页面甄别（billing/urge/paymen
 **Files:**
 - Verify/Modify: `openwater-web/src/views/alarm/index.vue`、`views/workorder/index.vue`、`views/inspection/index.vue`、`views/report/index.vue`、`views/dashboard/index.vue`、`views/workbench/index.vue`、`views/profile/index.vue`
 
-- [ ] **Step 1: 逐页 API 契约核验**——alarm（page?alarmType=&level=&status=/stats/timeliness/export/scan POST/handle/{id}?remark=）；workorder（含 timeliness/trend?days=）；inspection（report-abnormal?abnormalDesc=?核实后端 @RequestParam 名）；report（monthly?year=/dma-balance?year=&month=/workorder-report?year=）；dashboard（七端全 GET 无参/params）；workbench（notice.ts→/ops/notice/latest?limit= 实证已留；若引用 operators.ts 已删则改直调或砍引用）；profile（profile 端数据 userId/username/roles[] 展示对齐）。
-- [ ] **Step 2: 修复申报**——不一致处最小修正+行内备案（workbench 若有大屏图表接 dashboard 端点对齐）。
-- [ ] **Step 3: build 绿 + 定点 commit**
+- [x] **Step 1: 逐页 API 契约核验**——alarm（page?alarmType=&level=&status=/stats/timeliness/export/scan POST/handle/{id}?remark=）；workorder（含 timeliness/trend?days=）；inspection（report-abnormal?abnormalDesc=?核实后端 @RequestParam 名）；report（monthly?year=/dma-balance?year=&month=/workorder-report?year=）；dashboard（七端全 GET 无参/params）；workbench（notice.ts→/ops/notice/latest?limit= 实证已留；若引用 operators.ts 已删则改直调或砍引用）；profile（profile 端数据 userId/username/roles[] 展示对齐）。
+- [x] **Step 2: 修复申报**——不一致处最小修正+行内备案（workbench 若有大屏图表接 dashboard 端点对齐）。
+- [x] **Step 3: build 绿 + 定点 commit**
 
 ```powershell
 npm --prefix D:\shuiwu\openwater-web run build
@@ -527,7 +527,7 @@ git commit -m "feat(step6): T5 运营报表域页面甄别（alarm/workorder/ins
 
 **方法备案**：列名真值以盘上 V4/V6/V8/V10/V12 DDL 为准（勿凭记忆拼写列名）。**Step 1 前先跑取证**：
 
-- [ ] **Step 1: V14 列名取证 + 按数据矩阵落盘 SQL**
+- [x] **Step 1: V14 列名取证 + 按数据矩阵落盘 SQL**
 
 ```powershell
 Select-String -Path D:\shuiwu\openwater-server\server\src\main\resources\db\migration\V4__asset.sql,V6__metering.sql,V8__billing.sql,V10__payment.sql,V12__ops.sql -Pattern '^\s*`(\w+)`'
@@ -558,7 +558,7 @@ Select-String -Path D:\shuiwu\openwater-server\server\src\main\resources\db\migr
 
 Expected: 空输出（零重复）。
 
-- [ ] **Step 2: README.md（仓库根，全文）**
+- [x] **Step 2: README.md（仓库根，全文）**
 
 ````markdown
 # OpenWater · 智慧水务开源平台
@@ -617,13 +617,13 @@ npm run build      # 产物 dist/
 [MIT](LICENSE)
 ````
 
-- [ ] **Step 3: LICENSE（MIT 标准全文，版权行 `Copyright (c) 2026 OpenWater Contributors`）+ docs/deploy.md + docs/dev.md**
+- [x] **Step 3: LICENSE（MIT 标准全文，版权行 `Copyright (c) 2026 OpenWater Contributors`）+ docs/deploy.md + docs/dev.md**
 
 - `LICENSE`：MIT 标准模板全文（Permission/Notice 两段，中文注释行可免）。
 - `docs/deploy.md`：环境要求（JDK17/Node20+/MySQL8/Redis）→ 建库 → 后端配置与启动（环境变量表六键+JWT 密钥说明 WATER_JWT_SECRET 必须≥32 字符）→ Flyway 说明（V1~V14 自动执行，禁止手工改）→ 前端构建与 Nginx 反代示例（location /api → 后端 8080；/ → dist）→ 账号与首次登录 → 按需启停开关说明（OPENWATER_MODULES_OPS_ENABLED / OPENWATER_MODULES_REPORT_ENABLED，默认 true）。
 - `docs/dev.md`：仓库结构 → 后端开发（模块规约/三段式纪律摘要/MapperScan/Result 规约/ OperLog·hasPermi 惯例/迁移纪律）→ 前端开发（目录结构/request 封装/动态菜单/v-perms/新增页面步骤）→ 测试（mvn verify/npm run build）→ 提交纪律（禁 add -A/定点 commit）。
 
-- [ ] **Step 4: .github/workflows/ci.yml（全文）**
+- [x] **Step 4: .github/workflows/ci.yml（全文）**
 
 ```yaml
 name: CI
@@ -655,8 +655,8 @@ jobs:
           npm run build
 ```
 
-- [ ] **Step 5: .gitignore 复核**——读根 `.gitignore`，缺则追加：`openwater-web/node_modules/`、`openwater-web/dist/`、`*.local`。
-- [ ] **Step 6: 定点 commit**
+- [x] **Step 5: .gitignore 复核**——读根 `.gitignore`，缺则追加：`openwater-web/node_modules/`、`openwater-web/dist/`、`*.local`。
+- [x] **Step 6: 定点 commit**
 
 ```powershell
 git add openwater-server/server/src/main/resources/db/migration/V14__demo_showcase.sql README.md LICENSE docs/deploy.md docs/dev.md .github/workflows/ci.yml .gitignore
