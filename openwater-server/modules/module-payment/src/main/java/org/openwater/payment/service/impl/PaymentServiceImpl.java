@@ -1,11 +1,14 @@
 package org.openwater.payment.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.openwater.billing.service.BillingService;
 import org.openwater.common.exception.BusinessException;
 import org.openwater.common.result.ResultCode;
 import org.openwater.payment.entity.PaymentOrder;
 import org.openwater.payment.mapper.PaymentOrderMapper;
+import org.openwater.payment.outbox.PaymentOutboxService;
 import org.openwater.payment.service.PaymentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,6 +19,8 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -31,6 +36,8 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentOrderMapper, PaymentO
     private static final AtomicLong PAY_SEQ = new AtomicLong(System.currentTimeMillis() % 100000);
 
     private final BillingService billingService;
+    private final PaymentOutboxService outboxService;
+    private final ObjectMapper objectMapper;
 
     private static String nextPaymentNo() {
         // 追加 4 位随机段，降低多实例部署时进程内序列重复造成单号冲突的概率（数据库唯一约束最终兜底）
@@ -109,10 +116,16 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentOrderMapper, PaymentO
         }
         if (order.getBillNo() != null && !order.getBillNo().isBlank()) {
             BigDecimal paidAmount = order.getPayAmount() == null ? BigDecimal.ZERO : order.getPayAmount();
-            // TODO 远端核销成功后若本地事务提交失败，会出现远端已核销/本地未记录的分叉；
-            //  彻底解决需引入本地消息表或 TCC，当前以"远端失败即整体回滚+回调可重试"为补偿策略
+            // Phase ③ B3 outbox 方案落地（原 TODO 分叉备案收口）：远端核销调用前先以 REQUIRES_NEW
+            // 独立事务写 PENDING 补偿记录——远端已核销/本地主事务提交失败回滚时该记录幸存，
+            // OutboxScanJob 据此重放落账实现最终一致；载荷构建失败发生在远端调用前，无资金分叉
+            outboxService.rememberPending("BILL_SETTLE", paymentNo,
+                    outboxPayload(order.getBillNo(), paidAmount));
             checkBilling("账单核销失败",
                     () -> billingService.settleBill(order.getBillNo(), paidAmount));
+            // checkBilling 成功→置 CONFIRMED：confirm 挂本主事务（REQUIRED）随落账原子提交；
+            // checkBilling 抛异常→主事务回滚（confirm 一并回滚，PENDING 幸存待 job 重放）
+            outboxService.confirm(paymentNo);
         }
         log.info("支付成功: paymentNo={}, tradeNo={}", paymentNo, tradeNo);
         return this.lambdaQuery().eq(PaymentOrder::getPaymentNo, paymentNo).one();
@@ -152,6 +165,21 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentOrderMapper, PaymentO
         }
         log.info("退款处理: paymentNo={}, amount={}", paymentNo, refundAmount);
         return this.lambdaQuery().eq(PaymentOrder::getPaymentNo, paymentNo).one();
+    }
+
+    /**
+     * outbox 补偿载荷 JSON：{"billNo":...,"paidAmount":...}（LinkedHashMap 保序，两固定字段）。
+     * 序列化失败即 PAYMENT_FAILED 抛出——发生在远端核销调用前，主事务整体回滚，无资金分叉。
+     */
+    private String outboxPayload(String billNo, BigDecimal paidAmount) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("billNo", billNo);
+        payload.put("paidAmount", paidAmount);
+        try {
+            return objectMapper.writeValueAsString(payload);
+        } catch (JsonProcessingException e) {
+            throw new BusinessException(ResultCode.PAYMENT_FAILED, "outbox 载荷序列化失败：" + e.getMessage());
+        }
     }
 
     /**
