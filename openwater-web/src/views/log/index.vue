@@ -6,8 +6,6 @@
       </template>
 
       <!-- T1-R：quality 评审整改——旧「模块/操作人」下拉筛选依赖死端点 /log/log/modules|operators（后端无对应）砍除；
-           T5（B2-3）：module/username 文本筛选补建（oper-page 实参同名，LogQueryController 实码），空串 omit 发送。 -->
-      <!-- T1-R：quality 评审整改——旧「模块/操作人」下拉筛选依赖死端点 /log/log/modules|operators（后端无对应）砍除。
            T5（B2-3）：module/username 文本筛选补建（oper-page 实参同名，LogQueryController 实码）；
            空串 omit 发送（customer 页 omit-empty 同款）。 -->
       <el-form :model="query" inline @submit.prevent="onSearch" class="filter-form">

@@ -1,13 +1,13 @@
 import { request } from './request'
-import axios from 'axios'
-import { getToken } from '@/auth'
+import { downloadGet } from '@/utils/download'
 
 /**
  * OpenWater A10 对账备案（Step 6 T1；事实源=ReportController @RequestMapping("/api/report") 实码取证）：
  * - 已接：GET /report/monthly（@RequestParam year，必填）
  * - 已接：GET /report/dma-balance（params: year/month，可空）
  * - 已接：GET /report/workorder-report（@RequestParam year，必填）
- * - 已接：GET /report/monthly/export（@RequestParam year；blob 下载，axios 直连不走拦截器）
+ * - 已接：GET /report/monthly/export（@RequestParam year；blob 下载；B2-6（T6）收敛 utils/download
+ *   downloadGet 直连——内部仍 axios 直连不走拦截器，A1 口径不变，对齐 T5 三导出款）
  * 备案（A1）：blob 导出直连 axios——旧 X-User-Id/X-User-Name 头注入砍除，操作人由后端 OperLogAspect 取 SecurityContext。
  */
 
@@ -102,30 +102,9 @@ export function workorderReport(year: number) {
   })
 }
 
-/** 导出年度月度报表 Excel（blob 下载） */
-export async function exportMonthlyReport(year: number) {
-  const token = getToken()
-  const resp = await axios.get('/api/report/monthly/export', {
-    responseType: 'blob',
-    params: { year },
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
-    },
-    timeout: 60000
-  })
-  const cd = resp.headers['content-disposition'] || ''
-  let filename = `monthly-report-${year}.xlsx`
-  const m = cd.match(/filename\*?=(?:utf-8'')?([^;]+)/i)
-  if (m) {
-    try { filename = decodeURIComponent(m[1].replace(/"/g, '')) } catch { /* fallthrough */ }
-  }
-  const blob = new Blob([resp.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
+/** 导出年度月度报表 Excel（blob 下载）
+ *  B2-6（T6）：收敛 utils/download downloadGet 同款（形参 url/params/fallbackName，async 返回 void；
+ *  Content-Disposition 文件名解析/超时 60s 均与旧实现逐字等价），对齐 T5 exportAlarms/exportOrders/exportInspections 款） */
+export function exportMonthlyReport(year: number) {
+  return downloadGet('/api/report/monthly/export', { year }, `monthly-report-${year}.xlsx`)
 }

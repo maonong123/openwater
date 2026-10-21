@@ -43,7 +43,9 @@
       <el-table-column prop="lastRead" label="上次读数" />
       <el-table-column prop="currentRead" label="本次读数" />
       <el-table-column prop="usageAmount" label="本期用量" />
-      <el-table-column prop="readTime" label="抄表时间" />
+      <el-table-column label="抄表时间">
+        <template #default="{ row }">{{ fmtTime(row.readTime) }}</template>
+      </el-table-column>
       <el-table-column label="状态" width="90">
         <template #default="{ row }">
           <el-tag :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
@@ -99,6 +101,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Upload, Download, Document } from '@element-plus/icons-vue'
 import { pageMeter, submitMeterRead, exportMeterExcel, importMeterExcel, downloadMeterTemplate, markNormal, meterAnomalyCount } from '@/api/meter'
 import type { MeterReadRecord } from '@/types'
+import { fmtTime } from '@/utils/format'
 
 const list = ref<MeterReadRecord[]>([])
 const total = ref(0)
@@ -147,7 +150,12 @@ function statusType(s: number) {
 async function loadData() {
   loading.value = true
   try {
-    const res = await pageMeter(query)
+    // B2-6（T6）：companyCode 空串 omit 发送（对齐 customer/log 页 omit-empty 条件包含款；
+    // 后端 page blank 本已安全，纯前端风格统一）
+    const params: any = { current: query.current, size: query.size }
+    if (query.companyCode) params.companyCode = query.companyCode
+    if (query.status !== undefined) params.status = query.status
+    const res = await pageMeter(params)
     if (res.code === 200) {
       list.value = res.data.records
       total.value = Number(res.data.total)

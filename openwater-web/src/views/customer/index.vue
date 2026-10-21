@@ -487,7 +487,8 @@ async function loadApplies() {
     const res = await pageCustomerApplies(params)
     if (res.code === 200) {
       applyList.value = res.data?.records || []
-      applyTotal.value = res.data?.total || 0
+      // B2-6（T6）：Number() 兜底（Long→String 序列化，对齐本页 L392 既有款）
+      applyTotal.value = Number(res.data?.total) || 0
       applyPending.value = (applyList.value || []).filter((r: any) => r.status === 0).length
     }
   } finally {

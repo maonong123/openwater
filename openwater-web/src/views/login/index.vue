@@ -30,8 +30,9 @@
           <span class="ripple ripple-1" />
           <span class="ripple ripple-2" />
         </div>
-        <h2 class="login-title">水务数据资源整合平台</h2>
-        <p class="login-sub">Water Data Integration Platform</p>
+        <h2 class="login-title">OpenWater</h2>
+        <!-- B2-6（T6）：R-W7 品牌行授权——旧平台名「水务数据资源整合平台」及其英译残留改 OpenWater 品牌口径 -->
+        <p class="login-sub">智慧水务开源平台</p>
       </div>
       <el-form :model="form" :rules="rules" ref="formRef" label-position="top" size="large" @keyup.enter="onLogin">
         <el-form-item label="用户名" prop="username">

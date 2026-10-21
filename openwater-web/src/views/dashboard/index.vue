@@ -214,6 +214,8 @@ async function loadStats() {
       cards.value[3].value = fmtMoney(d.totalPaidAmount)
       cards.value[4].value = d.icCardCount ?? 0
       cards.value[5].value = d.anomalyCount ?? 0
+      // B2-6（T6）口径备案：后端 stats 实发 paidCount（DashboardController L132）页面未消费——
+      // 本页账单口径=billCount 全量 COUNT(*) 无时间窗（L152 备案），paidCount 留作备用口径不下卡。
     }
   } catch {
     // request.ts 拦截器已 ElMessage.error，避免二次 toast

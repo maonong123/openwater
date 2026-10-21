@@ -212,9 +212,11 @@ async function submit() {
     saving.value = true
     try {
       // T5（B2-4）：编辑态走 PUT /system/user（partial patch；password 不提交，status 走操作列启停不经弹窗）
+      // T6（B2-6 顺带，评审 P2）：mobile/email 空串归 null（M-3 同口径，对齐 role 页 remark 归一款——
+      // partial patch null=保持原值，空串直发会写空串入列）
       const payload = editing.value
-        ? { id: form.id, deptId: form.deptId, username: form.username, nickname: form.nickname, mobile: form.mobile, email: form.email }
-        : { deptId: form.deptId, username: form.username, password: form.password, nickname: form.nickname, mobile: form.mobile, email: form.email }
+        ? { id: form.id, deptId: form.deptId, username: form.username, nickname: form.nickname, mobile: form.mobile === '' ? null : form.mobile, email: form.email === '' ? null : form.email }
+        : { deptId: form.deptId, username: form.username, password: form.password, nickname: form.nickname, mobile: form.mobile === '' ? null : form.mobile, email: form.email === '' ? null : form.email }
       const res = editing.value ? await updateUser(payload) : await saveUser(payload)
       if (res.code === 200) {
         ElMessage.success(editing.value ? '更新成功' : '新增用户成功')
