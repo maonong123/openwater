@@ -37,12 +37,20 @@
         </template>
       </el-table-column>
       <el-table-column prop="createTime" label="创建时间" width="170" />
-      <el-table-column label="操作" width="120" fixed="right">
+      <el-table-column label="操作" width="270" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="handleResetPassword(row)">重置密码</el-button>
-          <!-- T2 备案：旧「停用/启用」切换入口砍除——后端 UserAdminController 无 status/{id}/{status} 端点
-               （实码仅 page/POST/PUT/DELETE/{id}/password 五端点），运行期 404；Phase ③ 债务，
-               若需启停走 PUT /system/user 的 status 字段（partial patch 语义）。 -->
+          <!-- T5（B2-4）：编辑入口补建（弹窗预填→PUT /system/user；password 不回显）；
+               码=V2 BUTTON 3112「用户编辑」system:user:update 逐字 -->
+          <el-button v-perms="'system:user:update'" link type="primary" @click="openEdit(row)">编辑</el-button>
+          <!-- T5（B2-4）：启停入口补建——UserUpdateRequest 含 status 字段（实码取证），走 PUT /system/user
+               partial patch（仅传 id+status，其余 null=保持原值）；「不能停用自己」由后端守卫提示 -->
+          <el-button v-perms="'system:user:update'" link :type="row.status === 0 ? 'success' : 'warning'" @click="handleToggleStatus(row)">
+            {{ row.status === 0 ? '启用' : '停用' }}
+          </el-button>
+          <!-- T5：重置密码补挂 v-perms（V2 BUTTON 3114「重置密码」system:user:resetPassword 逐字，R-W4 同款） -->
+          <el-button v-perms="'system:user:resetPassword'" link type="primary" @click="handleResetPassword(row)">重置密码</el-button>
+          <!-- T5（B2-4）：删除入口补建（confirm try/catch→DELETE /system/user/{id}；码=V2 3113「用户删除」逐字） -->
+          <el-button v-perms="'system:user:delete'" link type="danger" @click="handleDelete(row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -62,13 +70,15 @@
   <!-- T2 适配：表单字段对齐 UserSaveRequest(deptId,username,password,nickname,mobile,email,status) 实码——
        phone→mobile 改名、companyCode 砍除（后端 record 无该字段，提交被静默丢弃）、
        deptId 必填（UserServiceImpl.create 实码「部门不能为空」，四列 NOT NULL 面）、
-       nickname 必填（实码「昵称不能为空」，旧「可空」口径不再成立）。 -->
-  <el-dialog v-model="dialogVisible" title="新增用户" width="500px">
+       nickname 必填（实码「昵称不能为空」，旧「可空」口径不再成立）。
+       T5（B2-4）：弹窗双态复用——新增（POST）/编辑（PUT update，password 字段不回显不提交）；
+       邮箱字段补建（UserSaveRequest/UserUpdateRequest 均含 email 实码）。 -->
+  <el-dialog v-model="dialogVisible" :title="editing ? '编辑用户' : '新增用户'" width="500px">
     <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
       <el-form-item label="用户名" prop="username">
         <el-input v-model="form.username" placeholder="登录账号" />
       </el-form-item>
-      <el-form-item label="初始密码" prop="password">
+      <el-form-item v-if="!editing" label="初始密码" prop="password">
         <el-input v-model="form.password" type="password" show-password placeholder="不少于 6 位" />
       </el-form-item>
       <el-form-item label="昵称" prop="nickname">
@@ -76,6 +86,9 @@
       </el-form-item>
       <el-form-item label="手机号" prop="mobile">
         <el-input v-model="form.mobile" placeholder="可空" />
+      </el-form-item>
+      <el-form-item label="邮箱" prop="email">
+        <el-input v-model="form.email" placeholder="可空" />
       </el-form-item>
       <el-form-item label="所属部门" prop="deptId">
         <el-tree-select
@@ -98,13 +111,14 @@
 
 <script setup lang="ts">
 // T2 适配备案（user 页，事实源=UserAdminController/UserVO/UserSaveRequest/UserServiceImpl 实码取证）：
-// 1. 状态停用/启用切换入口砍除：后端无 status 端点（UserAdminController 实码五端点），Phase ③ 债务（模板操作列备案注释）。
-// 2. 表单/列字段对齐：phone→mobile、companyCode 砍除、deptId/nickname 必填化（数据源 GET /system/dept/tree）。
-// 3. 重置密码维持旧单参签名（api/user.ts R35 备案：后端固定值重置语义，T2 裁定不改双参）。
-// 4. updateUser/deleteUser 已在 api 层就绪（T1 A10 备案），编辑/删除入口本任务不建（Phase ③ 处置）。
+// 1. 表单/列字段对齐：phone→mobile、companyCode 砍除、deptId/nickname 必填化（数据源 GET /system/dept/tree）。
+// 2. 重置密码维持旧单参签名（api/user.ts R35 备案：后端固定值重置语义，T2 裁定不改双参）。
+// 3. T5（B2-4）：编辑/删除/启停入口补建——updateUser(PUT)/deleteUser(DELETE) api 层已在位（A10 备案）；
+//    启停经 PUT update 的 status 字段（UserUpdateRequest 实码含 status，partial patch 语义），
+//    旧 status/{id}/{status} 死端点占位（api/user.ts）随本实现删除；v-perms 码=V2 3112/3113/3114 逐字。
 import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { pageUsers, saveUser, resetUserPassword, type SysUserVO } from '@/api/user'
+import { pageUsers, saveUser, updateUser, deleteUser, resetUserPassword, type SysUserVO } from '@/api/user'
 import { deptTree, type DeptTreeNode } from '@/api/dept'
 
 const list = ref<SysUserVO[]>([])
@@ -114,6 +128,7 @@ const query = reactive({ current: 1, size: 10, username: '' })
 
 const dialogVisible = ref(false)
 const saving = ref(false)
+const editing = ref(false) // T5（B2-4）：弹窗双态——false 新增(POST)/true 编辑(PUT update)
 const formRef = ref()
 const formRules = {
   username: [{ required: true, message: '用户名不能为空', trigger: 'blur' }],
@@ -125,10 +140,12 @@ const formRules = {
   deptId: [{ required: true, message: '部门不能为空', trigger: 'change' }]
 }
 const form = reactive({
+  id: undefined as string | undefined,
   username: '',
   password: '',
   nickname: '',
   mobile: '',
+  email: '',
   deptId: undefined as string | undefined
 })
 
@@ -167,7 +184,24 @@ function onSearch() {
 }
 
 function openDialog() {
-  Object.assign(form, { username: '', password: '', nickname: '', mobile: '', deptId: undefined })
+  editing.value = false
+  Object.assign(form, { id: undefined, username: '', password: '', nickname: '', mobile: '', email: '', deptId: undefined })
+  dialogVisible.value = true
+}
+
+/** T5（B2-4）：编辑弹窗预填（UserUpdateRequest(id,deptId,username,nickname,mobile,email,status) 可编辑面；
+ * password 不回显——出口 VO 本就无 password 字段，UserVO 实码） */
+function openEdit(row: SysUserVO) {
+  editing.value = true
+  Object.assign(form, {
+    id: row.id,
+    username: row.username,
+    password: '',
+    nickname: row.nickname || '',
+    mobile: row.mobile || '',
+    email: row.email || '',
+    deptId: row.deptId === null || row.deptId === undefined ? undefined : String(row.deptId)
+  })
   dialogVisible.value = true
 }
 
@@ -177,9 +211,13 @@ async function submit() {
     if (!valid) return
     saving.value = true
     try {
-      const res = await saveUser({ ...form })
+      // T5（B2-4）：编辑态走 PUT /system/user（partial patch；password 不提交，status 走操作列启停不经弹窗）
+      const payload = editing.value
+        ? { id: form.id, deptId: form.deptId, username: form.username, nickname: form.nickname, mobile: form.mobile, email: form.email }
+        : { deptId: form.deptId, username: form.username, password: form.password, nickname: form.nickname, mobile: form.mobile, email: form.email }
+      const res = editing.value ? await updateUser(payload) : await saveUser(payload)
       if (res.code === 200) {
-        ElMessage.success('新增用户成功')
+        ElMessage.success(editing.value ? '更新成功' : '新增用户成功')
         dialogVisible.value = false
         loadData()
       }
@@ -189,6 +227,35 @@ async function submit() {
       saving.value = false
     }
   })
+}
+
+/** T5（B2-4）：启停——PUT /system/user 仅传 id+status（partial patch：null=保持原值，UserServiceImpl.update 实码） */
+async function handleToggleStatus(row: SysUserVO) {
+  const next = row.status === 0 ? 1 : 0
+  try {
+    await ElMessageBox.confirm(`确定${next === 1 ? '启用' : '停用'}用户 ${row.username} 吗？`, '提示', { type: 'warning' })
+  } catch { return /* 用户取消 */ }
+  try {
+    const res = await updateUser({ id: row.id, status: next })
+    if (res.code === 200) {
+      ElMessage.success(next === 1 ? '已启用' : '已停用')
+      loadData()
+    }
+  } catch { /* 失败由拦截器统一提示（含后端「不能停用自己」守卫文案） */ }
+}
+
+/** T5（B2-4）：删除——confirm try/catch→DELETE /system/user/{id}（逻辑删除；「不能删除自己」后端守卫提示） */
+async function handleDelete(row: SysUserVO) {
+  try {
+    await ElMessageBox.confirm(`确定删除用户 ${row.username} 吗？`, '提示', { type: 'warning' })
+  } catch { return /* 用户取消 */ }
+  try {
+    const res = await deleteUser(row.id)
+    if (res.code === 200) {
+      ElMessage.success('删除成功')
+      loadData()
+    }
+  } catch { /* 失败由拦截器统一提示 */ }
 }
 
 /** 重置密码为 123456（R35：后端管理员重置固定值语义） */

@@ -27,6 +27,8 @@ export interface MeterInfo {
 }
 
 export interface MeterChange {
+  /** 主键（雪花 Long 序列化为 string；T5 台账行键） */
+  id?: number | string
   oldMeterNo: string
   newMeterNo?: string
   customerNo?: string
@@ -57,6 +59,9 @@ export function changeMeter(data: MeterChange) {
   return request({ url: '/asset/meter/change', method: 'post', data })
 }
 
+// T5 备案（MeterInfoServiceImpl.changes 实码）：返回 List<MeterChange>（非 PageResult），
+// customerNo/meterNo 精确 eq（meterNo 命中原表号 OR 新表号），createTime 倒序 + LIMIT 20 硬截断；
+// 消费方 changes.vue 据此做内存分页。
 export function meterChanges(params: { customerNo?: string; meterNo?: string }) {
   return request<any>({ url: '/asset/meter/changes', method: 'get', params })
 }

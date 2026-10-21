@@ -6,8 +6,17 @@
       </template>
 
       <!-- T1-R：quality 评审整改——旧「模块/操作人」下拉筛选依赖死端点 /log/log/modules|operators（后端无对应）砍除；
-           保留「状态」筛选（对齐 oper-page 的 success 参数）。后端 module/username 过滤参仍在，Phase ③ 可补文本输入。 -->
+           T5（B2-3）：module/username 文本筛选补建（oper-page 实参同名，LogQueryController 实码），空串 omit 发送。 -->
+      <!-- T1-R：quality 评审整改——旧「模块/操作人」下拉筛选依赖死端点 /log/log/modules|operators（后端无对应）砍除。
+           T5（B2-3）：module/username 文本筛选补建（oper-page 实参同名，LogQueryController 实码）；
+           空串 omit 发送（customer 页 omit-empty 同款）。 -->
       <el-form :model="query" inline @submit.prevent="onSearch" class="filter-form">
+        <el-form-item label="模块">
+          <el-input v-model="query.module" placeholder="如 asset / system" clearable style="width: 150px" @keyup.enter="onSearch" @clear="onSearch" />
+        </el-form-item>
+        <el-form-item label="操作人">
+          <el-input v-model="query.username" placeholder="用户名" clearable style="width: 150px" @keyup.enter="onSearch" @clear="onSearch" />
+        </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="query.status" placeholder="全部" clearable style="width: 110px">
             <el-option label="成功" :value="1" />
@@ -87,6 +96,8 @@ import { fmtTime } from '@/utils/format'
 const query = reactive({
   current: 1,
   size: 10,
+  module: '',
+  username: '',
   status: undefined as number | undefined,
   sort: 'time_desc'
 })
@@ -102,6 +113,9 @@ async function loadData() {
       size: query.size
     }
     if (query.status !== undefined) params.success = query.status
+    // T5（B2-3）：空串 omit 发送（对齐 customer 页 omit-empty 风格）
+    if (query.module) params.module = query.module
+    if (query.username) params.username = query.username
     const res = await operPage(params)
     if (res.code === 200) {
       const records: SysOperLog[] = res.data?.records || []
@@ -127,6 +141,8 @@ function onSearch() {
 }
 
 function onReset() {
+  query.module = ''
+  query.username = ''
   query.status = undefined
   query.sort = 'time_desc'
   query.current = 1

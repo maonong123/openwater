@@ -15,8 +15,13 @@
       <template #header>
         <div class="card-header">
           <span>表务管理</span>
-          <!-- T3 备案：写端按钮挂 v-perms（R-W4；码=V5 BUTTON 4522/4523/4525/4524 种子逐字） -->
-          <el-button v-perms="'asset:meter:save'" type="primary" :icon="Plus" @click="openAdd">新装水表</el-button>
+          <div>
+            <!-- T5（B2-2）：变更台账入口（跳 V5 4530「表务台账」独立页 /asset/meter/changes）；
+                 码=V5 BUTTON 4526「表务流水」asset:meter:changes 种子逐字（changes 读端权限） -->
+            <el-button v-perms="'asset:meter:changes'" @click="router.push('/asset/meter/changes')">变更台账</el-button>
+            <!-- T3 备案：写端按钮挂 v-perms（R-W4；码=V5 BUTTON 4522/4523/4525/4524 种子逐字） -->
+            <el-button v-perms="'asset:meter:save'" type="primary" :icon="Plus" @click="openAdd">新装水表</el-button>
+          </div>
         </div>
       </template>
 
@@ -136,12 +141,16 @@
 
 <script setup lang="ts">
 import { reactive, ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Plus, ArrowDown } from '@element-plus/icons-vue'
 import {
   pageMeters, saveMeter, updateMeter, updateMeterStatus, changeMeter, meterStats,
   type MeterInfo
 } from '@/api/meterinfo'
+
+// T5（B2-2）：变更台账入口跳转（router.push('/asset/meter/changes')，独立台账页）
+const router = useRouter()
 
 const query = reactive({ current: 1, size: 10, keyword: '', companyCode: '', status: undefined as number | undefined })
 const list = ref<MeterInfo[]>([])

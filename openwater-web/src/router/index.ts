@@ -30,14 +30,15 @@ const routes: RouteRecordRaw[] = [
       { path: 'asset/customer', name: 'Customer', component: () => import('@/views/customer/index.vue'), meta: { title: '客户档案', requiresAuth: true } },
       { path: 'metering/meter', name: 'Meter', component: () => import('@/views/meter/index.vue'), meta: { title: '抄表管理', requiresAuth: true } },
       { path: 'asset/meter', name: 'MeterInfo', component: () => import('@/views/meterinfo/index.vue'), meta: { title: '表务管理', requiresAuth: true } },
-      { path: 'asset/meter/changes', name: 'MeterChanges', component: () => import('@/views/meterinfo/index.vue'), meta: { title: '表务台账', requiresAuth: true } },
-      // T5 决议（B-e，二选一之②）：/asset/meter/changes 为复用路由——V5 种子菜单 4530「表务台账」path
-      // 固定指向此路径（种子冻结不可改），meterinfo 页组件不读 route.path（grep 实证零 useRoute），
-      // 故路由保留复用现状；现状=点击菜单「表务台账」进入表务管理同一页面（页面内变更台账数据在
-      // 换表记录抽屉可见）。Phase ③ 债务：拆独立「表务台账」页（换表/停用/报废流水台账）后本路由
-      // 改指新组件，届时组件名 MeterChanges 同步换装。
+      { path: 'asset/meter/changes', name: 'MeterChanges', component: () => import('@/views/meterinfo/changes.vue'), meta: { title: '表务台账', requiresAuth: true } },
+      // T5（B2-2）：独立「表务台账」页落地，P3 死路由收口——上款 T5 决议（B-e）复用 meterinfo 组件的
+      // Phase ③ 债务本任务偿还：组件改指 changes.vue（实码 MeterInfoController.changes=
+      // GET /api/asset/meter/changes，params customerNo/meterNo 精确 eq+LIMIT 20），复用期备案随拆除。
       { path: 'ops/workorder', name: 'WorkOrder', component: () => import('@/views/workorder/index.vue'), meta: { title: '工单管理', requiresAuth: true } },
       { path: 'ops/inspection', name: 'Inspection', component: () => import('@/views/inspection/index.vue'), meta: { title: '巡检管理', requiresAuth: true } },
+      { path: 'ops/notice', name: 'Notice', component: () => import('@/views/notice/index.vue'), meta: { title: '通知公告', requiresAuth: true } },
+      // T5（B2-7 lead 扩展）：通知公告落地（V13 5040「通知公告」path /ops/notice）——按钮级权限码
+      // ops:notice:save/delete 挂页内写端按钮（v-perms），读端 ops:notice:latest 为菜单 5041 权限。
       { path: 'billing/bill', name: 'Billing', component: () => import('@/views/billing/index.vue'), meta: { title: '账单管理', requiresAuth: true } },
       { path: 'billing/urge', name: 'Urge', component: () => import('@/views/urge/index.vue'), meta: { title: '欠费催缴', requiresAuth: true } },
       { path: 'payment/pay', name: 'Payment', component: () => import('@/views/payment/index.vue'), meta: { title: '支付管理', requiresAuth: true } },
@@ -51,8 +52,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'profile', name: 'Profile', component: () => import('@/views/profile/index.vue'), meta: { title: '个人信息', requiresAuth: true } }
     ]
   },
-  // T1-R：quality 评审整改——兜底 catchAll：未建页面菜单项点击回落驾驶舱（T4 已落 role/menu/dept/dict 四路由，
-  // 兜底余项：notice 等 Phase ③ 债务）
+  // T1-R：quality 评审整改——兜底 catchAll：未建页面菜单项点击回落驾驶舱。T5 后 V2~V13 菜单种子
+  // 全部落地（T4 四管理页+本任务表务台账/通知公告），兜底仅余无种子项的静态页与未知路径（既有备案）。
   { path: '/:pathMatch(.*)*', redirect: '/report/dashboard' }
 ]
 
