@@ -37,7 +37,8 @@ import static org.mockito.Mockito.when;
  * outbox 补偿扫描 job 单测（Phase ③ B3，全 Mockito）：
  * 扫描筛选口径（getSqlSegment 断言=status/next_retry_time IS NULL OR <=/LIMIT 50，
  * MeterInfoServiceImplTest wrapper 断言同款先例）、重放成功→confirm、
- * 「已核销」幂等收口（1501+账单 status==1 双条件）、他异常→markFailed+CAS affected=0 跳过。
+ * 「已核销」幂等收口（1501+账单 status==1 双条件）、1501∧未缴清负分支→markFailed
+ * （T7-R 评审 P2-3 双条件判别器另一翼收口）、他异常→markFailed+CAS affected=0 跳过。
  * 陷阱预防（spec §9）：LambdaQueryWrapper 渲染需 TableInfo——PaymentOutbox/Bill 双注册。
  */
 @ExtendWith(MockitoExtension.class)
@@ -106,7 +107,7 @@ class OutboxScanJobTest {
         order.verify(outboxMapper).update(any(), any());
         order.verify(billingService).settleBill(eq("B-1"), eq(BigDecimal.valueOf(100)));
         order.verify(outboxService).confirm("P-1");
-        verify(outboxService, never()).markFailed(any(), any());
+        verify(outboxService, never()).markFailed(any(), any(), any());
     }
 
     @Test
@@ -125,7 +126,30 @@ class OutboxScanJobTest {
         job.scan();
 
         verify(outboxService).confirm("P-1");
-        verify(outboxService, never()).markFailed(any(), any());
+        verify(outboxService, never()).markFailed(any(), any(), any());
+    }
+
+    @Test
+    void replayUnsettledBillOn1501MarksFailedNotConfirm() {
+        // 1501 ∧ 账单未缴清（getOne 返回 status=0）→ 双条件判别器负分支（T7-R 评审 P2-3）：
+        // 「已核销」不成立=真失败（覆盖不存在/超额/状态已变化同族）→ markFailed 退避重扫，禁 confirm
+        PaymentOutbox r = row(1L, "P-1", "B-1", "100");
+        when(outboxMapper.selectList(any())).thenReturn(List.of(r));
+        when(outboxMapper.update(any(), any())).thenReturn(1);
+        when(billingService.settleBill(eq("B-1"), any())).thenThrow(
+                new BusinessException(ResultCode.BILLING_FAILED, "账单当前状态不可核销：B-1"));
+        Bill unsettled = new Bill();
+        unsettled.setBillNo("B-1");
+        unsettled.setStatus(0);
+        when(billingService.getOne(any(), anyBoolean())).thenReturn(unsettled);
+
+        job.scan();
+
+        verify(outboxService, never()).confirm(any());
+        verify(outboxService).markFailed(eq("BILL_SETTLE"), eq("P-1"), eq("账单当前状态不可核销：B-1"));
+        // markFailed 语义（status 回 0 + retry_count+1 + 退避）由 PaymentOutboxServiceImplTest
+        // markFailedBackoffGrowsThenCappedAtThirtyMinutes 承接，此处只断言 job 判别器路由
+        verify(outboxService, times(1)).markFailed(any(), any(), any());
     }
 
     @Test
@@ -144,7 +168,7 @@ class OutboxScanJobTest {
         verify(outboxMapper, times(2)).update(any(), any());
         verify(billingService, times(1)).settleBill(eq("B-2"), eq(BigDecimal.valueOf(60)));
         verify(outboxService, never()).confirm(any());
-        verify(outboxService).markFailed("P-2", "connection reset");
-        verify(outboxService, times(1)).markFailed(any(), any());
+        verify(outboxService).markFailed("BILL_SETTLE", "P-2", "connection reset");
+        verify(outboxService, times(1)).markFailed(any(), any(), any());
     }
 }

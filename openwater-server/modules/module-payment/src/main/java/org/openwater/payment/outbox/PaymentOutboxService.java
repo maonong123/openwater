@@ -31,15 +31,22 @@ public interface PaymentOutboxService extends IService<PaymentOutbox> {
     void rememberPending(String eventType, String businessNo, String payloadJson);
 
     /**
-     * 置 CONFIRMED（status 0→1）：挂入调用方外层事务（REQUIRED），随本地落账原子提交。
+     * 置 CONFIRMED（守卫 status in(0,2)→1）：挂入调用方外层事务（REQUIRED），随本地落账原子提交。
+     * 双路径同式收口（T7-R 评审 P1-1）：主回调路径 0→1；job 重放路径先 CAS 0→2（COMPENSATING）
+     * 再 confirm 2→1——原 eq(status=0) 守卫使 job 路径 CONFIRMED 永不可达、行滞留 COMPENSATING。
      *
-     * @return 受影响行数（0=无 PENDING 行可确认，如已被并发确认）
+     * @return 受影响行数（0=无 status∈{0,2} 行可确认，如已被并发确认）
      */
     int confirm(String businessNo);
 
     /**
      * 补偿失败退避：COMPENSATING→PENDING + retry_count+1 +
      * next_retry_time=now+min(2^retry×30s, 30min) + last_error（512 截断）。
+     * 定位过滤补全 uk 二元组（event_type+business_no，T7-R 评审 P2-1）。
+     *
+     * @param eventType  事件类型（uk_pob_event_biz 二元组前键，现仅 BILL_SETTLE）
+     * @param businessNo 业务单号（payment_no）
+     * @param error      失败原因（512 截断）
      */
-    void markFailed(String businessNo, String error);
+    void markFailed(String eventType, String businessNo, String error);
 }

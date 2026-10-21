@@ -1,6 +1,7 @@
 package org.openwater.payment.outbox;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -46,6 +47,7 @@ class PaymentOutboxServiceImplTest {
 
     @Captor ArgumentCaptor<PaymentOutbox> rowCaptor;
     @Captor ArgumentCaptor<UpdateWrapper<PaymentOutbox>> wrapperCaptor;
+    @Captor ArgumentCaptor<LambdaQueryWrapper<PaymentOutbox>> selectWrapperCaptor;
 
     @BeforeAll
     static void initTableInfo() {
@@ -99,6 +101,9 @@ class PaymentOutboxServiceImplTest {
         assertTrue(wrapper.getParamNameValuePairs().containsValue(0));
         assertTrue(wrapper.getSqlSet().contains("status"));
         assertTrue(wrapper.getParamNameValuePairs().containsValue(1));
+        // T7-R（评审 P1-1）证据：守卫放宽 in(0,2)——IN 参数对含 2（COMPENSATING），job 路径可达 CONFIRMED
+        assertTrue(segment.contains("IN"));
+        assertTrue(wrapper.getParamNameValuePairs().containsValue(2));
     }
 
     @Test
@@ -116,7 +121,7 @@ class PaymentOutboxServiceImplTest {
         when(mapper.selectList(any())).thenReturn(List.of(first), List.of(capped));
 
         LocalDateTime before1 = LocalDateTime.now();
-        service.markFailed("P-1", "账单不存在：B-1");
+        service.markFailed("BILL_SETTLE", "P-1", "账单不存在：B-1");
         LocalDateTime after1 = LocalDateTime.now();
 
         // 测试内独立 captor（@Captor 字段跨 verify 会累积捕获值，getAllValues 索引漂移——陷阱预防备案）
@@ -131,7 +136,7 @@ class PaymentOutboxServiceImplTest {
         assertTrue(updatedFirst.getNextRetryTime().isBefore(after1.plusSeconds(61)));
 
         LocalDateTime before2 = LocalDateTime.now();
-        service.markFailed("P-2", "db down");
+        service.markFailed("BILL_SETTLE", "P-2", "db down");
         LocalDateTime after2 = LocalDateTime.now();
 
         ArgumentCaptor<PaymentOutbox> c2 = ArgumentCaptor.forClass(PaymentOutbox.class);
@@ -142,5 +147,11 @@ class PaymentOutboxServiceImplTest {
         assertNotNull(updatedCapped.getNextRetryTime());
         assertTrue(updatedCapped.getNextRetryTime().isAfter(before2.plusSeconds(1799)));
         assertTrue(updatedCapped.getNextRetryTime().isBefore(after2.plusSeconds(1801)));
+
+        // T7-R（评审 P2-1）证据：定位过滤补全 uk 二元组——selectList wrapper 含 event_type+business_no 双列
+        verify(mapper, times(2)).selectList(selectWrapperCaptor.capture());
+        String querySegment = selectWrapperCaptor.getAllValues().get(0).getSqlSegment();
+        assertTrue(querySegment.contains("event_type"));
+        assertTrue(querySegment.contains("business_no"));
     }
 }

@@ -13,9 +13,11 @@ import java.time.LocalDateTime;
  * 业务列七枚对齐 V15__payment_outbox.sql（该 DDL 主键无 AUTO_INCREMENT——ASSIGN_ID
  * 显式雪花为唯一 id 源，见 PaymentOutboxMapper javadoc 迁移规约段）。
  *
- * <p>状态机：0 PENDING（rememberPending 独立事务写入，主事务回滚时幸存）→
- * 2 COMPENSATING（OutboxScanJob CAS 抢占）→ 1 CONFIRMED（重放成功/已核销幂等收口）；
- * 重放失败经 markFailed 退回 0 并携带退避（retry_count+1 + next_retry_time）。
+ * <p>状态机（双路径，T7-R 对齐 评审 P1-1）：0 PENDING（rememberPending 独立事务写入，
+ * 主事务回滚时幸存）；主回调路径 0→1 CONFIRMED（confirm 挂主事务随落账原子提交）；
+ * job 重放路径 0→2 COMPENSATING（OutboxScanJob CAS 抢占）→ 1 CONFIRMED（重放成功/
+ * 已核销幂等收口，confirm 守卫 in(0,2) 同式收口）；重放失败经 markFailed 退回 0
+ * 并携带退避（retry_count+1 + next_retry_time）。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

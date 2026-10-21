@@ -88,7 +88,7 @@ public class OutboxScanJob {
             JsonNode amount = payload.get("paidAmount");
             paidAmount = amount == null || amount.isNull() ? BigDecimal.ZERO : new BigDecimal(amount.asText());
         } catch (Exception e) {
-            outboxService.markFailed(row.getBusinessNo(), "outbox 载荷解析失败：" + e.getMessage());
+            outboxService.markFailed(row.getEventType(), row.getBusinessNo(), "outbox 载荷解析失败：" + e.getMessage());
             return;
         }
         try {
@@ -98,11 +98,11 @@ public class OutboxScanJob {
                 // 已核销幂等收口：重放遇已核销=补偿目标达成 → CONFIRMED
                 outboxService.confirm(row.getBusinessNo());
             } else {
-                outboxService.markFailed(row.getBusinessNo(), e.getMessage());
+                outboxService.markFailed(row.getEventType(), row.getBusinessNo(), e.getMessage());
             }
             return;
         } catch (Exception e) {
-            outboxService.markFailed(row.getBusinessNo(), e.getMessage());
+            outboxService.markFailed(row.getEventType(), row.getBusinessNo(), e.getMessage());
             return;
         }
         try {

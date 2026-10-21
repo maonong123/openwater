@@ -53,20 +53,25 @@ public class PaymentOutboxServiceImpl extends ServiceImpl<PaymentOutboxMapper, P
 
     @Override
     public int confirm(String businessNo) {
-        // 挂调用方外层事务（REQUIRED）：与本地落账原子提交（见类 javadoc ②）
+        // 挂调用方外层事务（REQUIRED）：与本地落账原子提交（见类 javadoc ②）。
+        // T7-R：job CAS 先置 2（COMPENSATING），守卫放宽 in(0,2) 使 job 路径可达 CONFIRMED（评审 P1-1）
         return baseMapper.update(null,
                 new UpdateWrapper<PaymentOutbox>()
                         .eq("business_no", businessNo)
-                        .eq("status", PaymentOutbox.STATUS_PENDING)
+                        .in("status", PaymentOutbox.STATUS_PENDING, PaymentOutbox.STATUS_COMPENSATING)
                         .set("status", PaymentOutbox.STATUS_CONFIRMED));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void markFailed(String businessNo, String error) {
-        List<PaymentOutbox> rows = lambdaQuery().eq(PaymentOutbox::getBusinessNo, businessNo).list();
+    public void markFailed(String eventType, String businessNo, String error) {
+        // T7-R：event_type 补全 uk 二元组过滤（评审 P2-1）
+        List<PaymentOutbox> rows = lambdaQuery()
+                .eq(PaymentOutbox::getEventType, eventType)
+                .eq(PaymentOutbox::getBusinessNo, businessNo)
+                .list();
         if (rows.isEmpty()) {
-            log.warn("markFailed 未找到 outbox 行：businessNo={}", businessNo);
+            log.warn("markFailed 未找到 outbox 行：eventType={}, businessNo={}", eventType, businessNo);
             return;
         }
         PaymentOutbox row = rows.get(0);
