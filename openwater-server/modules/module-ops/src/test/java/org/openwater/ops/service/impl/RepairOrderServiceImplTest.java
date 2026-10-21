@@ -188,4 +188,24 @@ class RepairOrderServiceImplTest {
         assertNotNull(updated.getFinishTime());
         assertEquals(RepairOrder.ST_FINISHED, result.getStatus());
     }
+
+    @Test
+    void timelinessAggregatesDispatchAndFinish() {
+        // 实码三查：① 派单聚合行 ② 完成聚合行（listMaps 两次，consecutive stubbing）③ 超48h 计数
+        // （SQL 聚合已在桩内定稿：avg_d/avg_f 单位小时、within24 为 COUNT 原子）
+        when(mapper.selectMaps(any())).thenReturn(
+                List.of(Map.of("dispatched", 2L, "avg_d", new BigDecimal("2.5"))),
+                List.of(Map.of("finished", 4L, "avg_f", new BigDecimal("8.0"), "within24", 3L)));
+        when(mapper.selectCount(any())).thenReturn(1L);
+
+        Map<String, Object> result = service.timeliness();
+
+        assertEquals(2L, result.get("dispatchedCount"));
+        assertEquals(0, new BigDecimal("2.5").compareTo((BigDecimal) result.get("avgDispatchHours")));
+        assertEquals(4L, result.get("finishedCount"));
+        assertEquals(0, new BigDecimal("8.0").compareTo((BigDecimal) result.get("avgFinishHours")));
+        // within24Rate=3/4→75.0（divide 4 位 HALF_UP ×100 后 setScale(1)）
+        assertEquals(0, new BigDecimal("75.0").compareTo((BigDecimal) result.get("within24Rate")));
+        assertEquals(1L, result.get("over48Unfinished"));
+    }
 }

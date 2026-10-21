@@ -12,6 +12,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.openwater.billing.service.BillingService;
 import org.openwater.common.exception.BusinessException;
+import org.openwater.common.result.ResultCode;
 import org.openwater.payment.entity.PaymentOrder;
 import org.openwater.payment.mapper.PaymentOrderMapper;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -21,6 +22,7 @@ import java.math.BigDecimal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -250,6 +252,24 @@ class PaymentServiceImplTest {
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
 
         assertThrows(BusinessException.class, () -> service.refund("P-1", BigDecimal.ZERO));
+        verify(billingService, never()).rollbackBill(any(), any());
+    }
+
+    @Test
+    void refundClaimRaceThrowsWhenStatusChanged() {
+        // 抢占失败路径（refund claimed==0，实码无回查直抛）：1110 异常码+逐字消息，且不触发账单回滚
+        PaymentOrder paid = new PaymentOrder();
+        paid.setPaymentNo("P-1");
+        paid.setPayStatus(2);
+        paid.setPayAmount(BigDecimal.valueOf(100));
+        when(mapper.selectOne(any())).thenReturn(paid);
+        when(mapper.update(any(), any())).thenReturn(0);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.refund("P-1", BigDecimal.valueOf(100)));
+        assertEquals(ResultCode.PAYMENT_FAILED.getCode(), ex.getCode());
+        assertTrue(ex.getMessage().contains("支付单状态已变化"));
         verify(billingService, never()).rollbackBill(any(), any());
     }
 }

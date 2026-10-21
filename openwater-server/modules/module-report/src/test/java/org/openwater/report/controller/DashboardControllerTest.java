@@ -32,10 +32,12 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.mockito.Mockito.mock;
@@ -186,6 +188,52 @@ class DashboardControllerTest {
     @Test
     @SuppressWarnings("unchecked")
     void nrwComputesMonthlyRate() {
+        when(meterReadRecordMapper.selectMaps(any())).thenReturn(List.of(
+                Map.of("v", new BigDecimal("100"))));
+        when(billMapper.selectMaps(any())).thenReturn(List.of(
+                Map.of("v", new BigDecimal("80"))));
+
+        Map<String, Object> data = (Map<String, Object>) controller.nrw().getData();
+
+        assertEquals(0, new BigDecimal("100").compareTo((BigDecimal) data.get("supplyVolume")));
+        assertEquals(0, new BigDecimal("80").compareTo((BigDecimal) data.get("billedVolume")));
+        assertEquals(0, new BigDecimal("20").compareTo((BigDecimal) data.get("lossVolume")));
+        assertEquals(20.0, (double) data.get("nrwRate"), 1e-9);
+    }
+
+    // ==================== cached() 真降级补测（B1-3）：读抛→DB 兜底；写抛→返回值不受影响 ====================
+    // 备案：既有 cachedFallsBackToDirectQueryOnRedisError 走 recentBills（实时直查零缓存，
+    // 见类注释④）不经 cached() 平凡成立——真降级须挂缓存端点（trend/nrw）取证。
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void cachedReadFailureOnCachedEndpointStillReturnsDbData() {
+        // 缓存读抛（get 抛错）→ 降级直查 loader → DB 数据照常返回，且写缓存仍被尝试
+        when(valueOperations.get(anyString())).thenThrow(new RuntimeException("redis down"));
+        when(meterReadRecordMapper.selectMaps(any())).thenReturn(List.of(
+                Map.of("d", LocalDate.now().toString(), "v", new BigDecimal("10"))));
+        when(billMapper.selectMaps(any())).thenReturn(List.of());
+
+        Map<String, Object> data = (Map<String, Object>) controller.trend().getData();
+
+        List<String> dates = (List<String>) data.get("dates");
+        assertEquals(7, dates.size());
+        assertEquals(LocalDate.now().minusDays(6).toString(), dates.get(0));
+        List<BigDecimal> usage = (List<BigDecimal>) data.get("usage");
+        assertEquals(0, new BigDecimal("10").compareTo(usage.get(6)));
+        List<BigDecimal> bills = (List<BigDecimal>) data.get("bills");
+        assertEquals(0, BigDecimal.ZERO.compareTo(bills.get(0)));
+        // 实码 set(key, json, 120L, TimeUnit.SECONDS) —— long/TimeUnit 重载（非 Duration 重载）
+        verify(valueOperations).set(anyString(), anyString(), eq(120L), any(TimeUnit.class));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void cachedWriteFailureDoesNotAffectReturnValue() {
+        // 缓存写抛（set 抛错）→ 吞异常降级，loader 结果照常返回
+        // 实码重载=（String,String,long,TimeUnit），桩必须对准真调用（Duration 重载桩=假绿陷阱）
+        doThrow(new RuntimeException("redis down on write")).when(valueOperations)
+                .set(anyString(), anyString(), anyLong(), any(TimeUnit.class));
         when(meterReadRecordMapper.selectMaps(any())).thenReturn(List.of(
                 Map.of("v", new BigDecimal("100"))));
         when(billMapper.selectMaps(any())).thenReturn(List.of(
