@@ -73,7 +73,7 @@
 - **R-W1** 后端零改动：Step 6 不触 openwater-server 任何文件（verify 249 基线零回归）；迁移冻结 V1~V13，新增仅 V14。
 - **R-W2** 对接面唯一事实源：前端所有 URL 以 OpenWater 实码路由全集为准（/api 前缀内嵌于 baseURL）。
 - **R-W3** 动态菜单：侧栏=GET /auth/routes 渲染（V2~V13 菜单树）；路由表 path 与菜单 path 全路径一致（菜单点击即路由命中）。
-- **R-W4** 按钮权限：写端按钮挂 v-perms（码=V13/V9/V7/V5 BUTTON perm 逐字）。
+- **R-W4** 按钮权限：写端按钮挂 v-perms（码=V13/V9/V7/V5 BUTTON perm 逐字）。（支付域码事实源=V11__payment_seed.sql）
 - **R-W5** token：Authorization Bearer；401 双口径（HTTP 401/body code=401）→清 token 回登录。
 - **R-W6** 砍除对齐：前端砍除页面与后端砍除域一致（dataAccess/fieldMapping/lineage/company/bigscreen）。
 - **R-W7** 中文文案保真：页面标题/字段名/提示语逐字沿用旧前端（品牌行 OpenWater 除外）。

@@ -1,82 +1,70 @@
-# 水务数据资源整合平台
+# OpenWater · 智慧水务开源平台
 
-面向 B 端水务业务的一体化数字化管理平台：将二级、三级供水公司的数据统一接入总公司，覆盖 **数据接入、抄表、账单、支付、IC 卡、对账、客户档案、催缴、表务、工单、巡检、报警、报表、大屏** 等核心业务。
+模块化单体智慧水务平台：客户档案 / 表务台账 / 阶梯水价 / 抄表 / 账单核销 / 支付与退款 / IC 卡 / 对账 / 报警中心 / 工单巡检 / 统计报表 / 驾驶舱。
 
-## 仓库结构
-
-```
-shuiwu（本仓库根目录）
-├── water-supply-platform/    # 后端：Java 17 + Spring Cloud 微服务（9 个模块）
-├── water-web/                # 前端：Vue 3 + TypeScript + Vite 管理后台 + 数据大屏
-├── docs/                     # 设计/计划/验证文档（superpowers）与学习资料
-├── _tools/                   # 数据库检查/初始化辅助脚本（DbCheck、InitDb）
-└── README.md                 # 本文件
-```
-
-## 技术架构
-
-| 端 | 技术 |
-| --- | --- |
-| 后端 | JDK 17 · Spring Boot 3.2.x · Spring Cloud 2023.0.1 · Spring Cloud Alibaba（Nacos）· MyBatis-Plus · MySQL 8 · Redis(Redisson) · Kafka · XXL-Job · Sa-Token/JWT · Knife4j |
-| 前端 | Vue 3.4 · TypeScript · Vite 5 · Element Plus · Pinia · Vue Router · Axios · ECharts 6 |
-
-### 微服务与端口
-
-| 服务 | 端口 | 职责 |
-| --- | --- | --- |
-| water-gateway | 8080 | 网关：JWT/内部密钥强校验、`lb://` 服务发现路由（统一 `/api/模块/模块/方法` 双前缀约定） |
-| water-data-center | 8081 | 数据接入中心 + 报警/报表/客户/催缴/表务/工单/巡检/通知/日志/系统监控 |
-| water-service-meter | 8082 | 抄表 |
-| water-service-reconcile | 8083 | 对账 |
-| water-service-payment | 8084 | 支付（与账单联动核销/回滚） |
-| water-service-iccard | 8085 | IC 卡（Redisson 分布式锁、资金流水） |
-| water-service-billing | 8086 | 账单（阶梯水价、逾期标记） |
-| water-service-user | 8087 | 用户/鉴权（JWT 签发、登录防暴力破解） |
-| water-common | - | 公共库：统一响应/异常/BaseEntity/AuthInterceptor 自动装配/Jackson Long→String |
+- 技术栈：Java 17 + Spring Boot 3 + MyBatis-Plus 3.5.7 + Flyway + MySQL 8 + Redis + Vue3 + Element Plus + Vite
+- 协议：[MIT](LICENSE)
 
 ## 快速开始
 
-### 1. 启动基础设施
+### 后端（openwater-server）
 
 ```bash
-cd water-supply-platform
-docker compose up -d          # Nacos / MySQL / Kafka / Redis（首次启动自动执行 sql/init.sql）
+cd openwater-server
+# 1. 准备 MySQL 8 与 Redis（可用任意实例；建库 openwater）
+# 2. 配置环境变量（或 deploy/.env）：
+#    MYSQL_HOST / MYSQL_PORT / MYSQL_USER / MYSQL_PASSWORD / MYSQL_DB / REDIS_HOST / REDIS_PORT
+# 3. 启动（Flyway 自动建表 V1~V14）：
+mvn -pl server -am package -DskipTests
+java -jar server/target/openwater-server-0.1.0-SNAPSHOT.jar
 ```
 
-### 2. 启动后端
+默认账号（V2 种子）：`admin / admin123`（管理员）、`operator / 123456`（受限演示账号，用于 403 遮罩演示）。
+
+### 前端（openwater-web）
 
 ```bash
-./start-all.sh                # 一键打包 + 启动全部服务
-```
-
-### 3. 启动前端
-
-```bash
-cd ../water-web
+cd openwater-web
 npm install
-npm run dev                   # http://localhost:5173，/api 代理至网关 8080
+npm run dev        # 开发：http://localhost:5173（/api 代理到 127.0.0.1:8080）
+npm run build      # 产物 dist/
 ```
 
-### 默认账号
+## 模块结构
 
-| 账号 | 密码 | 角色 |
-| --- | --- | --- |
-| admin | admin123 | 超级管理员 |
-| operator | 123456 | 操作员 |
+Maven 多模块单体（`openwater-server`）+ Vue3 前端（`openwater-web`）：
 
-## 关键约定
+| 模块 | 职责 |
+|---|---|
+| framework/openwater-common | 统一响应/异常/结果码（纯 POJO 基建） |
+| framework/starter-web | Web 装配：Result 信封/全局异常/OperLog 切面 |
+| framework/starter-security | JWT 认证 + `@PreAuthorize("@ss.hasPermi(...)")` 鉴权 |
+| framework/starter-data | MyBatis-Plus 装配：`@MapperScan("org.openwater.**.mapper")`/MpBaseEntity/乐观锁/逻辑删除 |
+| framework/starter-cache | Redis 缓存装配 |
+| framework/starter-job | 任务调度装配 |
+| framework/starter-mq | 消息装配 |
+| module-system | 用户/角色/部门/菜单/字典/操作日志/登录认证 |
+| module-asset | 客户档案/水表台账/表务变更/过户申请 |
+| module-metering | 阶梯水价/抄表记录（幂等三元组 customer_no+meter_no+read_time） |
+| module-billing | 账单生成/核销/回滚/欠费催缴 |
+| module-payment | 支付单/退款/IC 卡/对账 |
+| module-ops | 报警中心/维修工单/巡检/通知公告（`openwater.modules.ops.enabled` 按需启停） |
+| module-report | 月度报表（CJJ92）/DMA 水量平衡/驾驶舱（120s 缓存，`openwater.modules.report.enabled` 按需启停） |
+| server | 单体启动器：Flyway V1~V14 自动迁移 + 统一打包入口 |
+| openwater-web | Vue3 前端（动态菜单/v-perms 按钮权限） |
 
-- **鉴权**：网关 `AuthGatewayFilter` 校验 JWT/内部密钥；JWT 透传 `X-User-Id`/`X-Role-Key`；下游服务 Sa-Token 二次鉴权，`@RequireRoles` 控制接口级角色。
-- **服务间调用**：OpenFeign + Nacos 服务发现，拦截器自动注入 `X-Internal-Secret`；`FeignErrorDecoder` 解析远端业务错误。
-- **幂等**：抄表以 `customerNo + meterNo + readTime`、账单以 `customerNo + billMonth` 为自然键，数据库唯一索引兜底并发重复。
-- **消息**：各公司数据上报按 `dataType` 路由 Kafka 主题，消费者按字段映射转换后经 Feign 分发至各业务服务。
-- **Long 精度**：雪花 ID 全局序列化为字符串（`JacksonConfig`），避免前端 JS 精度丢失。
+本地基础设施编排（MySQL/Redis）见 `openwater-server/deploy/`（docker-compose + `.env`，凭据文件不入库）。
 
-## 文档索引
+## 演示数据
 
-| 文档 | 位置 |
-| --- | --- |
-| 后端详细说明（模块/链路/环境变量/v2~v16 演进记录） | [water-supply-platform/README.md](water-supply-platform/README.md) |
-| 前端页面/接口映射说明 | [water-web/README.md](water-web/README.md) |
-| 设计与实施计划（specs/plans/verification） | [docs/superpowers/](docs/superpowers/) |
-| 数据库脚本（初始化 + upgrade-002~009 增量） | [water-supply-platform/sql/](water-supply-platform/sql/) |
+应用启动后 Flyway 自动执行 `V14__demo_showcase.sql`，内置 2026-07~09 三账期端到端演示链：6 客户 / 10 水表 / 50 抄表（含近期日读）/ 18 账单（未缴·已缴·逾期三态）/ 12 支付 / 6 IC 卡（含挂失与低余额）/ 12 资金流水 / 6 对账（含差异）/ 8 报警（四类型×处理态）/ 8 工单（三态机）/ 6 巡检（含异常上报）。全部显式 800 段 id + 业务 uk 防重，重放快速失败。
+
+## 文档
+
+- 部署指南：[docs/deploy.md](docs/deploy.md)
+- 开发指南：[docs/dev.md](docs/dev.md)
+- 设计与实施计划（specs/plans）：[docs/superpowers/](docs/superpowers/)
+
+## License
+
+[MIT](LICENSE)

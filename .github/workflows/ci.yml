@@ -1,0 +1,29 @@
+name: CI
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    # 说明：openwater-server 测试全 Mockito 桩、不连库（基线 249 例），
+    # MySQL/Redis 服务容器可省；如后续引入连库测试，再在此追加 services（mysql:8/redis:7）。
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17', cache: maven }
+      - name: Build & Test (openwater-server)
+        working-directory: openwater-server
+        run: mvn -B clean verify
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: npm, cache-dependency-path: openwater-web/package-lock.json }
+      - name: Build (openwater-web)
+        working-directory: openwater-web
+        run: |
+          npm ci
+          npm run build
