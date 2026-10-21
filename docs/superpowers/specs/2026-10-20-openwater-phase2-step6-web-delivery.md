@@ -53,7 +53,7 @@
 - 计费域：账单（覆盖 0 未缴/1 已缴/2 逾期三态）+ 催缴演示已留库
 - 支付域：支付单（payStatus=2 成功 1~2 笔，联动账单 paid）+ IC 卡 2 张（余额充裕/低余额各一）+ 流水
 - 运营域：报警 1~2 条（已处理态）+ 工单（三态各 1）+ 巡检（两态各 1）+ 公告（V13 已有 2 条）
-- 幂等/约束注意：uk_customer_no/uk_meter_no/uk_bill_natural/uk_payment_no/uk_card_no/uk_type_biz 均用显式雪花段 id（800000000000xxxxx 段），INSERT 风格照 V13/V14 先例（含 version=0 基列补齐）
+- 幂等/约束注意：uk_customer_no/uk_meter_no/uk_bill_natural/uk_payment_no/uk_card_no/uk_type_biz 均用显式雪花段 id（800001001~800011006 演示段），INSERT 风格照 V13/V14 先例（含 version=0 基列补齐）
 - 数据量目标 ≈200 行内；**不改 V1~V13**
 
 ## 4. 交付物（开源发布五件套）

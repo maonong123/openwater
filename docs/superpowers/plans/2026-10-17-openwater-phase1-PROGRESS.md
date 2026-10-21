@@ -842,3 +842,75 @@ Docker daemon 运行中，deploy-mysql-1 **Up (healthy)**、deploy-redis-1 Up（
 - 回收：java 进程 **0 残留**（Win32_Process CommandLine 过滤 openwater-server jar 命中 1 进程即真实 JVM 直启单层，杀后 java_left=0）、8080 复检 **FREE**；boot.out/boot.err/token×2/xlsx/JSON 探针临时产物均在 `%TEMP%\opencode\step5gate2\`（仓库零残留）。
 - **补遗（复判口径备案）**：① export-alarm 无专属单测——与 workorder/inspection/monthly-export export 端同款归冒烟面覆盖（EasyExcel 写流 mocking 无断言价值，沿用既有先例）；② 计数备案：全仓 249 = 33+9+20+3+7+28+25+30+20+24+**39**+11（ops 39=34+AlarmControllerTest 5），T9 段「244/ops 34」为修复前基线快照不改史；③ alarm timeliness 顶层 5 键 vs 任务书「六键」散文滞后（workorder timeliness 六键口径串写），代码真值以 AlarmServiceImpl.timeliness() 为准；④ V1~V13 迁移零改动、framework/旧仓零触碰、秘密零打印。
 - **Gate 复判结论：verify 249 全绿（ops 39）+ 启动干净（boot.err 0 字节/违禁串 0 命中/HTTP 200 等价实证/Flyway 13 行零新 apply）+ 受影响冒烟行全数达成（#3 幂等红线 HTTP 面、#4 三读端、G2 逻辑删除红线 HTTP+DB 双证、handle-alarm、#13 真实 403+BAD_WRITE=0、export-alarm、#14 oper_log 13 action 全≥1）+ 回归锚四连 200 零破坏——G1/G2 修复验收通过，Step 5（module-ops+module-report）Gate 复判 PASS。**
+
+## Phase ② Step 6 Gate（验收，2026-10-21）
+
+### 基线
+
+HEAD=7623f8a（T1~T6 六任务链：c08bea6+064233d→815412d→99a68e5→44f848b→1b0c7c2→cf0f34e→7623f8a）；`git status --porcelain -- openwater-server openwater-web docs` **空（三树零残留）**。T6 评审 PASS 评级 A，P2 三条文档措辞随 Gate 顺手批（见备案①）。
+
+### verify 249 全绿（2026-10-21 11:28~11:29）
+
+`mvn clean verify`（openwater-server 根）→ **BUILD SUCCESS** exit 0，Reactor 16 行全 SUCCESS，**100.3s**；逐模块：common 33 / starter-web 9 / starter-security 20 / starter-data 3 / starter-cache 7 / job+mq 0 / module-system 28 / module-asset 25 / module-metering 30 / module-billing 20 / module-payment 24 / **module-ops 39** / **module-report 11** / server 0 → **合计 249 全绿（0 Failures / 0 Errors / 0 Skipped）**。
+
+### 前端编译门
+
+`npm run build`（openwater-web）→ **✓ built in 15.13s 零错**（dist/ 产物齐全，echarts/element-plus 分包如常）。
+
+### 启动实录（真实 JVM 直启，V14 首次 apply）
+
+docker daemon 29.8.2 在位；deploy-mysql-1 / deploy-redis-1 开场 **Exited(255)**（daemon 三小时前重启遗留）→ `docker start` 双容器复活 → mysql **Up (healthy)**；8080 预检 **FREE**。`.env` 4 键（MYSQL_USER/MYSQL_PASSWORD/MYSQL_ROOT_PASSWORD/REDIS_PORT）解析注入 + MYSQL_HOST=127.0.0.1/MYSQL_DB=openwater + 现场 RNG 生成 WATER_JWT_SECRET 64 hex（**零打印零回显**）；真实 JVM `D:\Program Files\Java\jdk-17\bin\java.exe` 直启 jar（openwater-server-0.1.0-SNAPSHOT.jar），**8080 LISTEN ~10s**；`POST /api/system/auth/login` admin/admin123 → **200 code=200 userId=5001**；**boot.err 0 字节**；boot.out 扫描 FATAL / APPLICATION FAILED / generated security password **0 命中**；**Flyway history 恰 14 行全 success=1（V1~V14，V14 首次 apply）**。
+
+**V14 落库行数抽验（按 V14 幂等段 id 800001001~800011006 精确取证，11 表全部精确命中）**：
+
+| 表 | V14 段行数 | 期望 | ✓ |
+|---|---|---|---|
+| t_customer | 6 | 6 | ✓ |
+| t_meter_info | 10 | 10 | ✓ |
+| t_meter_read_record | 50 | 50 | ✓ |
+| t_bill | 18 | 18 | ✓ |
+| t_payment_order | 12 | 12 | ✓ |
+| t_ic_card | 6 | 6 | ✓ |
+| t_ic_card_trans | 12 | 12 | ✓ |
+| t_reconcile_record | 6 | 6 | ✓ |
+| t_alarm | 8 | 8 | ✓ |
+| t_repair_order | 8 | 8 | ✓ |
+| t_inspection | 6 | 6 | ✓ |
+
+- **口径备案**：表物理总数=上表 V14 段数 + Step 1~5 留库演示/冒烟残差（如 t_bill 物理 24 = V14 18 + 残差 6；t_alarm 物理 11 = V14 8 + 残差 3），与 spec「Step 1~5 各域留库演示数据已备案在库；V14 补齐展示链」一致；Gate 期望值按 V14 段口径核验精确达成。
+
+### 冒烟 14 行（curl.exe；admin token 全程+operator 负检查；基址 http://127.0.0.1:8080）
+
+| # | 冒烟 | 结果 | 证据摘录 |
+|---|---|---|---|
+| 1 | login admin/admin123 | ✓ 200 | code=200，userId=**5001**，accessToken 329B |
+| 2 | GET /auth/routes | ✓ | 菜单树 **28 节点**（6 DIR+22 MENU；DB 对照 t_sys_menu menu_type 1=6/2=22/**BUTTON 98 未混入**） |
+| 3 | GET /auth/perms | ✓ | **104 权限码**，含 billing:bill:settle + ops:alarm:page |
+| 4 | GET /asset/customer/page | ✓ | total=**7**（≥6；V14 6+残差 1） |
+| 5 | GET /metering/meter/page | ✓ | total=**55**（≥10，=t_meter_read_record 全量）；price-tier/list **3 档**（ids 1/2/3） |
+| 6 | GET /billing/page | ✓ | total=**24**（≥18），status **0/1/2 混合** |
+| 7 | settle BILL-DM-20260901 paidAmount=504.00（DB 取证 total=504.00/paid=0.00/status=0） | ✓ | 首核销 **200 status 0→1** paid=504.00；**同单再核销 → code=1501「账单当前状态不可核销」拒**（核销红线复验） |
+| 8 | GET /ops/alarm/page | ✓ | total=**11**（≥8；V14 8+残差 3） |
+| 9 | workorder create(alarmId=800009004)→dispatch?handler=admin→finish?result=完成 | ✓ | 工单 **status 0→1→2 三态闭环**（WO-2026102140789）；**关联报警 800009004 status 0→1**（handler=admin，备注回写 WO 单号，联动闭环复验） |
+| 10 | GET /report/dashboard/stats | ✓ | 六键非零（meterCount=55/billCount=24/totalBillAmount=10407/paidCount=12/totalPaidAmount=5556/icCardCount=8）+**currentUserId=5001**+**anomalyCount=1** |
+| 11 | GET /report/dashboard/trend | ✓ | dates/usage/bills 各 **7 元素**，usageSum=420.4/billsSum=882 非零 |
+| 12 | GET /api/report/monthly?year=2026 | ✓ | rows=**12**+summary 六键（nrw=**15.32**/recovery=**60.96** 合理；totalSupply=4115.4/totalSold=3485/totalReceivable=10407/totalReceived=6344） |
+| 13 | operator(5002) 负检查 | ✓ | 登录 200 userId=**5002**；GET /ops/alarm/page → **HTTP 403「没有相关权限」**；POST /payment/create → **403「没有相关权限」**；**BAD_WRITE=0**（t_bill 24/t_alarm 11/t_payment_order 13/t_repair_order 12 前后零变化） |
+| 14 | GET /ops/notice/latest | ✓ | **3 行**（≥2，V13 种子 2+残差 1） |
+
+### 启停验证（D-O8 两轮）
+
+| 轮 | 操作 | 结果 |
+|---|---|---|
+| 1 | 杀 java → `OPENWATER_MODULES_REPORT_ENABLED=false` 重启 | login 200（新 secret 需重登，JWT 现场轮换所致）；**GET /report/dashboard/stats → HTTP 500 信封「系统繁忙」（NoResourceFound 落全局异常，端点不可达）**；**GET /ops/alarm/page → HTTP 200 total=11（ops 存活）**；boot2.err **0 字节**、违禁串 0 命中；Flyway 仍 **14/14** |
+| 2 | 杀 → 还原默认重启 | **GET /report/dashboard/stats → HTTP 200**（billCount=24/currentUserId=5001）+ **GET /ops/alarm/page → HTTP 200** 两域齐活；boot3.err **0 字节** |
+
+### 备案
+
+1. **P2 文档三处顺手批（T6 评审遗留）**：README.md 快速开始 env 清单补 `WATER_JWT_SECRET`（必填 ≥32 字符，SecretValidator 空值拒启动）；docs/dev.md L20 两处改实盘真值（业务代码根包=org.openwater.ops / org.openwater.report，org.openwater.module.<域> 仅为 ModuleConfiguration 配置锚点勿落业务类；各模块包结构不一如 module-report 无 service/mapper/entity）；spec L56 幂等段勘误「800000000000xxxxx」→「**800001001~800011006**」（实落段，与 DB 取证一致）。
+2. **偏离备案**：① 冒烟 #9 任务书示例报警 800009002（A2 IC_LOW_BALANCE）已是 status=1（Step 1~5 留库态，0→1 断言不成立）——改用同型 status=0 的 **800009004**（CARD-DM-005），联动复验成立；② 冒烟 #12 任务书路径 `/api/report/report/monthly` 为双 report 笔误（实落 @RequestMapping("/api/report")+@GetMapping("/monthly")），按实落路由重跑达成；③ #10 billCount=24 / #4 total=7 等含残差高于任务书示例值，六键非零+5001 硬断言全数满足；④ #11 近 7 日窗口与 V14 种子读数日期（2026-09-01）不重叠，窗口非零由 Step 1~5 留库读数贡献（420.4/882）；⑤ 取证脚本一例 MYSQL_PWD 传 root 口令配业务用户名致 Access denied（转 root 直连零阻塞；错误信息曾短暂可见业务用户名，属 .env 值非密值，如实备案）；⑥ 工单联动翻转发生在 create 时点（RepairOrderServiceImpl.create→alarmService.handle），finish 后复验 status=1 与实现一致。
+3. **临时产物**：boot.out/boot2.out/boot3.out/boot.err/boot2.err/boot3.err/login.json/token.txt 均在 `%TEMP%\opencode\step6gate\`（仓库零残留）；token.txt 含会话内 token，随 TEMP 清理，不入库。
+
+### Gate 结论
+
+**verify 249 全绿（100.3s）+ 前端 build 零错（15.13s）+ 启动干净（Flyway 恰 14 行全 success=1/V14 段 11 表行数精确命中/boot.err 0 字节/违禁串 0 命中）+ 冒烟 14 行全数达成（核销红线/工单三态/报警联动/operator 403×2+BAD_WRITE=0 全红线复验）+ 启停两轮（report 关→500 信封 ops 存活；还原→两域 200）+ P2 文档三处闭环——Phase ② Step 6 Gate 验收 PASS，v0.1.0 交付达成，Phase ② 收官。**

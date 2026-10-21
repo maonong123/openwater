@@ -671,10 +671,10 @@ git commit -m "feat(step6): T6 V14 演示种子+交付五件套（README/LICENSE
 **Files:**
 - Modify: `docs/superpowers/plans/2026-10-17-openwater-phase1-PROGRESS.md`（追加 Step 6 Gate 段）、本 plan（checkbox 勾选）
 
-- [ ] **Step 1: 后端回归**——`mvn clean verify`（workdir `openwater-server`）→ BUILD SUCCESS **249 全绿**（module-ops 39/report 11/其余对齐 T11 基线）。
-- [ ] **Step 2: 前端编译门**——`npm --prefix D:\shuiwu\openwater-web run build` → 零错。
-- [ ] **Step 3: 环境+启动**——docker daemon 复活先决+`docker start deploy-mysql-1 deploy-redis-1`（若 Exited）；8080 复检 FREE；`.env` 4 键变量展开（MYSQL_HOST=127.0.0.1 补注入/MYSQL_DB=openwater/REDIS_PORT=16379）+`WATER_JWT_SECRET` 现场 64 hex（零打印零落盘）；真实 JVM 直启 jar（`D:\Program Files\Java\jdk-17\bin\java.exe`）；boot.err 0 字节+FATAL/generated password 扫描 0 命中；**Flyway history 恰 14 行全 success=1（v1~v14，V14 首次 apply）**。
-- [ ] **Step 4: 冒烟 14 行（走 5173 vite dev 代理或直连 8080，以实际拓扑定；全程 admin token）**
+- [x] **Step 1: 后端回归**——`mvn clean verify`（workdir `openwater-server`）→ BUILD SUCCESS **249 全绿**（module-ops 39/report 11/其余对齐 T11 基线）。
+- [x] **Step 2: 前端编译门**——`npm --prefix D:\shuiwu\openwater-web run build` → 零错。
+- [x] **Step 3: 环境+启动**——docker daemon 复活先决+`docker start deploy-mysql-1 deploy-redis-1`（若 Exited）；8080 复检 FREE；`.env` 4 键变量展开（MYSQL_HOST=127.0.0.1 补注入/MYSQL_DB=openwater/REDIS_PORT=16379）+`WATER_JWT_SECRET` 现场 64 hex（零打印零落盘）；真实 JVM 直启 jar（`D:\Program Files\Java\jdk-17\bin\java.exe`）；boot.err 0 字节+FATAL/generated password 扫描 0 命中；**Flyway history 恰 14 行全 success=1（v1~v14，V14 首次 apply）**。
+- [x] **Step 4: 冒烟 14 行（走 5173 vite dev 代理或直连 8080，以实际拓扑定；全程 admin token）**
 
 | # | 冒烟 | 期望 |
 |---|---|---|
@@ -693,9 +693,9 @@ git commit -m "feat(step6): T6 V14 演示种子+交付五件套（README/LICENSE
 | 13 | operator 登录→GET /api/ops/alarm/page + POST /api/payment/pay(create) | **403「没有相关权限」×2**；BAD_WRITE=0 |
 | 14 | GET /api/ops/notice/latest | ≥2 行（V13 种子） |
 
-- [ ] **Step 5: 启停验证（D-O8）**——杀 java→`OPENWATER_MODULES_REPORT_ENABLED=false` 重启→report/dashboard 端点不可达（404/500 信封）+`/api/ops/alarm/page` 200（ops 存活）→杀→还原默认重启→两域 200。两轮证据留档。
-- [ ] **Step 6: 回收**——杀 java（Win32_Process CommandLine 过滤）+5173 dev server 清理（若启用）→`java_left=0`/8080 FREE/5173 FREE。
-- [ ] **Step 7: tag v0.1.0**——全部绿后：`git tag -a v0.1.0 -m "OpenWater v0.1.0：模块化单体+开源交付（Phase ② 收官）"`（pom 保持 0.1.0-SNAPSHOT 不改）。
-- [ ] **Step 8: 台账落盘**——PROGRESS 追加「Phase ② Step 6 Gate」段（verify/build/启动/Flyway 14 行/冒烟 14 行表/启停两轮/备案清单）；本 plan checkbox 全勾（行首 replaceAll）；定点 add 两 docs 文件→commit `docs(step6): T7 Gate 验收（v0.1.0 交付）`；**Phase ② 全程收官汇报**（七步链/commit 全链/249 测/交付物/债务台账终态）。
+- [x] **Step 5: 启停验证（D-O8）**——杀 java→`OPENWATER_MODULES_REPORT_ENABLED=false` 重启→report/dashboard 端点不可达（404/500 信封）+`/api/ops/alarm/page` 200（ops 存活）→杀→还原默认重启→两域 200。两轮证据留档。
+- [x] **Step 6: 回收**——杀 java（Win32_Process CommandLine 过滤）+5173 dev server 清理（若启用）→`java_left=0`/8080 FREE/5173 FREE。
+- [x] **Step 7: tag v0.1.0**——全部绿后：`git tag -a v0.1.0 -m "OpenWater v0.1.0：模块化单体+开源交付（Phase ② 收官）"`（pom 保持 0.1.0-SNAPSHOT 不改）。
+- [x] **Step 8: 台账落盘**——PROGRESS 追加「Phase ② Step 6 Gate」段（verify/build/启动/Flyway 14 行/冒烟 14 行表/启停两轮/备案清单）；本 plan checkbox 全勾（行首 replaceAll）；定点 add 两 docs 文件→commit `docs(step6): T7 Gate 验收（v0.1.0 交付）`；**Phase ② 全程收官汇报**（七步链/commit 全链/249 测/交付物/债务台账终态）。
 
 ---

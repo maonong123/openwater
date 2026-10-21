@@ -14,6 +14,7 @@ cd openwater-server
 # 1. 准备 MySQL 8 与 Redis（可用任意实例；建库 openwater）
 # 2. 配置环境变量（或 deploy/.env）：
 #    MYSQL_HOST / MYSQL_PORT / MYSQL_USER / MYSQL_PASSWORD / MYSQL_DB / REDIS_HOST / REDIS_PORT
+#    WATER_JWT_SECRET（必填，≥32 字符；空值 SecretValidator 拒启动）
 # 3. 启动（Flyway 自动建表 V1~V14）：
 mvn -pl server -am package -DskipTests
 java -jar server/target/openwater-server-0.1.0-SNAPSHOT.jar

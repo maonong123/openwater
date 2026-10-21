@@ -17,7 +17,7 @@ shuiwu（仓库根）
 
 ### 分层约定
 
-- 每个业务模块 `module-*` 内自持 `controller / service(+impl) / mapper / entity / excel / util` 包，根包 `org.openwater.<域>`；ops/report 两模块根包为 `org.openwater.module.<域>`（配合按需启停的独立扫描，见下）。
+- 每个业务模块 `module-*` 内自持 `controller / service(+impl) / mapper / entity / excel / util` 包，业务代码根包 `org.openwater.<域>`（如 org.openwater.ops / org.openwater.report；各模块实际包结构不一，如 module-report 无 service/mapper/entity，以模块实落为准）；`org.openwater.module.<域>` 仅是持有 `@ComponentScan` 的 ModuleConfiguration 配置锚点，非业务根包，**勿在其下落业务类**（ops/report 即如此接线，配合按需启停的独立扫描，见下）。
 - 启动扫描：`OpenWaterApplication` 的 `scanBasePackages` 逐一枚举常驻根包；**ops/report 不在基扫内**，由各自 `ModuleConfiguration` 挂 `@ConditionalOnProperty(name = "openwater.modules.{ops,report}.enabled", havingValue = "true", matchIfMissing = true)` 条件扫描——新增可选域照此款接入。
 - Mapper 注册：framework/starter-data 的 `MybatisPlusConfig` 统一 `@MapperScan("org.openwater.**.mapper")`，新 mapper 落在对应模块 `mapper` 包即可，无需各处再扫。
 - 实体：业务实体继承 `org.openwater.data.entity.MpBaseEntity`（基列五件套 = id/create_time/update_time/deleted/version；`@TableId(type = ASSIGN_ID)` 雪花由调用方显式携 id，DDL 声明 AUTO_INCREMENT 处于休眠语义）；子实体须显式 `@EqualsAndHashCode(callSuper = true)`。
