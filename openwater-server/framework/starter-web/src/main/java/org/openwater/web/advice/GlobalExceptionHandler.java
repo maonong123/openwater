@@ -13,6 +13,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 全局异常处理器（Phase ② Step 0 统一 HTTP 分型，裁定 D-S0-1）：
@@ -23,6 +24,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  *       <b>HTTP 200 + body code</b>（旧系统前后端口径，Task 15/17 实录继承）。</li>
  *   <li>校验失败 → HTTP 400；请求方式不支持 → HTTP 405（body code 同 405）；
  *       非 BusinessException 的未知异常 → HTTP 500（真系统错误信号）。</li>
+ *   <li>B1-6 关停形态收口（D-O8 偏离 500→404）：模块经 @ConditionalOnProperty
+ *       （openwater.modules.{ops,report}.enabled）关停后端点无 handler，请求落静态
+ *       资源兜底抛 NoResourceFoundException——原先被下方 {@code Exception} 兜底吞成
+ *       HTTP 500 信封（Step 5 Gate 备案），现显式映射 NOT_FOUND（404 协议级，现行
+ *       枚举未新增）：关停模块端点对客户端呈现标准 404。</li>
  *   <li>无 token / 无权限的 401/403 JSON 出口在 starter-security
  *       （AuthenticationEntryPoint / AccessDeniedHandler），不经过本处理器。</li>
  * </ul>
@@ -66,6 +72,17 @@ public class GlobalExceptionHandler {
         // ExceptionTranslationFilter——原样 rethrow 交还过滤器链 → JsonAccessDeniedHandler
         // （403 JSON）。resolver 不消费该异常（方法自身抛出）即向上传播。
         throw e;
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Result<Void>> handleNoResourceFound(NoResourceFoundException e) {
+        // B1-6 关停形态收口（D-O8 偏离 500→404）：模块关停（openwater.modules.{ops,report}.enabled=false）
+        // 后控制器未装配，端点请求无 handler → 静态资源兜底抛 NoResourceFoundException，
+        // 原被 Exception 兜底吞成 HTTP 500 信封（Step 5 Gate 备案）；现映射
+        // ResultCode.NOT_FOUND（404 协议级，现行枚举未新增），信封 body code=404。
+        log.warn("资源不存在: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Result.failed(ResultCode.NOT_FOUND));
     }
 
     @ExceptionHandler(Exception.class)

@@ -11,6 +11,8 @@ import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.http.HttpMethod;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -100,6 +102,20 @@ class GlobalExceptionHandlerTest {
         assertEquals(500, resp.getStatusCode().value());
         assertEquals(ResultCode.FAILED.getCode(), resp.getBody().getCode());
         assertEquals("系统繁忙，请稍后重试", resp.getBody().getMessage());
+    }
+
+    @Test
+    @DisplayName("NoResourceFoundException -> HTTP 404 + body code=404（B1-6 关停形态收口：D-O8 偏离 500→404）")
+    void noResourceFoundMapsTo404() {
+        // 备案（B1-6）：模块关停（openwater.modules.{ops,report}.enabled=false）后端点无 handler
+        // 落静态资源兜底抛 NoResourceFoundException——原被 Exception 兜底吞成 HTTP 500 信封
+        // （Step 5 Gate 备案）；现映射现行 NOT_FOUND（404 协议级，未新增枚举），
+        // status 与 body code 双证，关停模块端点对客户端呈现标准 404
+        ResponseEntity<Result<Void>> resp = handler.handleNoResourceFound(
+                new NoResourceFoundException(HttpMethod.GET, "/api/ops/notice/latest"));
+        assertEquals(404, resp.getStatusCode().value());
+        assertEquals(ResultCode.NOT_FOUND.getCode(), resp.getBody().getCode());
+        assertEquals(ResultCode.NOT_FOUND.getMessage(), resp.getBody().getMessage());
     }
 
     @Test

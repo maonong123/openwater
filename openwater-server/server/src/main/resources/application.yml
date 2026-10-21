@@ -27,6 +27,10 @@ knife4j.enable: ${KNIFE4J_ENABLE:false}   # 文档暴露默认全关（评审 fo
 openwater:
   jwt:
     secret: ${WATER_JWT_SECRET}
+  jobs:   # B1-5 job 周期可配：三 job 调度值外化，默认=迁移时原硬编码值；环境变量按 relaxed binding OPENWATER_JOBS_ALARM_SCAN/OPENWATER_JOBS_BILL_OVERDUE/OPENWATER_JOBS_DAILY_RECONCILE 可覆盖
+    alarm-scan: 300000                  # 报警定时扫描 fixedDelay，毫秒（原硬编码 5*60*1000；初始延迟固定 60s 仍硬编码）
+    bill-overdue: "0 0 1 * * ?"         # 账单逾期标记 cron（每天 01:00，与旧 xxl-job 约定一致）
+    daily-reconcile: "0 0 2 * * ?"      # 每日对账 cron（每天 02:00）
 logging.level.org.openwater: INFO
 management.endpoints.web.exposure.include: health   # info 无构建元数据且未放行白名单，暴露即 403 矛盾面（评审 follow-up）
 mybatis-plus:

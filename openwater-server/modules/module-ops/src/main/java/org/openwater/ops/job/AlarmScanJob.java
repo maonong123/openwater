@@ -16,7 +16,9 @@ public class AlarmScanJob {
 
     private final AlarmService alarmService;
 
-    @Scheduled(fixedDelay = 5 * 60 * 1000, initialDelay = 60 * 1000)
+    // B1-5 周期可配：fixedDelay/initialDelay 由 openwater.jobs.alarm-scan 注入
+    // （毫秒，默认 300000=原硬编码 5*60*1000；环境变量 OPENWATER_JOBS_ALARM_SCAN relaxed binding 覆盖）
+    @Scheduled(fixedDelayString = "${openwater.jobs.alarm-scan:300000}", initialDelay = 60 * 1000)
     public void scan() {
         try {
             alarmService.scan();

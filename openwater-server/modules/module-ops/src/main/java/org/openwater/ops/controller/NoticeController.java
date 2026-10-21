@@ -3,12 +3,15 @@ package org.openwater.ops.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.openwater.common.exception.BusinessException;
 import org.openwater.common.result.Result;
+import org.openwater.common.result.ResultCode;
 import org.openwater.ops.entity.Notice;
 import org.openwater.ops.mapper.NoticeMapper;
 import org.openwater.system.log.OperLog;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.openwater.web.context.CurrentUser;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,7 +36,8 @@ import java.util.List;
  * CurrentUser.usernameOr（SecurityContext credentials+「系统」回退；B1-1 收敛单源，私有方法删除）/
  * 逻辑体逐字（latest clamp 1..20+last LIMIT、save setId(null)+deleted(0)+publisher、
  * delete deleteById 逻辑删除——T10 G2：旧 updateById 实体式更新被 @TableLogic 排除致空转，
- * 修正备案见 delete 方法行内注释）。
+ * 修正备案见 delete 方法行内注释）；
+ * B1-4 save 新增 title 空白守卫（400「公告标题不能为空」，VALIDATE_FAILED 现行码，不再逐字）。
  */
 @Slf4j
 @RestController
@@ -58,6 +62,11 @@ public class NoticeController {
     @OperLog(module = "ops", action = "save-notice")
     @PostMapping("/save")
     public Result<Notice> save(@RequestBody Notice notice) {
+        // B1-4 title 空白守卫：对齐 LoginServiceImpl 空白守卫口径（400「…不能为空」），
+        // 码取现行 ResultCode.VALIDATE_FAILED（400 参数校验失败，未新增枚举）
+        if (!StringUtils.hasText(notice.getTitle())) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "公告标题不能为空");
+        }
         String username = CurrentUser.usernameOr("系统"); // B1-1 收敛 CurrentUser 单源
         notice.setId(null);
         notice.setDeleted(0);

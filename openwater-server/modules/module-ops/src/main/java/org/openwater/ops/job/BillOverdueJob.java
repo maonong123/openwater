@@ -16,7 +16,9 @@ public class BillOverdueJob {
 
     private final BillOverdueService billOverdueService;
 
-    @Scheduled(cron = "0 0 1 * * ?")
+    // B1-5 周期可配：cron 由 openwater.jobs.bill-overdue 注入
+    // （默认 0 0 1 * * ?=原硬编码，与旧 xxl-job 约定一致；环境变量 OPENWATER_JOBS_BILL_OVERDUE 覆盖）
+    @Scheduled(cron = "${openwater.jobs.bill-overdue:0 0 1 * * ?}")
     public void execute() {
         log.info("开始执行账单逾期标记任务");
         try {

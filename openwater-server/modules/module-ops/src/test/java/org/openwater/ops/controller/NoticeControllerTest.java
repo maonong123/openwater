@@ -7,6 +7,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.openwater.common.exception.BusinessException;
+import org.openwater.common.result.ResultCode;
 import org.openwater.ops.entity.Notice;
 import org.openwater.ops.mapper.NoticeMapper;
 // 备案（plan ◆ 指令）：块 import 的 org.openwater.security.SecurityContextHolderSetup 在盘上不存在
@@ -75,6 +77,20 @@ class NoticeControllerTest {
         ArgumentCaptor<Notice> captor = ArgumentCaptor.forClass(Notice.class);
         verify(noticeMapper).insert(captor.capture());
         assertEquals("admin", captor.getValue().getPublisher());
+    }
+
+    @Test
+    void saveRejectsBlankTitle() {
+        // B1-4：title 空白→400「公告标题不能为空」（现行码 VALIDATE_FAILED，未新增枚举），
+        // 守卫先于落库——insert 零交互
+        Notice n = new Notice();
+        n.setTitle("   ");
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> controller.save(n));
+
+        assertEquals(ResultCode.VALIDATE_FAILED.getCode(), ex.getCode());
+        assertEquals("公告标题不能为空", ex.getMessage());
+        verifyNoInteractions(noticeMapper);
     }
 
     @Test
