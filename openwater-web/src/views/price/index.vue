@@ -6,8 +6,10 @@
         <!-- T3 备案：写端按钮挂 v-perms（R-W4；码=V7 BUTTON 4622/4623 种子逐字；seed 无 update 码，编辑同走 save） -->
         <!-- B2-5 甄别结论（T6）：save DTO=实体 WaterPriceTier（无独立 SaveRequest），含 status 字段
              （0停用/1启用，实体常量 STATUS_DISABLED/STATUS_ENABLED）；service=MP saveOrUpdate（编辑走
-             updateById，null 字段不改）→ 编辑弹窗 status 显式发送即可表达停用/再启用，无 Phase ④ 后端
-             DTO 扩展需求。列表状态列+弹窗状态 switch 均已在位（文案「停用/启用」=后端枚举注释逐字）。 -->
+             updateById，null 字段不改）→ 写路径可表达停用/再启用（save DTO 含 status）。读路径盲区：
+             list 端 listEnabled 仅返回启用档（PriceTierServiceImpl L82 eq status=1），停用档列表不可见、
+             UI 无再达入口——再启用需 Phase ④ list 读扩展（status/includeDisabled 查询参数）；
+             管理员误停用仅 DB 手工可恢复。列表状态列+弹窗状态 switch 均已在位（文案「停用/启用」=后端枚举注释逐字）。 -->
         <el-button v-perms="'metering:price:save'" type="primary" @click="openDialog">新增档位</el-button>
       </div>
     </template>

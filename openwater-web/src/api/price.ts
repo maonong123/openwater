@@ -5,6 +5,7 @@ import { request } from './request'
  * - 已接：GET  /metering/price-tier/list（@RequestParam companyCode，可空）
  * - 已接：POST /metering/price-tier/save（body WaterPriceTier）
  * - 已接：POST /metering/price-tier/delete/{id}
+ * - 读端盲区（T6-R）：listEnabled 仅启用档（status=1 过滤），停用档不可见（Phase ④ 读扩展候选）
  */
 
 export interface WaterPriceTier {
