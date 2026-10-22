@@ -54,8 +54,8 @@ import java.util.stream.Collectors;
  * ④ 权限：七端点各挂 @PreAuthorize("@ss.hasPermi('report:dashboard:stats|recent-bills|"+
  * recent-payments|trend|bill-status|company-usage|nrw')")，全读端零 @OperLog；
  * ⑤ currentUserId：StpUtil.isLogin()?getLoginIdAsLong():null → currentUserId()
- * （SecurityContext principal instanceof Long，OperLogAspect#83 同款读取，null 安全+try/catch
- * warn 同 IcCardServiceImpl.currentOperator 先例款，spec §6 备案）；stats 缓存键
+ * （SecurityContext principal instanceof Long，null 安全+try/catch warn 先例款，spec §6 备案；
+ * P4-B3 备案：匿名→null 语义不等价不收敛 CurrentUser，见方法注）；stats 缓存键
  * stats:{id|anon} 语义保留；
  * ⑥ 主体逻辑（cached 包装 CACHE_PREFIX/TTL 120s/读命中反序列化/读写失败 debug 降级直查、
  * stats 六键、recent-bills/recent-payments LIMIT 10 实时不缓存、trend 近 7 日补零、
@@ -350,10 +350,11 @@ public class DashboardController {
     }
 
     /**
-     * 当前登录 userId：principal=userId（OperLogAspect#83 同款 instanceof Long 读取，spec §6
-     * 备案：旧 StpUtil.isLogin()?getLoginIdAsLong():null 适配）；匿名/异常回 null
-     * （stats 缓存键 stats:{id|anon} 语义保留；try/catch warn 同 IcCardServiceImpl
-     * .currentOperator 先例款）。
+     * 当前登录 userId：principal=userId（spec §6 备案：旧 StpUtil.isLogin()?getLoginIdAsLong():null 适配）；
+     * 匿名/异常回 null（stats 缓存键 stats:{id|anon} 语义保留；try/catch warn 同 IcCardServiceImpl
+     * 先例款）。
+     * <p>P4-B3 备案：不走 CurrentUser.userId() 收敛——此处 currentUserId 匿名→null 语义
+     * （缓存键 anon 分支）与 CurrentUser.userId() 的 cast 抛出不合并非等价，保留本地实现。
      */
     private Long currentUserId() {
         try {

@@ -38,9 +38,11 @@ npm run build      # 产物 dist/
 cd openwater-server/deploy && docker compose up -d && cd ../..
 # 2. 配置 deploy/.env 四键（凭据现场生成，文件不入库；键名用途表见 docs/deploy.md）：
 #    MYSQL_USER / MYSQL_PASSWORD / MYSQL_ROOT_PASSWORD / REDIS_PORT
-# 3. 启动后端（Flyway 自动建表 V1~V15；WATER_JWT_SECRET 必填 ≥32 字符，空值拒启动）
+# 3. 打包后端（首次执行前置：单测跑批用 mvn verify，跳过测试一键打包如下）
+mvn -pl openwater-server/server -am package -DskipTests
+# 4. 启动后端（Flyway 自动建表 V1~V15；WATER_JWT_SECRET 必填 ≥32 字符，空值拒启动）
 java -jar openwater-server/server/target/openwater-server-0.1.0-SNAPSHOT.jar
-# 4. 启动验证（HTTP 探针）：POST /api/system/auth/login → code=200 且 data.accessToken 非空（口径见 docs/deploy.md「启动验证」）
+# 5. 启动验证（HTTP 探针）：POST /api/system/auth/login → code=200 且 data.accessToken 非空（口径见 docs/deploy.md「启动验证」）
 ```
 
 > 后端启动 env 注入表见 [docs/deploy.md](docs/deploy.md)：必填 `MYSQL_HOST / MYSQL_USER / MYSQL_PASSWORD / WATER_JWT_SECRET`（≥32 字符）；`MYSQL_PORT / MYSQL_DB / REDIS_HOST / REDIS_PORT` 有默认值。

@@ -180,6 +180,44 @@ class InspectionControllerTest {
         assertEquals("巡检任务不存在：404", ex.getMessage());
     }
 
+    @Test
+    void trendClampsDaysIntoSevenToSixtyWindow() {
+        // P4-B3（T7）trend 单测补齐（T2 遗留）：实码 Math.min(Math.max(days,7),60)——
+        // 欠下界 3→7 行、超上界 100→60 行（WorkOrderControllerTest 同款）
+        when(inspectionMapper.selectMaps(any())).thenReturn(List.of(), List.of());
+
+        int underClamped = controller.trend(3).getData().size();
+        int overClamped = controller.trend(100).getData().size();
+
+        assertEquals(7, underClamped);
+        assertEquals(60, overClamped);
+        verify(inspectionMapper, times(2)).selectMaps(any());
+    }
+
+    @Test
+    void trendPadsMissingDaysAndShapesDailyRow() {
+        // days=7 窗口：聚合行仅含今日（末位 index 6），其余 6 日补零行；行键四件套定形
+        // （date/created/finished/abnormal；abnormal 聚合透传，无 avg 类字段）
+        String today = LocalDate.now().toString();
+        when(inspectionMapper.selectMaps(any())).thenReturn(List.of(
+                java.util.Map.of("d", today, "total", 5L, "finished", 2L, "abnormal", 1L)));
+
+        List<java.util.Map<String, Object>> rows = controller.trend(7).getData();
+
+        assertEquals(7, rows.size());
+        // 补零行（窗口首日，无聚合数据）：created/finished/abnormal 三零
+        java.util.Map<String, Object> first = rows.get(0);
+        assertEquals(0L, first.get("created"));
+        assertEquals(0L, first.get("finished"));
+        assertEquals(0L, first.get("abnormal"));
+        // 今日行（末位）：date=MM-dd 定形 + created/finished/abnormal 透传
+        java.util.Map<String, Object> last = rows.get(6);
+        assertEquals(LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("MM-dd")), last.get("date"));
+        assertEquals(5L, last.get("created"));
+        assertEquals(2L, last.get("finished"));
+        assertEquals(1L, last.get("abnormal"));
+    }
+
     /**
      * SecurityContext 测试桩（备案①内嵌实现——asset MeterInfoServiceImplTest setUp 同款装配）。
      */

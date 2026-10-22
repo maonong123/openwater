@@ -7,6 +7,7 @@ import org.openwater.system.dto.PasswordResetRequest;
 import org.openwater.system.dto.UserSaveRequest;
 import org.openwater.system.dto.UserUpdateRequest;
 import org.openwater.system.log.OperLog;
+import org.openwater.web.context.CurrentUser;
 import org.openwater.system.service.UserService;
 import org.openwater.system.vo.UserVO;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -76,8 +77,8 @@ public class UserAdminController {
         return Result.success();
     }
 
-    /** 读取当前登录用户 id（AuthController.profile 同款 SecurityContext 读法；JwtAuthenticationFilter 契约 principal=Long）。 */
+    /** 读取当前登录用户 id（P4-B3 收敛 CurrentUser 单源；JwtAuthenticationFilter 契约 principal=Long）。 */
     private static Long currentUserId() {
-        return (Long) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        return CurrentUser.userId();
     }
 }

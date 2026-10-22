@@ -14,7 +14,7 @@
 
 - **B1 后端 hardening**：CurrentUser 单源收敛（starter-web util，三消费点收敛 + "null" 字面量修正）；oper_log 写失败降级 best-effort（log.warn + 静默，不污染主流程）；模块关停 500→404；job 调度周期外化可配（`openwater.jobs.*`）；单测缺口补齐（工单 trend/refund 抢占失败/DOI 第二路径/Dashboard 缓存真降级）；Notice title 校验；Mapper javadoc sweep。
 - **B2 前端补齐**：系统管理四子页（role/menu/dept/dict 全新建）；表务台账独立页（/asset/meter/changes）；log 页 module/username 筛选；notice 页；用户管理编辑/删除/启停入口；price 停用/再启用写路径开关；风格批（fmtTime/空串 omit/Number() 兜底/导出收敛/品牌行 OpenWater）。
-- **B3 资金链 outbox**：新增 `V15__payment_outbox.sql` 本地消息表；调远端前同事务写 PENDING（`REQUIRES_NEW` 独立事务——本地主事务回滚时记录幸存，堵资金分叉）；落账成功 CONFIRMED；失败残留由补偿 job 幂等收口（uk_business_no 防重放、指数退避上限 30min）。
+- **B3 资金链 outbox**：新增 `V15__payment_outbox.sql` 本地消息表；调远端前同事务写 PENDING（`REQUIRES_NEW` 独立事务——本地主事务回滚时记录幸存，堵资金分叉）；落账成功 CONFIRMED；失败残留由补偿 job 幂等收口（uk_pob_event_biz（event_type+business_no）防重放、指数退避上限 30min）。
 - **B4 发布工程**：baseline-on-migrate 显式化（false + 注释）；deploy.md「启动验证」段（HTTP 探针口径替代日志轮询）；README「一键链路」段；本 RELEASE-NOTES；远端 push 命令备案。
 
 ## 已知限制（Phase ④ 备案）

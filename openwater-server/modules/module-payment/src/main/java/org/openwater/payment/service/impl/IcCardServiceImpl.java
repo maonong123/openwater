@@ -24,7 +24,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * IC卡服务实现（旧源逐字 port；D-P1 RedisLock 沿用；D-P4 currentOperator 改 SecurityContext）
+ * IC卡服务实现（旧源逐字 port；D-P1 RedisLock 沿用；操作者经 CurrentUser.usernameOr 单源取值）
  */
 @Slf4j
 @Service

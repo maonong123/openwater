@@ -53,7 +53,8 @@ public class AuthController {
     @GetMapping("/profile")
     public Result<Map<String, Object>> profile() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
-        Long userId = (Long) auth.getPrincipal();
+        // P4-B3 收敛补刀：principal 取值单源 CurrentUser.userId()（语义同 (Long) auth.getPrincipal()）
+        Long userId = CurrentUser.userId();
         Map<String, Object> m = new HashMap<>();
         m.put("userId", userId);
         // B1-1 收敛 CurrentUser 单源（credentials "null" 字面量→「系统」为有意修正备案）
@@ -66,14 +67,12 @@ public class AuthController {
 
     @GetMapping("/routes")
     public Result<List<MenuTreeVO>> routes() {
-        var auth = SecurityContextHolder.getContext().getAuthentication();
-        return Result.success(permsLoader.routeTreeOf((Long) auth.getPrincipal()));
+        return Result.success(permsLoader.routeTreeOf(CurrentUser.userId())); // P4-B3 收敛 CurrentUser 单源
     }
 
     @GetMapping("/perms")
     public Result<List<String>> perms() {
-        var auth = SecurityContextHolder.getContext().getAuthentication();
-        return Result.success(permsLoader.permsOf((Long) auth.getPrincipal()));
+        return Result.success(permsLoader.permsOf(CurrentUser.userId())); // P4-B3 收敛 CurrentUser 单源
     }
 
     @PostMapping("/logout")
@@ -93,8 +92,8 @@ public class AuthController {
     @PutMapping("/password")
     @OperLog(module = "system", action = "change-password")
     public Result<Void> changePassword(@Valid @RequestBody ChangePasswordRequest req) {
-        var auth = SecurityContextHolder.getContext().getAuthentication();
-        loginService.changePassword((Long) auth.getPrincipal(), req.oldPassword(), req.newPassword());
+        // P4-B3 收敛 CurrentUser 单源（原 (Long) auth.getPrincipal() 同语义）
+        loginService.changePassword(CurrentUser.userId(), req.oldPassword(), req.newPassword());
         return Result.success(null);
     }
 }

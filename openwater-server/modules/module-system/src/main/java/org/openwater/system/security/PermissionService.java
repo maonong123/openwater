@@ -2,6 +2,7 @@ package org.openwater.system.security;
 
 import lombok.RequiredArgsConstructor;
 import org.openwater.system.service.PermsLoader;
+import org.openwater.web.context.CurrentUser;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
@@ -28,6 +29,7 @@ public class PermissionService {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null) return false;
         if (auth.getAuthorities().stream().anyMatch(a -> "ROLE_admin".equals(a.getAuthority()))) return true;
-        return permsLoader.permsOf((Long) auth.getPrincipal()).contains(perm);
+        // P4-B3 收敛 CurrentUser 单源（原 (Long) auth.getPrincipal() 同语义；admin 短路在前不变）
+        return permsLoader.permsOf(CurrentUser.userId()).contains(perm);
     }
 }
