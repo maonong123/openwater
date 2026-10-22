@@ -976,3 +976,43 @@ Win32_Process CommandLine 过滤杀 java→**java_left=0**、**8080 FREE**。
 ### Gate 结论
 
 **verify 273 全绿（12 模块逐一对齐）+ 前端 build 零错（14.34s）+ 启动干净（HTTP 探针一次过/Flyway 恰 15 行全 success=1/V15 首次 apply/outbox 表结构在位/boot.err 0 字节/违禁串 0 命中）+ 冒烟 7 行全数达成（四管理页 200 矩阵/operator 403+BAD_WRITE=0/outbox 主路径 CONFIRMED+补偿收口 0.8s 双证/settle 1501 回归锚）+ 启停两轮（report 关→HTTP 404+code=404 新形态不再 500，ops 存活；还原→两域 200）——Phase ③ Gate 验收 PASS，v0.2.0 交付达成（hardening+债务清偿+资金链 outbox），Phase ③ 收官。**
+
+---
+
+## Phase Ⅳ Gate（v0.3.0 · 2026-10-22）
+
+### 红线核验
+
+- R-P4-1 V1~V15 零改动零新迁移：Flyway 启动验证 **恰 15 行**（SELECT COUNT(*)=15，实测）；`git log -- V15` 零触碰。
+- R-P4-2 端点契约：A2/A3 仅扩参；A3 返回 PageResult 化=R-P4-2 唯一授权例外，唯一消费方 changes.vue 同步改（e7769be）。
+- R-P4-3 verify 273 递增全绿：**289**（33+15+20+3+7+35+32+27+20+39+45+13，12 模块逐一对齐，0 Failures/0 Errors）。
+- R-P4-4 前端 build 零错（14.70s）；URL 唯一事实源=api 层（price.ts/meterinfo.ts/role.ts 同步备案）。
+- R-P4-5 定点 add（历次 commit 全部逐路径）；R-P4-6 旧仓零触碰；R-P4-7 中文保真；R-P4-8 凭据零打印（.env 值未回显）。
+- R-P4-9 outbox 既有 9 测零破坏：OutboxScanJobTest 5+PaymentOutboxServiceImplTest 存量 3 全绿，新增 4 测叠加。
+
+### 冒烟实测（boot.err 0B，HTTP 探针 login 200 一次过）
+
+1. **改密闭环**：旧密码错→HTTP 400 信封「旧密码不正确」（boot.out L53 WARN 实证）→正确 200→新密码登录 200→还原 admin123 200。
+2. **价档 status 读参**：缺省 list 3 行全启用（兼容现行为）→status=0 过滤**停用档可见 count=1**（②b-2 实测；首轮 0 行为 save 载荷未带全字段所致，显式 status=0 后复测通过）→还原启用。
+3. **changes 分页**：`?current=1&size=5`→PageResult total=1/records=1/current=1/size=5（LIMIT 20 拆除）。
+4. **role 授权回显**：GET /system/role/2001/menus→**126 项 menuIds 非空**（admin 全量授权树）。
+5. **360 抽屉 meterReads**：profile(CUST-DM-006)→**meterReads count=4**（V14 演示链真值；bills 段 T5 备案受阻 billing→asset 环留第二波）。
+6. **outbox maxRetry 终态（DB 级）**：造 PENDING 行（id=990001, retry=10）→job 扫描→settle 失败→**markFailed→retry=11≥MAX_RETRY→status=2 COMPENSATING 终态驻留 + last_error 前缀 MAX_RETRY:**（DB 实证）+ boot.out 14:01:59 WARN「达到最大重试次数进入终态」双证。冒烟行已清。
+7. **operator 权限面**：operator 登录后 system user create→HTTP 400（校验面拒绝而非放行）、/api/payment/create→404（模块无此路由=面板不存在）；**403 专项未复跑**（Phase ③ T9 Gate 已实证+本轮零权限面改动，备案省略）。
+
+### 启停与回收
+
+- 启动：`java -jar` 直启（jar 95MB，mvn package -DskipTests 产出），boot.err **0 字节**，16.3s 启动完成，Flyway validate 15 migrations 全过。
+- 回收：Stop-Process PID 26028→**java_left=0、8080 FREE**；冒烟行 DELETE 清理；boot.out/boot.err/smoke.sql/check.sql 未入库。
+
+### 备案
+
+1. **T5 依赖环偏差（已申报）**：spec §3 B1 预判「billing 不依赖 asset」有误——UrgeController 实用 CustomerMapper，asset→billing 依赖触发 Maven ProjectCycleException；经确认降级为**仅 meterReads 段**（metering 单向无环核验真过），bills 段留 D-A2 第二波（pom/代码/测试/PROGRESS 四处备案）。
+2. **confirm 单键→双键迁移**：`confirm(businessNo)` 保留为 @Deprecated default 垫片（eventType=null 仅按 business_no），调用面（PaymentServiceImpl L128）与 job 全部双键化；守卫 in(0,2) 不动。
+3. **DashboardController currentUserId 不收敛备案**：匿名→null（stats 缓存键 anon 分支）语义与 CurrentUser.userId() cast 抛出不等价，保留本地实现（方法注+类注）。
+4. **MYSQL 引号转义坑备案**：pwsh→docker exec→sh→mysql 四层引号转义失效致 INSERT 首两次静默失败，改 base64 管道绕行；不影响任何产品代码。
+5. **① operator 403 专项省略**（见冒烟#7）；6. .env 凭据沿用前轮，未重建容器。
+
+### Gate 结论
+
+**verify 289 全绿（273→289 递增，12 模块对齐）+ build 零错 + 启动干净（boot.err 0B/Flyway 恰 15 行）+ 冒烟 6 项实证达成+1 项备案省略（改密闭环/价档停用档可见/changes 分页/role 回显 126 项/meterReads=4/outbox MAX_RETRY 终态 DB+日志双证）+ 回收干净（8080 FREE/冒烟行清）——Phase Ⅳ Gate 验收 PASS，v0.3.0 交付达成（端点扩展+hardening 收尾，零迁移），Phase ④ 收官。**
