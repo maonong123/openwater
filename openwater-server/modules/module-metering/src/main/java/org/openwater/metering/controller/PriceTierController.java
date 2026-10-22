@@ -29,8 +29,10 @@ public class PriceTierController {
 
     @PreAuthorize("@ss.hasPermi('metering:price:list')")
     @GetMapping("/list")
-    public Result<List<WaterPriceTier>> list(@RequestParam(name = "companyCode", required = false) String companyCode) {
-        return Result.success(priceTierService.listEnabled(companyCode));
+    // P4-A2 读扩展：status 可空——null/缺省=仅启用（兼容现行为）；0=停用档；1=启用档
+    public Result<List<WaterPriceTier>> list(@RequestParam(name = "companyCode", required = false) String companyCode,
+                                             @RequestParam(name = "status", required = false) Integer status) {
+        return Result.success(priceTierService.listEnabled(companyCode, status));
     }
 
     @PreAuthorize("@ss.hasPermi('metering:price:save')")

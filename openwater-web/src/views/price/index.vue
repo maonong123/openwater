@@ -3,16 +3,23 @@
     <template #header>
       <div class="card-header">
         <span>阶梯水价管理</span>
+        <!-- B2-5 甄别结论（T6）→ Phase ④ P4-A2 收口：list 扩 status 查询参（null=仅启用兼容现行为；
+             0=停用档 1=启用档），停用档可见→再启用走既有编辑弹窗 status switch。 -->
         <!-- T3 备案：写端按钮挂 v-perms（R-W4；码=V7 BUTTON 4622/4623 种子逐字；seed 无 update 码，编辑同走 save） -->
-        <!-- B2-5 甄别结论（T6）：save DTO=实体 WaterPriceTier（无独立 SaveRequest），含 status 字段
-             （0停用/1启用，实体常量 STATUS_DISABLED/STATUS_ENABLED）；service=MP saveOrUpdate（编辑走
-             updateById，null 字段不改）→ 写路径可表达停用/再启用（save DTO 含 status）。读路径盲区：
-             list 端 listEnabled 仅返回启用档（PriceTierServiceImpl L82 eq status=1），停用档列表不可见、
-             UI 无再达入口——再启用需 Phase ④ list 读扩展（status/includeDisabled 查询参数）；
-             管理员误停用仅 DB 手工可恢复。列表状态列+弹窗状态 switch 均已在位（文案「停用/启用」=后端枚举注释逐字）。 -->
         <el-button v-perms="'metering:price:save'" type="primary" @click="openDialog">新增档位</el-button>
       </div>
     </template>
+
+    <!-- P4-A2：状态筛选（全部=不发参/启用=1/停用=0） -->
+    <el-form inline class="filter-bar" @submit.prevent>
+      <el-form-item label="状态">
+        <el-select v-model="statusFilter" style="width: 120px" @change="loadData">
+          <el-option label="全部(启用)" :value="null" />
+          <el-option label="启用" :value="1" />
+          <el-option label="停用" :value="0" />
+        </el-select>
+      </el-form-item>
+    </el-form>
 
     <el-table :data="list" border stripe v-loading="loading">
       <el-table-column type="index" label="#" width="50" />
@@ -74,6 +81,9 @@ import { listPriceTiers, savePriceTier, deletePriceTier, type WaterPriceTier } f
 
 const list = ref<WaterPriceTier[]>([])
 const loading = ref(false)
+// P4-A2 状态筛选：spec 定稿「全部=不发参/启用=1/停用=0」——全部沿用现行为（后端缺省仅启用），
+// 停用档经「停用」项可见；默认展示启用档（现行为不变）。
+const statusFilter = ref<number | null>(null)
 
 const dialogVisible = ref(false)
 const formRef = ref()
@@ -115,7 +125,8 @@ const form = reactive<WaterPriceTier>({
 async function loadData() {
   loading.value = true
   try {
-    const res = await listPriceTiers()
+    // P4-A2：全部=null 不发参（兼容现行为）；0/1 按值过滤
+    const res = await listPriceTiers(undefined, statusFilter.value === null ? undefined : statusFilter.value)
     if (res.code === 200) {
       list.value = res.data || []
     }
@@ -177,5 +188,8 @@ onMounted(loadData)
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+.filter-bar {
+  margin-bottom: 8px;
 }
 </style>

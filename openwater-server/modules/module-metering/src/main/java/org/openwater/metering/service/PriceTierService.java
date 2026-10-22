@@ -11,8 +11,9 @@ import java.util.List;
  */
 public interface PriceTierService extends IService<WaterPriceTier> {
 
-    /** 查询启用的阶梯水价档位（按起始水量升序；companyCode 非空时=通用∪该公司专属）。 */
-    List<WaterPriceTier> listEnabled(String companyCode);
+    /** 查询阶梯水价档位（按起始水量升序；companyCode 非空时=通用∪该公司专属）。
+     *  status=null 仅启用（兼容现行为）；0/1 按值过滤（Phase ④ P4-A2 读扩展，B2-5 收口）。 */
+    List<WaterPriceTier> listEnabled(String companyCode, Integer status);
 
     /** 逻辑删除档位。 */
     boolean deleteById(Long id);

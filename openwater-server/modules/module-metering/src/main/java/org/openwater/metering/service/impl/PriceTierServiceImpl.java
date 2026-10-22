@@ -77,9 +77,11 @@ public class PriceTierServiceImpl extends ServiceImpl<WaterPriceTierMapper, Wate
     }
 
     @Override
-    public List<WaterPriceTier> listEnabled(String companyCode) {
+    public List<WaterPriceTier> listEnabled(String companyCode, Integer status) {
+        // P4-A2 读扩展：status=null→仅启用（兼容现行为）；0/1=按值过滤（停用档可见，UI 再启用收口）
         return this.lambdaQuery()
-                .eq(WaterPriceTier::getStatus, WaterPriceTier.STATUS_ENABLED)
+                .eq(WaterPriceTier::getStatus,
+                        status != null ? status : WaterPriceTier.STATUS_ENABLED)
                 .and(companyCode != null && !companyCode.isBlank(),
                         w -> w.isNull(WaterPriceTier::getCompanyCode)
                                 .or().eq(WaterPriceTier::getCompanyCode, companyCode))

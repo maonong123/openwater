@@ -183,4 +183,29 @@ class PriceTierServiceImplTest {
         when(mapper.deleteById(3L)).thenReturn(1);
         assertTrue(service.deleteById(3L));
     }
+
+    @Test
+    @DisplayName("listEnabled status=null（缺省）→仅启用档（兼容现行为，eq status=1）")
+    void listEnabled_defaultOnlyEnabled() {
+        WaterPriceTier enabled = tier("第一档", 0, 180, "2.8", null);
+        when(mapper.selectList(any())).thenReturn(List.of(enabled));
+
+        List<WaterPriceTier> result = service.listEnabled(null, null);
+
+        assertEquals(1, result.size());
+        assertEquals(WaterPriceTier.STATUS_ENABLED, result.get(0).getStatus());
+    }
+
+    @Test
+    @DisplayName("listEnabled status=0→停用档可见（P4-A2 读扩展，B2-5 收口）")
+    void listEnabled_disabledVisible() {
+        WaterPriceTier disabled = tier("旧档", 0, 100, "2.0", null);
+        disabled.setStatus(WaterPriceTier.STATUS_DISABLED);
+        when(mapper.selectList(any())).thenReturn(List.of(disabled));
+
+        List<WaterPriceTier> result = service.listEnabled(null, WaterPriceTier.STATUS_DISABLED);
+
+        assertEquals(1, result.size());
+        assertEquals(WaterPriceTier.STATUS_DISABLED, result.get(0).getStatus());
+    }
 }
