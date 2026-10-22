@@ -11,7 +11,8 @@ import { request } from './request'
  *   PUT /system/user/{id}/password 管理员重置@PreAuthorize system:user:resetPassword）——
  *   MainLayout 修改密码弹窗+入口、profile 页编辑资料弹窗均已砍除（只读展示保留），
  *   change-password / update-profile 两占位函数本文件删除（原指向 /system/user/change-password、
- *   /system/user/update-profile 运行期恒 404）；Phase ③ 若后端补自助改密/资料端点再恢复
+ *   /system/user/update-profile 运行期恒 404）；P4-A1（Phase ④ Task 1）改密已按实码重接——
+ *   安置于 api/login.ts changePassword（新端点 PUT /system/auth/password）；update-profile 仍未恢复
  * - T5：死端点占位函数 updateUserStatus（POST /system/user/status/{id}/{status}，UserAdminController
  *   无此端点）删除——启停改走 PUT /system/user 的 status 字段（UserUpdateRequest 实码含 status，
  *   partial patch 语义；user 页操作列启停入口已挂）
@@ -61,7 +62,8 @@ export function resetUserPassword(id: string | number) {
 // partial patch 语义），user 页操作列启停入口已挂（v-perms system:user:update）。
 // T5 决议（B-c/B-d）：changePassword / updateUserProfile 两占位函数砍除（后端无对应端点，
 // 运行期恒 404；消费点 MainLayout 弹窗与 profile 编辑弹窗已同步砍除——处置成文见上文件头备案）。
-// Phase ③ 若后端补自助改密/资料端点，按实码重接。
+// P4-A1（Phase ④ Task 1）：改密已按实码重接于 api/login.ts（PUT /system/auth/password）；
+// update-profile 仍待后端补端点。
 
 /* ---------- 操作人/人员选项（operators.ts 平移安置） ---------- */
 // A10 备案：旧 operators.ts（GET /log/log/operators）随砍除清单删除——OpenWater 后端无操作日志聚合端点。

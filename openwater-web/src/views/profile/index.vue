@@ -40,7 +40,8 @@
               <el-tag size="small">{{ firstRole === 'admin' ? '超级管理员' : firstRole === 'manager' ? '供水公司管理员' : firstRole === 'operator' ? '操作员' : (firstRole || '普通用户') }}</el-tag>
             </el-descriptions-item>
             <el-descriptions-item label="密码安全">
-              OpenWater 后端未提供自助改密端点（T5 取证：仅管理员在「用户管理」中重置，PUT /user/{id}/password）；如需修改密码请联系系统管理员，新密码长度不少于 6 位。
+              可通过页面右上角用户菜单的「修改密码」自助修改（P4-A1 恢复：后端 PUT /system/auth/password
+              已落地，原 T5「请联系管理员」口径废止）；新密码长度不少于 6 位，修改成功后需重新登录。
             </el-descriptions-item>
             <el-descriptions-item label="资料可见性">
               昵称会显示在页面右上角的用户菜单中；手机号与邮箱仅用于系统内联系方式记录。

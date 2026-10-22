@@ -64,6 +64,12 @@ public class LoginServiceImpl implements LoginService {
     static final String BAD_CREDENTIALS_MESSAGE = "用户名或密码错误";
     /** 黑名单 TTL：token 有效期 30 天（JwtProperties）+1 天兜底（裁定 R16） */
     static final Duration TOKEN_TTL = Duration.ofDays(31);
+    /**
+     * P4-A1 自助改密新密码长度阈值：与 UserServiceImpl.MIN_PASSWORD_LENGTH(6) 同值
+     * （长度策略一致，双处声明为包际隔离下的最小妥协）；ResultCode 口径按 P4-A1 spec 用
+     * VALIDATE_FAILED(400)——管理员重置 resetPassword 用 FAILED 属另一口径，不混用。
+     */
+    static final int MIN_NEW_PASSWORD_LENGTH = 6;
 
     private final SysUserMapper userMapper;
     private final SysLoginLogMapper loginLogMapper;
@@ -131,6 +137,34 @@ public class LoginServiceImpl implements LoginService {
         // 重复登出不需 hasKey 防抖，直接重写即可（语义等价且少一次 Redis 往返）。
         redis.opsForValue().set(JwtAuthenticationFilter.BLACKLIST_PREFIX + rawToken, "1", TOKEN_TTL);
         log.info("token 已加入登出黑名单（不打印 token 内容）");
+    }
+
+    /**
+     * P4-A1 自助改密（Phase ④ Task 1）：plan §Task 1 骨架 + 盘面对齐。
+     *
+     * <ul>
+     *   <li>oldPassword 空白先于 matches 兜底拒（web 层 @NotBlank+@Valid 已拦，此为
+     *       服务级防线——D-S0-5 同款，防 matches(null) IAE 拖 500），文案并入「旧密码不正确」；</li>
+     *   <li>新密码长度阈值 6 与 UserServiceImpl.MIN_PASSWORD_LENGTH 同值（管理员重置旧策略
+     *       平移 R35 的自助面对齐）；</li>
+     *   <li>更新只携 id+encode(newPassword)（resetPassword 同款）：MyBatis-Plus updateById
+     *       null 字段不覆写，last_login_time 等既有值不受扰。</li>
+     * </ul>
+     */
+    @Override
+    public void changePassword(Long userId, String oldPassword, String newPassword) {
+        SysUser user = userMapper.selectById(userId);
+        if (!StringUtils.hasText(oldPassword) || user == null
+                || !passwordEncoder.matches(oldPassword, user.getPassword())) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "旧密码不正确");
+        }
+        if (newPassword == null || newPassword.isBlank() || newPassword.length() < MIN_NEW_PASSWORD_LENGTH) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "新密码长度不能少于 6 位");
+        }
+        SysUser update = new SysUser();
+        update.setId(userId);
+        update.setPassword(passwordEncoder.encode(newPassword));
+        userMapper.updateById(update);
     }
 
     /**

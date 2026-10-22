@@ -44,3 +44,10 @@ export function fetchPerms() {
     method: 'get'
   })
 }
+
+// P4-A1 恢复（Phase ④ Task 1）：自助改密 PUT /system/auth/password（body{oldPassword,newPassword}，
+// 后端 AuthController.changePassword 已落地）。原占位函数在 api/user.ts 指向 /system/user/change-password
+// （运行期 404，T5 决议 B-c 砍除）；本函数为恢复款，按新端点域安置于 auth 域本文件。
+export function changePassword(data: { oldPassword: string; newPassword: string }) {
+  return request<void>({ url: '/system/auth/password', method: 'put', data })
+}

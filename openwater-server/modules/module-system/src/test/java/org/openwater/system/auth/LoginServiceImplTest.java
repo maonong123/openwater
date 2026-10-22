@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -295,5 +296,59 @@ class LoginServiceImplTest {
         verify(loginLogMapper, never()).insert(any(SysLoginLog.class));
         verify(redis, never()).delete(anyString());
         verify(passwordEncoder, never()).matches(anyString(), anyString());
+    }
+
+    // ==================== P4-A1 自助改密（Phase ④ Task 1，3 例）====================
+
+    /** P4-A1 case 1：旧密码错/空白 -> 400「旧密码不正确」，不编码不更新（空白为服务级兜底，D-S0-5 同款）。 */
+    @Test
+    @DisplayName("改密：旧密码错误/空白 -> 400「旧密码不正确」，不 encode 不 updateById")
+    void changePasswordWrongOldPasswordRejected() {
+        when(userMapper.selectById(100L)).thenReturn(enabledUser());
+        when(passwordEncoder.matches("wrong-old", "{bcrypt}hash")).thenReturn(false);
+
+        for (String bad : new String[]{"wrong-old", "  ", "", null}) {
+            BusinessException ex = assertThrows(BusinessException.class,
+                    () -> service.changePassword(100L, bad, "new123456"));
+            assertEquals("旧密码不正确", ex.getMessage());
+            assertEquals(ResultCode.VALIDATE_FAILED.getCode(), ex.getCode());
+        }
+        verify(passwordEncoder, never()).encode(anyString());
+        verify(userMapper, never()).updateById(any(SysUser.class));
+    }
+
+    /** P4-A1 case 2：成功 -> updateById 只写 id+encode(newPassword)（null 不覆写，resetPassword 同款）。 */
+    @Test
+    @DisplayName("改密：成功 -> updateById 仅携 id+encode 新密码，其余字段 null 不覆写")
+    void changePasswordSuccessUpdatesHashOnly() {
+        when(userMapper.selectById(100L)).thenReturn(enabledUser());
+        when(passwordEncoder.matches("old123", "{bcrypt}hash")).thenReturn(true);
+        when(passwordEncoder.encode("new123456")).thenReturn("{bcrypt}new-hash");
+
+        service.changePassword(100L, "old123", "new123456");
+
+        verify(userMapper).updateById(userCaptor.capture());
+        SysUser upd = userCaptor.getValue();
+        assertEquals(100L, upd.getId());
+        assertEquals("{bcrypt}new-hash", upd.getPassword());
+        assertNull(upd.getUsername());
+        assertNull(upd.getLastLoginTime());
+    }
+
+    /** P4-A1 case 3：新密码短于 6 位/空白 -> 400「新密码长度不能少于 6 位」，不更新。 */
+    @Test
+    @DisplayName("改密：新密码短于 6 位/空白 -> 400，不 encode 不 updateById")
+    void changePasswordShortNewPasswordRejected() {
+        when(userMapper.selectById(100L)).thenReturn(enabledUser());
+        when(passwordEncoder.matches("old123", "{bcrypt}hash")).thenReturn(true);
+
+        for (String bad : new String[]{"abc", "12345", "  ", "", null}) {
+            BusinessException ex = assertThrows(BusinessException.class,
+                    () -> service.changePassword(100L, "old123", bad));
+            assertEquals("新密码长度不能少于 6 位", ex.getMessage());
+            assertEquals(ResultCode.VALIDATE_FAILED.getCode(), ex.getCode());
+        }
+        verify(passwordEncoder, never()).encode(anyString());
+        verify(userMapper, never()).updateById(any(SysUser.class));
     }
 }
