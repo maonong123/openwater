@@ -211,18 +211,22 @@ public class MeterInfoServiceImpl implements MeterInfoService {
     }
 
     @Override
-    public List<MeterChange> changes(String customerNo, String meterNo) {
+    public PageResult<MeterChange> changes(String customerNo, String meterNo, long current, long size) {
+        // P4-A3 分页化：LIMIT 20 硬截断拆除 → selectPage（current/size 默认 1/20，clamp size 1..100）；
+        // 返回形态 PageResult 化=R-P4-2 唯一授权例外（唯一消费方=前端 changes.vue 已同步改）；
         // 旧 eq(deleted,0) 由 @TableLogic 自动追加；两键组合口径逐字（spec §4.2：均有值取交集）
-        return meterChangeMapper.selectList(Wrappers.<MeterChange>lambdaQuery()
-                .and(StringUtils.hasText(customerNo) || StringUtils.hasText(meterNo), wr -> {
-                    if (StringUtils.hasText(customerNo)) wr.eq(MeterChange::getCustomerNo, customerNo);
-                    if (StringUtils.hasText(meterNo)) {
-                        wr.or(wr2 -> wr2.eq(MeterChange::getOldMeterNo, meterNo)
-                                .or().eq(MeterChange::getNewMeterNo, meterNo));
-                    }
-                })
-                .orderByDesc(MeterChange::getCreateTime)
-                .last("LIMIT 20"));
+        long safeSize = Math.min(Math.max(size, 1), 100);
+        Page<MeterChange> p = meterChangeMapper.selectPage(new Page<>(current, safeSize),
+                Wrappers.<MeterChange>lambdaQuery()
+                        .and(StringUtils.hasText(customerNo) || StringUtils.hasText(meterNo), wr -> {
+                            if (StringUtils.hasText(customerNo)) wr.eq(MeterChange::getCustomerNo, customerNo);
+                            if (StringUtils.hasText(meterNo)) {
+                                wr.or(wr2 -> wr2.eq(MeterChange::getOldMeterNo, meterNo)
+                                        .or().eq(MeterChange::getNewMeterNo, meterNo));
+                            }
+                        })
+                        .orderByDesc(MeterChange::getCreateTime));
+        return PageResult.of(p.getTotal(), p.getCurrent(), p.getSize(), p.getRecords());
     }
 
     @Override

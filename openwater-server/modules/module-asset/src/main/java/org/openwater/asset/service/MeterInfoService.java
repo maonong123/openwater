@@ -7,7 +7,6 @@ import org.openwater.asset.entity.MeterChange;
 import org.openwater.asset.entity.MeterInfo;
 import org.openwater.common.result.PageResult;
 
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -44,9 +43,10 @@ public interface MeterInfoService {
     Map<String, Object> changeMeter(MeterChangeRequest req);
 
     /**
-     * 流转台账（customerNo 或 meterNo 或条件口径：meterNo 匹配新/旧双表号列，spec §4.2）。
+     * 流转台账分页（customerNo 或 meterNo 条件口径：meterNo 匹配新/旧双表号列，spec §4.2；
+     * P4-A3 PageResult 化=R-P4-2 唯一授权例外，LIMIT 20 硬截断拆除，current/size 默认 1/20）。
      */
-    List<MeterChange> changes(String customerNo, String meterNo);
+    PageResult<MeterChange> changes(String customerNo, String meterNo, long current, long size);
 
     /**
      * 表务统计：总量/各状态数/故障率（fault/(inUse+fault)）。

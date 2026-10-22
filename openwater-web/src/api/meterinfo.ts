@@ -7,7 +7,7 @@ import { request } from './request'
  * - 已接：POST /asset/meter/update（body MeterUpdateRequest）
  * - 已接：POST /asset/meter/status/{id}/{status}
  * - 已接：POST /asset/meter/change（body MeterChangeRequest）
- * - 已接：GET  /asset/meter/changes（params: customerNo/meterNo，可空）
+ * - 已接：GET  /asset/meter/changes（params: customerNo/meterNo 可空 + current/size 默认 1/20）
  * - 已接：GET  /asset/meter/stats
  */
 
@@ -59,11 +59,18 @@ export function changeMeter(data: MeterChange) {
   return request({ url: '/asset/meter/change', method: 'post', data })
 }
 
-// T5 备案（MeterInfoServiceImpl.changes 实码）：返回 List<MeterChange>（非 PageResult），
-// customerNo/meterNo 精确 eq（meterNo 命中原表号 OR 新表号），createTime 倒序 + LIMIT 20 硬截断；
-// 消费方 changes.vue 据此做内存分页。
-export function meterChanges(params: { customerNo?: string; meterNo?: string }) {
-  return request<any>({ url: '/asset/meter/changes', method: 'get', params })
+// P4-A3 备案（R-P4-2 唯一授权例外）：返回 List→PageResult<MeterChange>（服务端真分页，
+// LIMIT 20 硬截断拆除；current/size 默认 1/20，size clamp 1..100）；
+// 唯一消费方 changes.vue 已同步改真分页。
+export interface PageResult<T> {
+  total: number
+  current: number
+  size: number
+  records: T[]
+}
+
+export function meterChanges(params: { customerNo?: string; meterNo?: string; current?: number; size?: number }) {
+  return request<PageResult<MeterChange>>({ url: '/asset/meter/changes', method: 'get', params })
 }
 
 export function meterStats() {

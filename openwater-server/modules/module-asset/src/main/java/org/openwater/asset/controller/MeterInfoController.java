@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -85,9 +84,13 @@ public class MeterInfoController {
 
     @PreAuthorize("@ss.hasPermi('asset:meter:changes')")
     @GetMapping("/changes")
-    public Result<List<MeterChange>> changes(@RequestParam(name = "customerNo", required = false) String customerNo,
-                                             @RequestParam(name = "meterNo", required = false) String meterNo) {
-        return Result.success(meterInfoService.changes(customerNo, meterNo));
+    // P4-A3 分页化：返回 List→PageResult（R-P4-2 唯一授权例外，唯一消费方=前端 changes.vue 同步改）；
+    // current/size 默认 1/20（无参调用行为兼容=默认一页 20 行，size clamp 1..100）
+    public Result<PageResult<MeterChange>> changes(@RequestParam(name = "customerNo", required = false) String customerNo,
+                                                   @RequestParam(name = "meterNo", required = false) String meterNo,
+                                                   @RequestParam(name = "current", defaultValue = "1") long current,
+                                                   @RequestParam(name = "size", defaultValue = "20") long size) {
+        return Result.success(meterInfoService.changes(customerNo, meterNo, current, size));
     }
 
     @PreAuthorize("@ss.hasPermi('asset:meter:stats')")

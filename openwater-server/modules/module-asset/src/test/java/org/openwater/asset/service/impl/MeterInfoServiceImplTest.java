@@ -3,6 +3,7 @@ package org.openwater.asset.service.impl;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -22,6 +23,7 @@ import org.openwater.asset.entity.MeterInfo;
 import org.openwater.asset.mapper.MeterChangeMapper;
 import org.openwater.asset.mapper.MeterInfoMapper;
 import org.openwater.common.exception.BusinessException;
+import org.openwater.common.result.PageResult;
 import org.openwater.common.result.ResultCode;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -295,19 +297,22 @@ class MeterInfoServiceImplTest {
     }
 
     @Test
-    @DisplayName("changes: customerNo/meterNo 或条件口径——meterNo 入 Wrapper 并可单键查（任一键命中）")
+    @DisplayName("changes 分页: customerNo/meterNo 或条件口径——meterNo 入 Wrapper 并可单键查（任一键命中）；LIMIT 20 拆除")
     void changesQueriesByCustomerNo() {
         MeterChange row = changeRow(MeterChange.TYPE_REPLACE);
-        when(meterChangeMapper.selectList(any())).thenReturn(List.of(row));
+        Page<MeterChange> pageStub = new Page<>(1L, 20L);
+        pageStub.setTotal(1L);
+        pageStub.setRecords(List.of(row));
+        when(meterChangeMapper.selectPage(any(), any())).thenReturn(pageStub);
 
-        List<MeterChange> byCustomer = service.changes("C20250009", null);
-        List<MeterChange> byMeter = service.changes(null, "M20260009");
-        List<MeterChange> byBoth = service.changes("C20250009", "M20260009");
+        PageResult<MeterChange> byCustomer = service.changes("C20250009", null, 1, 20);
+        PageResult<MeterChange> byMeter = service.changes(null, "M20260009", 1, 20);
+        PageResult<MeterChange> byBoth = service.changes("C20250009", "M20260009", 1, 20);
 
-        verify(meterChangeMapper, times(3)).selectList(wrapperCaptor.capture());
+        verify(meterChangeMapper, times(3)).selectPage(any(), wrapperCaptor.capture());
         List<LambdaQueryWrapper<MeterChange>> wrappers = wrapperCaptor.getAllValues();
         // Wrapper 渲染断言（表元数据 @BeforeAll 注入，纯内存组装 SQL 片段，无 DB 连接）：
-        // ①仅 customer 键（无新旧表号列）；②仅 meter 键（old_meter_no OR new_meter_no）；③双键并协（旧口径：均有值取交集）
+        // ①仅 customer 键（无新旧表号列）；②仅 meter 键（old_meter_no OR new_meter_no）；③双键并协
         LambdaQueryWrapper<MeterChange> customerOnly = wrappers.get(0);
         assertTrue(customerOnly.getSqlSegment().contains("customer_no"));
         assertTrue(!customerOnly.getSqlSegment().contains("old_meter_no"));
@@ -325,13 +330,44 @@ class MeterInfoServiceImplTest {
         assertTrue(both.getSqlSegment().contains("customer_no"));
         assertTrue(both.getSqlSegment().contains("old_meter_no"));
         assertTrue(both.getSqlSegment().contains("new_meter_no"));
-        assertTrue(both.getSqlSegment().contains("LIMIT 20"));
+        // P4-A3：LIMIT 20 硬截断拆除（分页由 selectPage 承担）
+        assertTrue(!both.getSqlSegment().contains("LIMIT 20"));
         assertTrue(both.getParamNameValuePairs().containsValue("C20250009"));
         assertTrue(both.getParamNameValuePairs().containsValue("M20260009"));
-        // 或条件口径实证：selectList 在库端交 Wrapper，测试面以直通返回覆盖
-        assertEquals(List.of(row), byCustomer);
-        assertEquals(List.of(row), byMeter);
-        assertEquals(List.of(row), byBoth);
+        // 或条件口径实证：selectPage 在库端交 Wrapper，测试面以直通返回覆盖
+        assertEquals(List.of(row), byCustomer.getRecords());
+        assertEquals(List.of(row), byMeter.getRecords());
+        assertEquals(List.of(row), byBoth.getRecords());
+    }
+
+    @Test
+    @DisplayName("changes 分页: 默认参 1/20 与显式参透传；size clamp 1..100；total 正确回传")
+    void changesPaginationParams() {
+        MeterChange row = changeRow(MeterChange.TYPE_REPAIR);
+        Page<MeterChange> pageStub = new Page<>(2L, 50L);
+        pageStub.setTotal(27L);
+        pageStub.setRecords(List.of(row));
+        when(meterChangeMapper.selectPage(any(), any())).thenReturn(pageStub);
+
+        // 显式参透传
+        PageResult<MeterChange> explicit = service.changes(null, null, 2, 50);
+
+        // size clamp：>100→100，<1→1
+        service.changes(null, null, 1, 500);
+        service.changes(null, null, 1, 0);
+
+        ArgumentCaptor<Page<MeterChange>> pageCaptor = ArgumentCaptor.forClass(Page.class);
+        verify(meterChangeMapper, times(3)).selectPage(pageCaptor.capture(), any());
+        Page<MeterChange> first = pageCaptor.getAllValues().get(0);
+        assertEquals(2L, first.getCurrent());
+        assertEquals(50L, first.getSize());
+        assertEquals(27L, explicit.getTotal());
+        assertEquals(List.of(row), explicit.getRecords());
+
+        Page<MeterChange> clampHigh = pageCaptor.getAllValues().get(1);
+        Page<MeterChange> clampLow = pageCaptor.getAllValues().get(2);
+        assertEquals(100L, clampHigh.getSize());
+        assertEquals(1L, clampLow.getSize());
     }
 
     @Test

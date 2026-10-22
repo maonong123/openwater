@@ -20,9 +20,8 @@
         </el-form-item>
       </el-form>
 
-      <!-- T5（B2-2）：列对齐 MeterChange 实体真值（oldMeterNo/newMeterNo/customerNo/changeType/reason/operator
-           + MpBaseEntity.createTime）；changeType 文案 1换表/2维修/3拆表（实体常量）；时间 fmtTime。 -->
-      <el-table :data="paged" stripe v-loading="loading" border>
+      <!-- P4-A3：列保持不变；分页改服务端真分页（PageResult total/current/size） -->
+      <el-table :data="list" stripe v-loading="loading" border>
         <el-table-column type="index" label="#" width="50" :index="indexMethod" />
         <el-table-column prop="oldMeterNo" label="原表号" width="130" />
         <el-table-column prop="newMeterNo" label="新表号" width="130">
@@ -47,8 +46,8 @@
         </el-table-column>
       </el-table>
 
-      <!-- T5（B2-2）备案：changes 实码返回 List<MeterChange>（非 PageResult，且 LIMIT 20 硬截断）——
-           分页为内存分页（数据面≤20 行）；Number() 兜底口径保留于 total 装配。 -->
+      <!-- P4-A3 备案：changes 后端已 PageResult 化（R-P4-2 唯一授权例外），此处为服务端真分页——
+           内存分页/越界回卷代码拆除；Number() 兜底口径保留于 total 装配。 -->
       <el-pagination
         v-model:current-page="query.current"
         v-model:page-size="query.size"
@@ -56,6 +55,7 @@
         :page-sizes="[10, 20, 50, 100]"
         layout="total, sizes, prev, pager, next, jumper"
         @size-change="onSizeChange"
+        @current-change="loadData"
         style="margin-top: 16px"
       />
     </el-card>
@@ -63,12 +63,10 @@
 </template>
 
 <script setup lang="ts">
-// T5（B2-2）：独立「表务台账」页落地（V5 4530「表务台账」path /asset/meter/changes，P3 死路由收口）。
-// 实码取证 MeterInfoController.changes（module-asset）：GET /api/asset/meter/changes，
-// params customerNo/meterNo 均可空且精确 eq（meterNo 命中原表号 OR 新表号），createTime 倒序、
-// LIMIT 20 硬截断 → 返回 List<MeterChange>（非 PageResult）。
+// P4-A3：实码取证 MeterInfoController.changes（module-asset）已 PageResult 化
+// （current/size 默认 1/20，size clamp 1..100，LIMIT 20 硬截断拆除）——服务端真分页。
 // 权限：读端挂 asset:meter:changes（V5 BUTTON 4526「表务流水」种子逐字）。
-import { computed, reactive, ref, onMounted } from 'vue'
+import { reactive, ref, onMounted } from 'vue'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import { meterChanges, type MeterChange } from '@/api/meterinfo'
 import { fmtTime } from '@/utils/format'
@@ -78,22 +76,20 @@ const list = ref<MeterChange[]>([])
 const total = ref(0)
 const loading = ref(false)
 
-// 内存分页（服务端 LIMIT 20 数据面）
-const paged = computed(() => list.value.slice((query.current - 1) * query.size, query.current * query.size))
-
 async function loadData() {
   loading.value = true
   try {
-    const params: { customerNo?: string; meterNo?: string } = {}
+    const params: { customerNo?: string; meterNo?: string; current: number; size: number } = {
+      current: query.current,
+      size: query.size
+    }
     if (query.meterNo) params.meterNo = query.meterNo
     if (query.customerNo) params.customerNo = query.customerNo
     const res = await meterChanges(params)
     if (res.code === 200) {
-      const rows: MeterChange[] = res.data || []
-      list.value = rows
-      total.value = Number(rows.length) || 0
-      // LIMIT 20 数据面下当前页越界回卷（筛选后行数 < 当前页起点）
-      if (query.current > 1 && (query.current - 1) * query.size >= total.value) query.current = 1
+      const page = res.data
+      list.value = page?.records || []
+      total.value = Number(page?.total) || 0
     }
   } finally {
     loading.value = false
