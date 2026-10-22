@@ -30,7 +30,7 @@
 - Test: `openwater-server/framework/starter-web/src/test/java/org/openwater/web/context/CurrentUserTest.java`
 - Modify: 消费点（取证后定）+ OperLogAspect（取证后定）
 
-- [ ] **Step 1: 取证消费点+aspect**
+- [x] **Step 1: 取证消费点+aspect**
 
 ```powershell
 Select-String -Path D:\shuiwu\openwater-server\framework\starter-web\src\main\java\**\*.java -Pattern "class .*Aspect" | Select-Object Path
@@ -39,7 +39,7 @@ Select-String -Path D:\shuiwu\openwater-server\modules\**\*.java,D:\shuiwu\openw
 
 Expected: 定位 ①aspect 类（oper_log 写入点）②三处 credentials 消费（asset apply/meter operator、ops currentOperator、其余取证为准——逐条列出）。
 
-- [ ] **Step 2: 写失败测试（TDD）**
+- [x] **Step 2: 写失败测试（TDD）**
 
 ```java
 package org.openwater.web.context;
@@ -97,7 +97,7 @@ class CurrentUserTest {
 Run: `mvn -q "-pl" framework/starter-web "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test`
 Expected: FAIL（CurrentUser 不存在）。
 
-- [ ] **Step 3: 实现 CurrentUser**
+- [x] **Step 3: 实现 CurrentUser**
 
 ```java
 package org.openwater.web.context;
@@ -133,7 +133,7 @@ public final class CurrentUser {
 }
 ```
 
-- [ ] **Step 4: 收敛消费点（逐处）**
+- [x] **Step 4: 收敛消费点（逐处）**
 
 对 Step 1 取证的每处消费（例）：
 
@@ -149,7 +149,7 @@ String operator = CurrentUser.usernameOr("系统");
 
 约束：逐处最小替换+行内备案注释「B1-1 收敛 CurrentUser 单源」；import 更新；消费点行为不变（"null"→系统 为有意修正，备案）。
 
-- [ ] **Step 5: B1-2 oper_log 降级+aspect 单测**
+- [x] **Step 5: B1-2 oper_log 降级+aspect 单测**
 
 读 aspect 实码（Step 1 取证类）；mapper.insert 包裹：
 
@@ -164,7 +164,7 @@ try {
 
 新建 aspect 单测 2 例（Mockito：mapper 成功 verify insert；mapper 抛 RuntimeException → joinPoint.proceed 不传播异常、verify warn 路径无异常抛出）。MP 陷阱：aspect 测试需 TableInfoHelper.initTableInfo 纯内存先例（MeterChange 同款）——若 insert 走实体则照做。
 
-- [ ] **Step 6: 回归+定点 commit**
+- [x] **Step 6: 回归+定点 commit**
 
 ```powershell
 mvn -q "-pl" framework/starter-web,modules/module-system,modules/module-asset,modules/module-ops "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test
@@ -179,9 +179,9 @@ git commit -m "feat(phase3): T1 SecurityContext util 收敛+oper_log 降级（B1
 **Files:**
 - Test（甄别后定精确路径）：RepairOrderServiceImplTest / PaymentServiceImplTest / MeterReadServiceImplTest（或 DOI 所在测试类）/ DashboardServiceImplTest
 
-- [ ] **Step 1: 甄别取证**——四点现状：①`Select-String -Path modules/module-ops/src/test/java/**/RepairOrderServiceImplTest.java -Pattern "trend"`（无 trend 测则补）②PaymentServiceImpl refund 抢占 claimed==0 后回查双路径实码行号（read PaymentServiceImpl refund 段）③DOI 第二路径（抄表幂等重复提交返回已存在记录路径——Step 2 备案「同秒 200 幂等返回」）现测试覆盖否 ④DashboardServiceImpl cached 降级（cache 读抛→直查 DB）现测试覆盖否。产出：四点甄别表（已覆盖/缺口）。
-- [ ] **Step 2: 补测试（仅缺口项）**——每测：mock 形态对齐该测试类既有框架；断言含返回值+关键交互 verify；真 bug 显现→最小修+备案+单独申报。测试代码由甄别实码定稿（块=甄别表+各测试断言要点，全真实断言禁空壳）。
-- [ ] **Step 3: 回归+定点 commit**
+- [x] **Step 1: 甄别取证**——四点现状：①`Select-String -Path modules/module-ops/src/test/java/**/RepairOrderServiceImplTest.java -Pattern "trend"`（无 trend 测则补）②PaymentServiceImpl refund 抢占 claimed==0 后回查双路径实码行号（read PaymentServiceImpl refund 段）③DOI 第二路径（抄表幂等重复提交返回已存在记录路径——Step 2 备案「同秒 200 幂等返回」）现测试覆盖否 ④DashboardServiceImpl cached 降级（cache 读抛→直查 DB）现测试覆盖否。产出：四点甄别表（已覆盖/缺口）。
+- [x] **Step 2: 补测试（仅缺口项）**——每测：mock 形态对齐该测试类既有框架；断言含返回值+关键交互 verify；真 bug 显现→最小修+备案+单独申报。测试代码由甄别实码定稿（块=甄别表+各测试断言要点，全真实断言禁空壳）。
+- [x] **Step 3: 回归+定点 commit**
 
 ```powershell
 mvn -q "-pl" modules/module-billing,modules/module-metering,modules/module-ops,modules/module-report "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test
@@ -194,11 +194,11 @@ git commit -m "test(phase3): T2 四单测缺口补齐（trend/refund 回查/DOI 
 **Files:**
 - Modify: NoticeServiceImpl（B1-4）+NoticeServiceImplTest；三 job 类+application.yml+（B1-5）；模块关停守卫实码类+其测试（B1-6）；CustomerApplyMapper 等 Mapper javadoc（B1-7）
 
-- [ ] **Step 1: B1-4 Notice title 校验**——NoticeServiceImpl save 实码取证→title hasText 校验→`throw new BusinessException(...)`（对齐登录空白守卫「用户名不能为空」口径，错误码取证 ResultCode 现行 400 语义码）；单测 1 例（title 空白→异常断言）。
-- [ ] **Step 2: B1-5 job 周期可配**——三 job @Scheduled 实码取证（fixedDelay/fixedRate 值）→改 `@Scheduled(fixedDelayString = "${openwater.jobs.bill-overdue:300000}")` 式（三 job 各自键，默认值=现硬编码值）；application.yml `openwater.jobs.*` 三键注释段；单测不受影响（job 类无构造参数变化则零改）。
-- [ ] **Step 3: B1-6 关停 500→404**——取证：报告模块关停时 500 信封产生点（ModuleConfiguration/guard/filter/interceptor 实码+Step5 D-O8 备案段）→改 NOT_FOUND（`ResultCode.NOT_FOUND`，404 协议级；禁止新增枚举）；受影响测试更新断言（500→404 形态）+备案「D-O8 偏离收口」。
-- [ ] **Step 4: B1-7 Mapper javadoc sweep**——CustomerApplyMapper/MeterChangeMapper/MeterReadMapper 等接口 javadoc 补迁移规约段（id 策略语义=ASSIGN_ID 显式雪花+AUTO_INCREMENT 休眠声明式；uk/idx 命名=表前缀式）——逐 Mapper 三行内，不改代码逻辑。
-- [ ] **Step 5: 回归+定点 commit**
+- [x] **Step 1: B1-4 Notice title 校验**——NoticeServiceImpl save 实码取证→title hasText 校验→`throw new BusinessException(...)`（对齐登录空白守卫「用户名不能为空」口径，错误码取证 ResultCode 现行 400 语义码）；单测 1 例（title 空白→异常断言）。
+- [x] **Step 2: B1-5 job 周期可配**——三 job @Scheduled 实码取证（fixedDelay/fixedRate 值）→改 `@Scheduled(fixedDelayString = "${openwater.jobs.bill-overdue:300000}")` 式（三 job 各自键，默认值=现硬编码值）；application.yml `openwater.jobs.*` 三键注释段；单测不受影响（job 类无构造参数变化则零改）。
+- [x] **Step 3: B1-6 关停 500→404**——取证：报告模块关停时 500 信封产生点（ModuleConfiguration/guard/filter/interceptor 实码+Step5 D-O8 备案段）→改 NOT_FOUND（`ResultCode.NOT_FOUND`，404 协议级；禁止新增枚举）；受影响测试更新断言（500→404 形态）+备案「D-O8 偏离收口」。
+- [x] **Step 4: B1-7 Mapper javadoc sweep**——CustomerApplyMapper/MeterChangeMapper/MeterReadMapper 等接口 javadoc 补迁移规约段（id 策略语义=ASSIGN_ID 显式雪花+AUTO_INCREMENT 休眠声明式；uk/idx 命名=表前缀式）——逐 Mapper 三行内，不改代码逻辑。
+- [x] **Step 5: 回归+定点 commit**
 
 ```powershell
 mvn -q "-pl" modules/module-ops "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test
@@ -216,7 +216,7 @@ git commit -m "feat(phase3): T3 Notice title 校验/job 周期可配/关停 404/
 - Create: `openwater-web/src/api/role.ts`、`api/menu.ts`、`api/dict.ts`（dept.ts 已有）
 - Modify: `openwater-web/src/router/index.ts`（四行 children，path=菜单真值 /system/role 等）
 
-- [ ] **Step 1: 后端端点取证（四 controller 实码逐字段）**
+- [x] **Step 1: 后端端点取证（四 controller 实码逐字段）**
 
 ```powershell
 Select-String -Path D:\shuiwu\openwater-server\modules\module-system\src\main\java\org\openwater\system\controller\RoleAdminController.java,D:\shuiwu\openwater-server\modules\module-system\src\main\java\org\openwater\system\controller\MenuAdminController.java,D:\shuiwu\openwater-server\modules\module-system\src\main\java\org\openwater\system\controller\DictAdminController.java,D:\shuiwu\openwater-server\modules\module-system\src\main\java\org\openwater\system\controller\DeptAdminController.java -Pattern '@(Get|Post|Put|Delete)Mapping|@PreAuthorize|@RequestBody|@RequestParam|public Result'
@@ -224,7 +224,7 @@ Select-String -Path D:\shuiwu\openwater-server\modules\module-system\src\main\ja
 
 产出：四 controller 端点表（URL/方法/params/body/权限码）+DTO record 字段逐列——写入各 api 文件头备案段（A10 先例）。同时 grep V2__system_seed.sql 权限码段（3211~36xx BUTTON）对齐 v-perms 码值。
 
-- [ ] **Step 2: 三 api 文件+四页面（形态对齐 user 页既有款）**
+- [x] **Step 2: 三 api 文件+四页面（形态对齐 user 页既有款）**
 
 每页结构模板（对齐 `views/user/index.vue` 既有款，禁止自创异款）：
 
@@ -242,7 +242,7 @@ Select-String -Path D:\shuiwu\openwater-server\modules\module-system\src\main\ja
 - **dept 页**：树表（deptTree 已有）+新建/编辑/删除（DeptAdminController 三端点取证）
 - **dict 页**：列表+新建/编辑/删除（DictAdminController 端点取证；若后端仅 page 无 CRUD 则砍编辑备案——以实码为准）
 
-- [ ] **Step 3: router 四行**
+- [x] **Step 3: router 四行**
 
 ```ts
 { path: 'system/role', name: 'Role', component: () => import('@/views/system/role/index.vue'), meta: { title: '角色管理', requiresAuth: true, roles: ['admin'] } },
@@ -251,7 +251,7 @@ Select-String -Path D:\shuiwu\openwater-server\modules\module-system\src\main\ja
 { path: 'system/dict', name: 'Dict', component: () => import('@/views/system/dict/index.vue'), meta: { title: '字典管理', requiresAuth: true, roles: ['admin'] } },
 ```
 
-- [ ] **Step 4: build 门+定点 commit**
+- [x] **Step 4: build 门+定点 commit**
 
 ```powershell
 npm --prefix D:\shuiwu\openwater-web run build   # 零错
@@ -265,10 +265,10 @@ git commit -m "feat(phase3): T4 系统管理四子页（role/menu/dept/dict 全�
 - Create: `openwater-web/src/views/meterinfo/changes.vue`
 - Modify: `openwater-web/src/router/index.ts`（/asset/meter/changes 换装 changes.vue）、`views/meterinfo/index.vue`（台账入口按钮）、`views/log/index.vue`（module/username 筛选框）、`views/user/index.vue`（编辑/删除/启停入口）、`api/user.ts`（若有缺口）
 
-- [ ] **Step 1: 表务台账页**——MeterInfoController `/asset/meter/changes` GET 端点实码取证（参数/返回列）→changes.vue 列表页（meterNo/customerNo/时间范围筛选按实码参数；变更类型文案 1 换表/2 维修/3 拆表）；meterinfo 页操作区加「变更台账」按钮→router.push('/asset/meter/changes')（v-perms 用 meterinfo 查询码）；router 该行 component 改 changes.vue+备案更新（P3 死路由收口）。
-- [ ] **Step 2: log 页筛选**——两个 el-input（module/username）+查询按钮重拉 operPage（参数已同名在位）。
-- [ ] **Step 3: 用户入口**——user 页操作列补：编辑（打开既有弹窗预填→PUT update）、删除（DELETE /{id}+confirm try/catch）、启停开关（PUT update 带 status 字段 0/1——UserAdminController 实码取证 update DTO 是否含 status；不含则启停砍除备案）；v-perms 对齐 V2 码（system:user:update/delete 逐字）。
-- [ ] **Step 4: build 门+定点 commit**
+- [x] **Step 1: 表务台账页**——MeterInfoController `/asset/meter/changes` GET 端点实码取证（参数/返回列）→changes.vue 列表页（meterNo/customerNo/时间范围筛选按实码参数；变更类型文案 1 换表/2 维修/3 拆表）；meterinfo 页操作区加「变更台账」按钮→router.push('/asset/meter/changes')（v-perms 用 meterinfo 查询码）；router 该行 component 改 changes.vue+备案更新（P3 死路由收口）。
+- [x] **Step 2: log 页筛选**——两个 el-input（module/username）+查询按钮重拉 operPage（参数已同名在位）。
+- [x] **Step 3: 用户入口**——user 页操作列补：编辑（打开既有弹窗预填→PUT update）、删除（DELETE /{id}+confirm try/catch）、启停开关（PUT update 带 status 字段 0/1——UserAdminController 实码取证 update DTO 是否含 status；不含则启停砍除备案）；v-perms 对齐 V2 码（system:user:update/delete 逐字）。
+- [x] **Step 4: build 门+定点 commit**
 
 ```powershell
 npm --prefix D:\shuiwu\openwater-web run build
@@ -281,9 +281,9 @@ git commit -m "feat(phase3): T5 表务台账页+log 筛选+用户管理入口（
 **Files:**
 - Modify（甄别后定）：`views/price/index.vue`（B2-5）、`views/meter/index.vue`、`views/customer/index.vue`、`api/report.ts`（B2-6）、`views/login/index.vue`、`.env.development`（品牌残留）
 
-- [ ] **Step 1: B2-5 price 甄别**——PriceTierController/Service save DTO 取证：含 status 字段→编辑弹窗加启用/停用 radio（0/1）+列表状态列；不含→本项砍除+行内备案「Phase ④ 需后端 DTO 扩展」。二选一成文。
-- [ ] **Step 2: B2-6 风格批**——meter 页 readTime 列套 fmtTime+companyCode 空串 omit（对齐 customer 页 omit-empty 风格）；customer applyTotal 补 `Number()` 兜底（T3 评审 P2-1 收口）；api/report.ts exportMonthlyReport 收敛 downloadGet（对齐三导出款）；login 页品牌行改 OpenWater+`.env.development` VITE_APP_TITLE 改 OpenWater 或删（消费点取证）；dashboard paidCount 未消费→一行口径备案。
-- [ ] **Step 3: build 门+定点 commit**
+- [x] **Step 1: B2-5 price 甄别**——PriceTierController/Service save DTO 取证：含 status 字段→编辑弹窗加启用/停用 radio（0/1）+列表状态列；不含→本项砍除+行内备案「Phase ④ 需后端 DTO 扩展」。二选一成文。
+- [x] **Step 2: B2-6 风格批**——meter 页 readTime 列套 fmtTime+companyCode 空串 omit（对齐 customer 页 omit-empty 风格）；customer applyTotal 补 `Number()` 兜底（T3 评审 P2-1 收口）；api/report.ts exportMonthlyReport 收敛 downloadGet（对齐三导出款）；login 页品牌行改 OpenWater+`.env.development` VITE_APP_TITLE 改 OpenWater 或删（消费点取证）；dashboard paidCount 未消费→一行口径备案。
+- [x] **Step 3: build 门+定点 commit**
 
 ```powershell
 npm --prefix D:\shuiwu\openwater-web run build
@@ -301,7 +301,7 @@ git commit -m "feat(phase3): T6 price 甄别+前端风格批（B2-5/B2-6）"
 - Modify: `PaymentServiceImpl.java`（L108~120 段接入）
 - Test: `PaymentOutboxServiceTest.java`、`OutboxScanJobTest.java`+PaymentServiceImplTest 回归
 
-- [ ] **Step 1: V15 迁移**
+- [x] **Step 1: V15 迁移**
 
 ```sql
 -- V15__payment_outbox.sql
@@ -326,11 +326,11 @@ CREATE TABLE t_payment_outbox (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='支付落账 outbox（本地消息表）';
 ```
 
-- [ ] **Step 2: 实体+Mapper+Service**——PaymentOutbox 实体（@TableName t_payment_outbox+@TableLogic deleted+@Version version，对齐模块实体款）；Mapper（BaseMapper+javadoc 迁移规约段=B1-7 同款）；PaymentOutboxService：`rememberPending(eventType, businessNo, payloadJson)` **@Transactional(propagation = REQUIRES_NEW)**（独立事务写 PENDING——分叉场景本地主事务回滚时该记录必须幸存，设计关键点备案）+`confirm(businessNo)`+`markFailed(businessNo, error)`（retry_count+1+next_retry=now+min(2^retry×30s,30min)）。
-- [ ] **Step 3: PaymentServiceImpl 接入**——L110~120 段：远端核销调用成功后、`checkBilling` 前 `outboxService.rememberPending("BILL_SETTLE", paymentNo, payload)`；checkBilling 成功后 `confirm(paymentNo)`；checkBilling 抛异常→主事务回滚（PENDING 幸存）+catch 段不动（现有补偿策略注释改写为指向 outbox+job，TODO 删除）；**现有四端点契约零变**。
-- [ ] **Step 4: OutboxScanJob**——@Scheduled(fixedDelayString = "${openwater.jobs.outbox-scan:300000}")（B1-5 同款可配）：扫 status=0 且 (next_retry_time IS NULL OR <=now) LIMIT 50→逐条：重放=反序列化 payload→调 `BillingService.settle(billNo, paidAmount)`；成功→confirm；异常「已核销」语义（code 1501/账单 status=1）→confirm（幂等收口：重放遇已核销=达成）；其他异常→markFailed。并发防重：status 0→2 CAS 更新（UPDATE ... SET status=2 WHERE id=? AND status=0，affected==0 跳过——另一 worker 抢占）。
-- [ ] **Step 5: 测试（全 Mockito）**——PaymentOutboxServiceImplTest 4 例（rememberPending 独立提交语义=验证 mapper.insert 调用+status=0；confirm/markFailed 退避算术 2^n 封顶 30min）；OutboxScanJobTest 4 例（扫描筛选条件；settle 成功→confirm；1501 拒→confirm 幂等收口；他异常→markFailed+退避）；CAS 抢占 1 例（affected=0→跳过）。PaymentServiceImplTest 回归（新增 outbox 交互 verify）。
-- [ ] **Step 6: 回归+定点 commit**
+- [x] **Step 2: 实体+Mapper+Service**——PaymentOutbox 实体（@TableName t_payment_outbox+@TableLogic deleted+@Version version，对齐模块实体款）；Mapper（BaseMapper+javadoc 迁移规约段=B1-7 同款）；PaymentOutboxService：`rememberPending(eventType, businessNo, payloadJson)` **@Transactional(propagation = REQUIRES_NEW)**（独立事务写 PENDING——分叉场景本地主事务回滚时该记录必须幸存，设计关键点备案）+`confirm(businessNo)`+`markFailed(businessNo, error)`（retry_count+1+next_retry=now+min(2^retry×30s,30min)）。
+- [x] **Step 3: PaymentServiceImpl 接入**——L110~120 段：远端核销调用成功后、`checkBilling` 前 `outboxService.rememberPending("BILL_SETTLE", paymentNo, payload)`；checkBilling 成功后 `confirm(paymentNo)`；checkBilling 抛异常→主事务回滚（PENDING 幸存）+catch 段不动（现有补偿策略注释改写为指向 outbox+job，TODO 删除）；**现有四端点契约零变**。
+- [x] **Step 4: OutboxScanJob**——@Scheduled(fixedDelayString = "${openwater.jobs.outbox-scan:300000}")（B1-5 同款可配）：扫 status=0 且 (next_retry_time IS NULL OR <=now) LIMIT 50→逐条：重放=反序列化 payload→调 `BillingService.settle(billNo, paidAmount)`；成功→confirm；异常「已核销」语义（code 1501/账单 status=1）→confirm（幂等收口：重放遇已核销=达成）；其他异常→markFailed。并发防重：status 0→2 CAS 更新（UPDATE ... SET status=2 WHERE id=? AND status=0，affected==0 跳过——另一 worker 抢占）。
+- [x] **Step 5: 测试（全 Mockito）**——PaymentOutboxServiceImplTest 4 例（rememberPending 独立提交语义=验证 mapper.insert 调用+status=0；confirm/markFailed 退避算术 2^n 封顶 30min）；OutboxScanJobTest 4 例（扫描筛选条件；settle 成功→confirm；1501 拒→confirm 幂等收口；他异常→markFailed+退避）；CAS 抢占 1 例（affected=0→跳过）。PaymentServiceImplTest 回归（新增 outbox 交互 verify）。
+- [x] **Step 6: 回归+定点 commit**
 
 ```powershell
 mvn -q "-pl" modules/module-payment "-am" "-Dsurefire.failIfNoSpecifiedTests=false" test   # 绿
@@ -343,10 +343,10 @@ git commit -m "feat(phase3): T7 支付落账 outbox（V15+REQUIRES_NEW 幸存写
 **Files:**
 - Modify: `openwater-server/server/src/main/resources/application.yml`（baseline-on-migrate 显式）、`docs/deploy.md`（runbook+一键段）、`README.md`（一键段）、Create: `docs/RELEASE-NOTES.md`
 
-- [ ] **Step 1: baseline-on-migrate 重判**——application.yml spring.flyway 段取证现值→显式 `baseline-on-migrate: false`+注释（本仓 Flyway 管全生命周期，V1 起步，无需 baseline 接管老库；dump-恢复场景若现→先 baseline 再 validate，见 deploy.md FAQ）。
-- [ ] **Step 2: runbook**——deploy.md 补「启动验证」段：HTTP 探针口径（`POST /api/system/auth/login` 200 code=200 + 8080 LISTEN 属主核验）替代日志轮询（Tomcat started 行 stdout 4KB 缓冲不可靠——Step5/6 Gate 备案）；附 push 命令模板（`git remote add origin <URL>`+`git push origin master --tags`，URL 占位）。
-- [ ] **Step 3: README 一键段+RELEASE-NOTES**——README 快速开始下补「一键链路」三行（compose up→.env→java -jar）；docs/RELEASE-NOTES.md 写 v0.1.0（Phase ② 全功能+交付）与 v0.2.0（Phase ③ 清单）两段。
-- [ ] **Step 4: 定点 commit**
+- [x] **Step 1: baseline-on-migrate 重判**——application.yml spring.flyway 段取证现值→显式 `baseline-on-migrate: false`+注释（本仓 Flyway 管全生命周期，V1 起步，无需 baseline 接管老库；dump-恢复场景若现→先 baseline 再 validate，见 deploy.md FAQ）。
+- [x] **Step 2: runbook**——deploy.md 补「启动验证」段：HTTP 探针口径（`POST /api/system/auth/login` 200 code=200 + 8080 LISTEN 属主核验）替代日志轮询（Tomcat started 行 stdout 4KB 缓冲不可靠——Step5/6 Gate 备案）；附 push 命令模板（`git remote add origin <URL>`+`git push origin master --tags`，URL 占位）。
+- [x] **Step 3: README 一键段+RELEASE-NOTES**——README 快速开始下补「一键链路」三行（compose up→.env→java -jar）；docs/RELEASE-NOTES.md 写 v0.1.0（Phase ② 全功能+交付）与 v0.2.0（Phase ③ 清单）两段。
+- [x] **Step 4: 定点 commit**
 
 ```powershell
 git add openwater-server/server/src/main/resources/application.yml docs/deploy.md README.md docs/RELEASE-NOTES.md
@@ -358,12 +358,12 @@ git commit -m "docs(phase3): T8 发布工程（baseline 显式/runbook/一键段
 **Files:**
 - Modify: `docs/superpowers/plans/2026-10-17-openwater-phase1-PROGRESS.md`（Phase ③ Gate 段）、本 plan（checkbox 全勾）
 
-- [ ] **Step 1: 后端回归**——`mvn clean verify` → 全绿（新基线=249+Phase ③ 新增，逐模块对齐）。
-- [ ] **Step 2: 前端编译门**——`npm run build` → 零错。
-- [ ] **Step 3: 启动**——容器复活→8080 FREE→.env 注入+64hex JWT 零打印→真实 JVM 直启（`OPENWATER_JOBS_OUTBOX_SCAN=2000` 注入使 outbox job 2s 周期）→HTTP 探针 login 200+LISTEN 属主+boot.err 0B+违禁串 0 命中→**Flyway 恰 15 行全 success=1（V15 首次 apply）**+t_payment_outbox 表结构核验。
-- [ ] **Step 4: 冒烟**——①admin 登录→四管理页数据端点 200（role/menu/dept/dict 按 T4 取证端点）②表务台账页数据端点 200（/asset/meter/changes）③operator 登录→四管理页端点 **403×4**（V2 operator 零授）+BAD_WRITE=0④outbox 补偿 DB 级验证：`UPDATE t_payment_outbox SET status=0, next_retry_time=NULL WHERE business_no='<冒烟单号>'`→轮询 ≤10s→status=1 CONFIRMED（job 重放收口）+账单状态一致⑤notice/latest 与 settle 重复核销拒（1501）回归锚。
-- [ ] **Step 5: 启停验证**——`OPENWATER_MODULES_REPORT_ENABLED=false` 重启→report 404（**B1-6 新形态**）+ops 200→还原重启→两域 200。
-- [ ] **Step 6: 回收**——杀 java→java_left=0+8080 FREE。
-- [ ] **Step 7: 落盘+tag**——PROGRESS 追加「Phase ③ Gate（验收，日期）」段；本 plan checkbox 全勾（T9 尾部 slice 翻勾法）；定点 add 两 docs 文件→commit「docs(phase3): T9 Gate 验收（v0.2.0 交付，Phase ③ 收官）」→`git tag -a v0.2.0 -m "OpenWater v0.2.0：hardening+债务清偿+资金链 outbox"`；git describe 实证。
+- [x] **Step 1: 后端回归**——`mvn clean verify` → 全绿（新基线=249+Phase ③ 新增，逐模块对齐）。
+- [x] **Step 2: 前端编译门**——`npm run build` → 零错。
+- [x] **Step 3: 启动**——容器复活→8080 FREE→.env 注入+64hex JWT 零打印→真实 JVM 直启（`OPENWATER_JOBS_OUTBOX_SCAN=2000` 注入使 outbox job 2s 周期）→HTTP 探针 login 200+LISTEN 属主+boot.err 0B+违禁串 0 命中→**Flyway 恰 15 行全 success=1（V15 首次 apply）**+t_payment_outbox 表结构核验。
+- [x] **Step 4: 冒烟**——①admin 登录→四管理页数据端点 200（role/menu/dept/dict 按 T4 取证端点）②表务台账页数据端点 200（/asset/meter/changes）③operator 登录→四管理页端点 **403×4**（V2 operator 零授）+BAD_WRITE=0④outbox 补偿 DB 级验证：`UPDATE t_payment_outbox SET status=0, next_retry_time=NULL WHERE business_no='<冒烟单号>'`→轮询 ≤10s→status=1 CONFIRMED（job 重放收口）+账单状态一致⑤notice/latest 与 settle 重复核销拒（1501）回归锚。
+- [x] **Step 5: 启停验证**——`OPENWATER_MODULES_REPORT_ENABLED=false` 重启→report 404（**B1-6 新形态**）+ops 200→还原重启→两域 200。
+- [x] **Step 6: 回收**——杀 java→java_left=0+8080 FREE。
+- [x] **Step 7: 落盘+tag**——PROGRESS 追加「Phase ③ Gate（验收，日期）」段；本 plan checkbox 全勾（T9 尾部 slice 翻勾法）；定点 add 两 docs 文件→commit「docs(phase3): T9 Gate 验收（v0.2.0 交付，Phase ③ 收官）」→`git tag -a v0.2.0 -m "OpenWater v0.2.0：hardening+债务清偿+资金链 outbox"`；git describe 实证。
 
 ---

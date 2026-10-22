@@ -914,3 +914,65 @@ docker daemon 29.8.2 在位；deploy-mysql-1 / deploy-redis-1 开场 **Exited(25
 ### Gate 结论
 
 **verify 249 全绿（100.3s）+ 前端 build 零错（15.13s）+ 启动干净（Flyway 恰 14 行全 success=1/V14 段 11 表行数精确命中/boot.err 0 字节/违禁串 0 命中）+ 冒烟 14 行全数达成（核销红线/工单三态/报警联动/operator 403×2+BAD_WRITE=0 全红线复验）+ 启停两轮（report 关→500 信封 ops 存活；还原→两域 200）+ P2 文档三处闭环——Phase ② Step 6 Gate 验收 PASS，v0.1.0 交付达成，Phase ② 收官。**
+
+## Phase ③ Gate（验收，2026-10-22）
+
+**基线**：HEAD=8642470（T8 发布工程，git describe=v0.1.0-13-g8642470）；`git status --porcelain -- openwater-server openwater-web docs` 开场空。commit 链：T1 763ecb6→T2 ae22c17+e493cdc→T3 9516c53→T4 649c995→T5 2f453dd→T6 2fb4ebb+T6-R decc844→T7 e946f5b+T7-R 710e976→T8 8642470。
+
+### verify 273 全绿（2026-10-22，mvn clean verify）
+
+| 模块 | 计数 | 模块 | 计数 |
+|---|---|---|---|
+| common | 33 | billing | 20 |
+| web | 15 | payment | 35 |
+| security | 20 | ops | 43 |
+| data | 3 | report | 13 |
+| cache | 7 | — | — |
+| system | 30 | asset | 25 |
+| metering | 30 | 合计 | **273** |
+
+BUILD SUCCESS，12 模块计数与 273 基线**逐一对齐零偏离**；总时长 **01:41min**。（执行注：首跑 clean 阶段 FAILURE 一次——上一会话孤儿 Maven 进程（PID 13552，`clean verify` 僵留）持有 openwater-common jar 致 `Failed to delete ...jar`；终止孤儿复跑即绿，与代码无关。payment 内 OutboxScanJobTest 5 例/PaymentOutboxServiceImplTest 4 例在列（T7/T7-R 负分支样本）。）
+
+### 前端编译门
+
+`npm run build` → **✓ built in 14.34s 零错**（dist 产物含四管理页/台账页等全部 chunk）。
+
+### 启动实录（真实 JVM 直启，V15 首次 apply）
+
+deploy-mysql-1/deploy-redis-1 开场均 Exited(255)→`docker start` 复活，mysql **healthy**；8080 预检 **FREE**。凭据自 deploy/.env 四键（MYSQL_USER/MYSQL_PASSWORD/MYSQL_ROOT_PASSWORD/REDIS_PORT）@() 数组化解析注入（**零打印**）+MYSQL_HOST=127.0.0.1/MYSQL_DB=openwater 补注+WATER_JWT_SECRET 现场 RNG 64hex；`OPENWATER_JOBS_OUTBOX_SCAN=2000`（outbox job 2s 周期供补偿验证）。真实 JVM `D:\Program Files\Java\jdk-17\bin\java.exe` 直启（PID 8288）：HTTP 探针 login（admin/admin123）**首次尝试即 code=200、accessToken 203 字符**；boot.err **0 字节**；boot.out 违禁串（FATAL/APPLICATION FAILED/generated security password）**0 命中**；8080 LISTEN 属主=java(8288)。**Flyway history 恰 15 行全 success=1**（V1~V14 历史在库、**V15__payment_outbox.sql 本轮首启首次 apply**）；t_payment_outbox 表结构在位（uk_pob_event_biz(event_type,business_no)+idx_pob_status_retry(status,next_retry_time)，status 0/1/2 语义齐）。
+
+### 冒烟 7 行（curl.exe/Invoke-RestMethod；基址 http://127.0.0.1:8080；种子 admin/admin123、operator/123456）
+
+| # | 冒烟 | 结果 | 断言/证据摘录 |
+|---|---|---|---|
+| 1 | admin→四管理页读端 role/list+menu/tree+dept/tree+dict/by-type/enable_status | **200×4** | role 3 行/menu tree 6/dept tree 1/dict enable_status 2 行（T4 端点表逐字） |
+| 2 | GET /api/asset/meter/changes | 200 | code=200 rows=1（台账页数据端，≥0） |
+| 3 | operator 登录→同四读端×4 | **200×4** | operator 全读码可达（V2 授码+T4/T5 评审 P2-1 修正预期） |
+| 4 | operator→DELETE /api/system/role/2001 | **403** | 「没有相关权限」；BAD_WRITE=0（t_sys_role 前后=4 恒等） |
+| 5 | GET /api/ops/notice/latest | 200 | rows=3（≥2） |
+| 6 | outbox 补偿 DB 级双证 | **全达成** | 主路径：BILL-DM-20260902（未缴 420/0）→create 200（paymentNo=PAY-2026102209264702588626…025…后段 02588626 见留库）→success **200** payStatus=2→outbox **status=1 CONFIRMED** retry_count=0→bill **1/420.00 已缴清**；补偿：同行 `UPDATE status=0,next_retry_time=NULL`→轮询 **0.8s** 内 status 回 **1**（job CAS 0→2→重放 settle→1501→已缴清收口 confirm，last_error 空）；负样本增证：BILL-DM-20260901（前轮已缴 504）→success 如实 **1501**+outbox PENDING 幸存写（REQUIRES_NEW 实证）→job **1.6s** 收口 status=1、bill 恒等 1/504 |
+| 7 | POST /api/billing/settle 重复核销拒 | **1501** | 信封 code=**1501**「账单当前状态不可核销」（HTTP 200+业务码信封，回归锚复验） |
+
+（执行注：⑥「billNo=既有已缴单」字面直取前轮已缴单时 success 主路径=1501+PENDING 幸存（非 200+CONFIRMED）——主路径 CONFIRMED 证据改取未缴单 BILL-DM-20260902 补齐；已缴单样本保留作负分支双证，两向覆盖达成。）
+
+### 启停验证（B1-6 新形态，两轮证据）
+
+- **round1**（杀 java→`OPENWATER_MODULES_REPORT_ENABLED=false` 重启 PID 28456）：GET /api/report/dashboard/stats → **HTTP 404** 且信封 **code=404「资源不存在」**（**不再 500**——对比 Phase ② Step 6 Gate 的 500 信封，T3 B1-6 关停形态修复实证；双证=HTTP 状态+信封）；GET /api/ops/alarm/page → **200**（ops 存活）；boot2.err 0 字节。
+- **round2**（杀→还原默认重启 PID 12560）：report/stats → **200**，alarm/page → **200**（两域全存活）；boot3.err 0 字节。
+
+### 回收
+
+Win32_Process CommandLine 过滤杀 java→**java_left=0**、**8080 FREE**。
+
+### 备案
+
+1. **任务书凭据勘误**：operator 密码任务书写 123455，实测失败——实码 **123456**（V2__seed.sql L49 注释+Phase ① PROGRESS 冒烟 #14 同款）；admin/admin123 有效。
+2. **plan checkbox 盘面差**：任务书称「T9 段 9 个 `- [ ]`」，实测 T9=**7 个**；且 T1~T8 执行时未回勾，开局面板 42 个全未勾（checked=0）——按 Phase ② T8 先例（实测数全勾+备案），本次 Gate 终局统一补勾 42 项（T1~T8 的 35 项由 commit 链+本轮 verify 273/冒烟实测背书），终态全文件 0 未勾。
+3. **.env 凭据误判自纠**：取证首两度 Access denied 为 pwsh 管道标量 `[0]` 取首字符 bug（'w'/'1' 假值）——@() 数组化修正后 .env 全数有效；误判期间曾输出用户名首字符 'w'（非密值），如实备案。容器与数据卷未重建。
+4. **DB 留库态**：库为 V1~V14 历史库（前轮冒烟演示数据在库：BILL-DM-20260901 已缴 504 等），非空新库——Flyway 14→15 行与「V15 首次 apply」语义一致。本轮新增留库：BILL-DM-20260902→已缴 420、支付单×2（PAY-…02588626 主样本+已缴单负样本单）、outbox CONFIRMED 2 行（均在演示库语义内）。
+5. **REDIS_PORT=16379**（.env 实值，宿主 loopback 映射）；compose 注释默认 6379 为无冲突者默认，本地冲突者现场设值备案。
+6. verify/build/启动全程零触碰禁区（V1~V15 零改、Java/pom/yml 零改、web src 零改仅 build、water-supply-platform/water-web 未触、无根级 add、无 worktree）。
+
+### Gate 结论
+
+**verify 273 全绿（12 模块逐一对齐）+ 前端 build 零错（14.34s）+ 启动干净（HTTP 探针一次过/Flyway 恰 15 行全 success=1/V15 首次 apply/outbox 表结构在位/boot.err 0 字节/违禁串 0 命中）+ 冒烟 7 行全数达成（四管理页 200 矩阵/operator 403+BAD_WRITE=0/outbox 主路径 CONFIRMED+补偿收口 0.8s 双证/settle 1501 回归锚）+ 启停两轮（report 关→HTTP 404+code=404 新形态不再 500，ops 存活；还原→两域 200）——Phase ③ Gate 验收 PASS，v0.2.0 交付达成（hardening+债务清偿+资金链 outbox），Phase ③ 收官。**
