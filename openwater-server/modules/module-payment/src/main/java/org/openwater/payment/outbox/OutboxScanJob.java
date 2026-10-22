@@ -8,6 +8,8 @@ import org.openwater.billing.entity.Bill;
 import org.openwater.billing.service.BillingService;
 import org.openwater.common.exception.BusinessException;
 import org.openwater.common.result.ResultCode;
+import org.openwater.payment.entity.PaymentOrder;
+import org.openwater.payment.mapper.PaymentOrderMapper;
 import org.openwater.payment.outbox.mapper.PaymentOutboxMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,6 +42,7 @@ public class OutboxScanJob {
     private final PaymentOutboxMapper outboxMapper;
     private final PaymentOutboxService outboxService;
     private final BillingService billingService;
+    private final PaymentOrderMapper paymentOrderMapper;
     private final ObjectMapper objectMapper;
 
     // B3 补偿扫描可配（B1-5 同款）：fixedDelay 由 openwater.jobs.outbox-scan 注入（毫秒，
@@ -82,11 +85,14 @@ public class OutboxScanJob {
         }
         String billNo;
         BigDecimal paidAmount;
+        String paymentNo;
         try {
             JsonNode payload = objectMapper.readTree(row.getPayload());
             billNo = payload.path("billNo").asText(null);
             JsonNode amount = payload.get("paidAmount");
             paidAmount = amount == null || amount.isNull() ? BigDecimal.ZERO : new BigDecimal(amount.asText());
+            // P4-B2：payload 显式携 paymentNo（旧两字段 payload 缺失→回退 businessNo 同值）
+            paymentNo = payload.path("paymentNo").asText(row.getBusinessNo());
         } catch (Exception e) {
             outboxService.markFailed(row.getEventType(), row.getBusinessNo(), "outbox 载荷解析失败：" + e.getMessage());
             return;
@@ -96,7 +102,7 @@ public class OutboxScanJob {
         } catch (BusinessException e) {
             if (e.getCode() == ResultCode.BILLING_FAILED.getCode() && isBillSettled(billNo)) {
                 // 已核销幂等收口：重放遇已核销=补偿目标达成 → CONFIRMED
-                outboxService.confirm(row.getBusinessNo());
+                outboxService.confirm(row.getEventType(), row.getBusinessNo());
             } else {
                 outboxService.markFailed(row.getEventType(), row.getBusinessNo(), e.getMessage());
             }
@@ -106,10 +112,18 @@ public class OutboxScanJob {
             return;
         }
         try {
-            outboxService.confirm(row.getBusinessNo());
+            outboxService.confirm(row.getEventType(), row.getBusinessNo());
         } catch (Exception e) {
             log.error("outbox confirm 失败（settle 已提交，保持 COMPENSATING 待人工核查）：businessNo={}",
                     row.getBusinessNo(), e);
+        }
+        // P4-B2 重放成功后核验支付单状态：pay_status≠2（SUCCESS）→ 仅告警不改动——
+        // 支付单侧补偿归回调重试，本 job 不越权改支付状态机（spec §3 备案）
+        PaymentOrder order = paymentOrderMapper.selectOne(
+                new LambdaQueryWrapper<PaymentOrder>().eq(PaymentOrder::getPaymentNo, paymentNo));
+        if (order == null || order.getPayStatus() == null || order.getPayStatus() != 2) {
+            log.warn("outbox 重放核销成功但本地支付单未达终态（待人工核查）：paymentNo={}, payStatus={}",
+                    paymentNo, order == null ? "行不存在" : order.getPayStatus());
         }
     }
 

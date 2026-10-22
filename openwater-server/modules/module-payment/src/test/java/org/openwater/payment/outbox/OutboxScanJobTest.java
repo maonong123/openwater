@@ -18,6 +18,8 @@ import org.openwater.billing.entity.Bill;
 import org.openwater.billing.service.BillingService;
 import org.openwater.common.exception.BusinessException;
 import org.openwater.common.result.ResultCode;
+import org.openwater.payment.entity.PaymentOrder;
+import org.openwater.payment.mapper.PaymentOrderMapper;
 import org.openwater.payment.outbox.mapper.PaymentOutboxMapper;
 
 import java.math.BigDecimal;
@@ -47,6 +49,7 @@ class OutboxScanJobTest {
     @Mock PaymentOutboxMapper outboxMapper;
     @Mock PaymentOutboxService outboxService;
     @Mock BillingService billingService;
+    @Mock PaymentOrderMapper paymentOrderMapper;
 
     private OutboxScanJob job;
 
@@ -59,11 +62,12 @@ class OutboxScanJobTest {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
         TableInfoHelper.initTableInfo(assistant, PaymentOutbox.class);
         TableInfoHelper.initTableInfo(assistant, Bill.class);
+        TableInfoHelper.initTableInfo(assistant, PaymentOrder.class);
     }
 
     @BeforeEach
     void setUp() {
-        job = new OutboxScanJob(outboxMapper, outboxService, billingService, new ObjectMapper());
+        job = new OutboxScanJob(outboxMapper, outboxService, billingService, paymentOrderMapper, new ObjectMapper());
     }
 
     private static PaymentOutbox row(long id, String businessNo, String billNo, String paidAmount) {
@@ -100,13 +104,17 @@ class OutboxScanJobTest {
         PaymentOutbox r = row(1L, "P-1", "B-1", "100");
         when(outboxMapper.selectList(any())).thenReturn(List.of(r));
         when(outboxMapper.update(any(), any())).thenReturn(1);
+        PaymentOrder settled = new PaymentOrder();
+        settled.setPaymentNo("P-1");
+        settled.setPayStatus(2);
+        when(paymentOrderMapper.selectOne(any())).thenReturn(settled);
 
         job.scan();
 
         InOrder order = inOrder(outboxMapper, billingService, outboxService);
         order.verify(outboxMapper).update(any(), any());
         order.verify(billingService).settleBill(eq("B-1"), eq(BigDecimal.valueOf(100)));
-        order.verify(outboxService).confirm("P-1");
+        order.verify(outboxService).confirm("BILL_SETTLE", "P-1");
         verify(outboxService, never()).markFailed(any(), any(), any());
     }
 
@@ -125,7 +133,7 @@ class OutboxScanJobTest {
 
         job.scan();
 
-        verify(outboxService).confirm("P-1");
+        verify(outboxService).confirm("BILL_SETTLE", "P-1");
         verify(outboxService, never()).markFailed(any(), any(), any());
     }
 
@@ -145,7 +153,7 @@ class OutboxScanJobTest {
 
         job.scan();
 
-        verify(outboxService, never()).confirm(any());
+        verify(outboxService, never()).confirm(any(), any());
         verify(outboxService).markFailed(eq("BILL_SETTLE"), eq("P-1"), eq("账单当前状态不可核销：B-1"));
         // markFailed 语义（status 回 0 + retry_count+1 + 退避）由 PaymentOutboxServiceImplTest
         // markFailedBackoffGrowsThenCappedAtThirtyMinutes 承接，此处只断言 job 判别器路由
@@ -167,7 +175,7 @@ class OutboxScanJobTest {
         // r1 跳过：只 CAS 一次抢占尝试，不 settle 不 confirm 不 markFailed
         verify(outboxMapper, times(2)).update(any(), any());
         verify(billingService, times(1)).settleBill(eq("B-2"), eq(BigDecimal.valueOf(60)));
-        verify(outboxService, never()).confirm(any());
+        verify(outboxService, never()).confirm(any(), any());
         verify(outboxService).markFailed("BILL_SETTLE", "P-2", "connection reset");
         verify(outboxService, times(1)).markFailed(any(), any(), any());
     }

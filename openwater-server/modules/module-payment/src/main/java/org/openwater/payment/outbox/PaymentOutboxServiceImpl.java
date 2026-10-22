@@ -30,6 +30,9 @@ public class PaymentOutboxServiceImpl extends ServiceImpl<PaymentOutboxMapper, P
     /** 单次失败重试退避封顶：30min（秒） */
     private static final long MAX_BACKOFF_SECONDS = 1800L;
 
+    /** P4-B2 最大重试次数：retry_count 达此值→COMPENSATING 终态驻留（不回 PENDING） */
+    static final int MAX_RETRY = 10;
+
     /** DDL last_error VARCHAR(512) 对应的写入截断上限 */
     private static final int LAST_ERROR_MAX = 512;
 
@@ -52,11 +55,13 @@ public class PaymentOutboxServiceImpl extends ServiceImpl<PaymentOutboxMapper, P
     }
 
     @Override
-    public int confirm(String businessNo) {
+    public int confirm(String eventType, String businessNo) {
         // 挂调用方外层事务（REQUIRED）：与本地落账原子提交（见类 javadoc ②）。
-        // T7-R：job CAS 先置 2（COMPENSATING），守卫放宽 in(0,2) 使 job 路径可达 CONFIRMED（评审 P1-1）
+        // T7-R：job CAS 先置 2（COMPENSATING），守卫放宽 in(0,2) 使 job 路径可达 CONFIRMED（评审 P1-1）。
+        // P4-B2 三参化双键（event_type+business_no 对齐 markFailed uk 二元组；eventType=null=仅 business_no）
         return baseMapper.update(null,
                 new UpdateWrapper<PaymentOutbox>()
+                        .eq(eventType != null, "event_type", eventType)
                         .eq("business_no", businessNo)
                         .in("status", PaymentOutbox.STATUS_PENDING, PaymentOutbox.STATUS_COMPENSATING)
                         .set("status", PaymentOutbox.STATUS_CONFIRMED));
@@ -76,6 +81,23 @@ public class PaymentOutboxServiceImpl extends ServiceImpl<PaymentOutboxMapper, P
         }
         PaymentOutbox row = rows.get(0);
         int nextRetry = (row.getRetryCount() == null ? 0 : row.getRetryCount()) + 1;
+        if (nextRetry >= MAX_RETRY) {
+            // P4-B2 退避终态：不再回 PENDING（扫描天然排除），保持 COMPENSATING 终态驻留 +
+            // last_error 前缀 MAX_RETRY: 标记 + warn 日志人工介入（无限重试耗资源且掩盖真故障）
+            row.setStatus(PaymentOutbox.STATUS_COMPENSATING);
+            row.setRetryCount(nextRetry);
+            row.setNextRetryTime(null);
+            String truncated = error == null ? null
+                    : error.length() > LAST_ERROR_MAX ? error.substring(0, LAST_ERROR_MAX) : error;
+            row.setLastError(truncated == null ? "MAX_RETRY"
+                    : (truncated.startsWith("MAX_RETRY:") ? truncated : "MAX_RETRY:" + truncated));
+            if (baseMapper.updateById(row) == 0) {
+                log.warn("markFailed 乐观锁并发冲突放弃：businessNo={}", businessNo);
+            }
+            log.warn("outbox 达到最大重试次数进入终态，待人工介入：eventType={}, businessNo={}, retryCount={}",
+                    eventType, businessNo, nextRetry);
+            return;
+        }
         // 退避=2^retry×30s 封顶 30min（1L<<min(nextRetry,10) 防 long 移位溢出，×30 成秒，min 兜底封顶）
         long backoffSeconds = Math.min((1L << Math.min(nextRetry, 10)) * 30L, MAX_BACKOFF_SECONDS);
         row.setStatus(PaymentOutbox.STATUS_PENDING);

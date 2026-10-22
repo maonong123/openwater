@@ -192,9 +192,9 @@ class PaymentServiceImplTest {
         InOrder order = inOrder(outboxService, billingService);
         order.verify(outboxService).rememberPending(eq("BILL_SETTLE"), eq("P-1"), payloadCaptor.capture());
         order.verify(billingService).settleBill(eq("B-1"), eq(BigDecimal.valueOf(100)));
-        order.verify(outboxService).confirm("P-1");
-        // 载荷契约：{"billNo":...,"paidAmount":...}（LinkedHashMap 保序+真 ObjectMapper 序列化→确定串）
-        assertEquals("{\"billNo\":\"B-1\",\"paidAmount\":100}", payloadCaptor.getValue());
+        order.verify(outboxService).confirm("BILL_SETTLE", "P-1");
+        // 载荷契约（P4-B2 三字段）：{"billNo":...,"paidAmount":...,"paymentNo":...}（保序+真 ObjectMapper→确定串）
+        assertEquals("{\"billNo\":\"B-1\",\"paidAmount\":100,\"paymentNo\":\"P-1\"}", payloadCaptor.getValue());
     }
 
     @Test

@@ -37,7 +37,18 @@ public interface PaymentOutboxService extends IService<PaymentOutbox> {
      *
      * @return 受影响行数（0=无 status∈{0,2} 行可确认，如已被并发确认）
      */
-    int confirm(String businessNo);
+    int confirm(String eventType, String businessNo);
+
+    /**
+     * 兼容旧单键签名（P4-B2 前调用面）：委托 {@link #confirm(String, String)}，
+     * event_type 传 null=仅按 business_no 定位（现业务 event_type 单值 BILL_SETTLE 等价）。
+     *
+     * @deprecated P4-B2 双键化过渡垫片——新调用一律用双键；保留供既有测试/外部调用方平移。
+     */
+    @Deprecated
+    default int confirm(String businessNo) {
+        return confirm(null, businessNo);
+    }
 
     /**
      * 补偿失败退避：COMPENSATING→PENDING + retry_count+1 +

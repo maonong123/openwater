@@ -90,7 +90,7 @@ class PaymentOutboxServiceImplTest {
 
     @Test
     void confirmUpdatesPendingToConfirmedByBusinessNo() {
-        service.confirm("P-1");
+        service.confirm("BILL_SETTLE", "P-1");
 
         verify(mapper).update(any(), wrapperCaptor.capture());
         UpdateWrapper<PaymentOutbox> wrapper = wrapperCaptor.getValue();
@@ -104,6 +104,78 @@ class PaymentOutboxServiceImplTest {
         // T7-R（评审 P1-1）证据：守卫放宽 in(0,2)——IN 参数对含 2（COMPENSATING），job 路径可达 CONFIRMED
         assertTrue(segment.contains("IN"));
         assertTrue(wrapper.getParamNameValuePairs().containsValue(2));
+    }
+
+    @Test
+    void confirmTwoKeysMatchesUkTuple() {
+        // P4-B2 双键化（三参化对齐 markFailed uk 二元组）：event_type+business_no 双列入过滤
+        service.confirm("BILL_SETTLE", "P-1");
+
+        verify(mapper).update(any(), wrapperCaptor.capture());
+        UpdateWrapper<PaymentOutbox> wrapper = wrapperCaptor.getValue();
+        String segment = wrapper.getSqlSegment();
+        assertTrue(segment.contains("event_type"));
+        assertTrue(segment.contains("business_no"));
+        assertTrue(wrapper.getParamNameValuePairs().containsValue("BILL_SETTLE"));
+        assertTrue(wrapper.getParamNameValuePairs().containsValue("P-1"));
+        // 守卫仍 in(0,2) 不动（R-P4-9）
+        assertTrue(segment.contains("IN"));
+        assertTrue(wrapper.getParamNameValuePairs().containsValue(2));
+    }
+
+    @Test
+    void confirmLegacySingleKeySkipsEventTypeFilter() {
+        // 兼容垫片：单键 confirm → event_type=null 不过滤（仅 business_no），语义等价现业务单值
+        service.confirm(null, "P-1");
+
+        verify(mapper).update(any(), wrapperCaptor.capture());
+        UpdateWrapper<PaymentOutbox> wrapper = wrapperCaptor.getValue();
+        assertTrue(!wrapper.getSqlSegment().contains("event_type"));
+        assertTrue(wrapper.getParamNameValuePairs().containsValue("P-1"));
+    }
+
+    @Test
+    void markFailedAtMaxRetryEntersTerminalState() {
+        // P4-B2 退避终态：retry 9→10（≥MAX_RETRY）→ 不回 PENDING，保持 COMPENSATING 终态驻留
+        PaymentOutbox row = new PaymentOutbox();
+        row.setId(3L);
+        row.setBusinessNo("P-3");
+        row.setStatus(2);
+        row.setRetryCount(9);
+        when(mapper.selectList(any())).thenReturn(List.of(row));
+
+        service.markFailed("BILL_SETTLE", "P-3", "远程超时");
+
+        ArgumentCaptor<PaymentOutbox> c = ArgumentCaptor.forClass(PaymentOutbox.class);
+        verify(mapper).updateById(c.capture());
+        PaymentOutbox updated = c.getValue();
+        assertEquals(10, updated.getRetryCount());
+        // 终态：status 保持 COMPENSATING（2），不回 0；next_retry_time 置空（扫描天然排除）
+        assertEquals(2, updated.getStatus());
+        assertNull(updated.getNextRetryTime());
+        // last_error 前缀 MAX_RETRY: 标记
+        assertEquals("MAX_RETRY:远程超时", updated.getLastError());
+    }
+
+    @Test
+    void markFailedAtNineRetriesStillBacksOffNormally() {
+        // 边界另一翼：retry 8→9（<MAX_RETRY）→ 照旧回 PENDING + 退避
+        PaymentOutbox row = new PaymentOutbox();
+        row.setId(4L);
+        row.setBusinessNo("P-4");
+        row.setStatus(2);
+        row.setRetryCount(8);
+        when(mapper.selectList(any())).thenReturn(List.of(row));
+
+        service.markFailed("BILL_SETTLE", "P-4", "db down");
+
+        ArgumentCaptor<PaymentOutbox> c = ArgumentCaptor.forClass(PaymentOutbox.class);
+        verify(mapper).updateById(c.capture());
+        PaymentOutbox updated = c.getValue();
+        assertEquals(9, updated.getRetryCount());
+        assertEquals(0, updated.getStatus());
+        assertNotNull(updated.getNextRetryTime());
+        assertEquals("db down", updated.getLastError());
     }
 
     @Test

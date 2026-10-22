@@ -120,12 +120,12 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentOrderMapper, PaymentO
             // 独立事务写 PENDING 补偿记录——远端已核销/本地主事务提交失败回滚时该记录幸存，
             // OutboxScanJob 据此重放落账实现最终一致；载荷构建失败发生在远端调用前，无资金分叉
             outboxService.rememberPending("BILL_SETTLE", paymentNo,
-                    outboxPayload(order.getBillNo(), paidAmount));
+                    outboxPayload(order.getBillNo(), paidAmount, paymentNo));
             checkBilling("账单核销失败",
                     () -> billingService.settleBill(order.getBillNo(), paidAmount));
             // checkBilling 成功→置 CONFIRMED：confirm 挂本主事务（REQUIRED）随落账原子提交；
             // checkBilling 抛异常→主事务回滚（confirm 一并回滚，PENDING 幸存待 job 重放）
-            outboxService.confirm(paymentNo);
+            outboxService.confirm("BILL_SETTLE", paymentNo);
         }
         log.info("支付成功: paymentNo={}, tradeNo={}", paymentNo, tradeNo);
         return this.lambdaQuery().eq(PaymentOrder::getPaymentNo, paymentNo).one();
@@ -168,13 +168,16 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentOrderMapper, PaymentO
     }
 
     /**
-     * outbox 补偿载荷 JSON：{"billNo":...,"paidAmount":...}（LinkedHashMap 保序，两固定字段）。
+     * outbox 补偿载荷 JSON：{"billNo":...,"paidAmount":...,"paymentNo":...}
+     * （LinkedHashMap 保序，三固定字段；P4-B2 payload 显式携 paymentNo——job 重放成功后
+     * 据此核验支付单状态，防「远端已核销但本地支付单未达终态」静默分叉）。
      * 序列化失败即 PAYMENT_FAILED 抛出——发生在远端核销调用前，主事务整体回滚，无资金分叉。
      */
-    private String outboxPayload(String billNo, BigDecimal paidAmount) {
+    private String outboxPayload(String billNo, BigDecimal paidAmount, String paymentNo) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("billNo", billNo);
         payload.put("paidAmount", paidAmount);
+        payload.put("paymentNo", paymentNo);
         try {
             return objectMapper.writeValueAsString(payload);
         } catch (JsonProcessingException e) {
