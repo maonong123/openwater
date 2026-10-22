@@ -15,7 +15,7 @@ cd openwater-server
 # 2. 配置环境变量（或 deploy/.env）：
 #    MYSQL_HOST / MYSQL_PORT / MYSQL_USER / MYSQL_PASSWORD / MYSQL_DB / REDIS_HOST / REDIS_PORT
 #    WATER_JWT_SECRET（必填，≥32 字符；空值 SecretValidator 拒启动）
-# 3. 启动（Flyway 自动建表 V1~V14）：
+# 3. 启动（Flyway 自动建表 V1~V15）：
 mvn -pl server -am package -DskipTests
 java -jar server/target/openwater-server-0.1.0-SNAPSHOT.jar
 ```
@@ -30,6 +30,20 @@ npm install
 npm run dev        # 开发：http://localhost:5173（/api 代理到 127.0.0.1:8080）
 npm run build      # 产物 dist/
 ```
+
+### 一键链路（本地最小跑通）
+
+```bash
+# 1. 起 MySQL 8（宿主 3306）+ Redis 7（宿主端口 REDIS_PORT 可调，冲突环境示例 16379）
+cd openwater-server/deploy && docker compose up -d && cd ../..
+# 2. 配置 deploy/.env 四键（凭据现场生成，文件不入库；键名用途表见 docs/deploy.md）：
+#    MYSQL_USER / MYSQL_PASSWORD / MYSQL_ROOT_PASSWORD / REDIS_PORT
+# 3. 启动后端（Flyway 自动建表 V1~V15；WATER_JWT_SECRET 必填 ≥32 字符，空值拒启动）
+java -jar openwater-server/server/target/openwater-server-0.1.0-SNAPSHOT.jar
+# 4. 启动验证（HTTP 探针）：POST /api/system/auth/login → code=200 且 data.accessToken 非空（口径见 docs/deploy.md「启动验证」）
+```
+
+> 后端启动 env 注入表见 [docs/deploy.md](docs/deploy.md)：必填 `MYSQL_HOST / MYSQL_USER / MYSQL_PASSWORD / WATER_JWT_SECRET`（≥32 字符）；`MYSQL_PORT / MYSQL_DB / REDIS_HOST / REDIS_PORT` 有默认值。
 
 ## 模块结构
 
@@ -51,7 +65,7 @@ Maven 多模块单体（`openwater-server`）+ Vue3 前端（`openwater-web`）�
 | module-payment | 支付单/退款/IC 卡/对账 |
 | module-ops | 报警中心/维修工单/巡检/通知公告（`openwater.modules.ops.enabled` 按需启停） |
 | module-report | 月度报表（CJJ92）/DMA 水量平衡/驾驶舱（120s 缓存，`openwater.modules.report.enabled` 按需启停） |
-| server | 单体启动器：Flyway V1~V14 自动迁移 + 统一打包入口 |
+| server | 单体启动器：Flyway V1~V15 自动迁移 + 统一打包入口 |
 | openwater-web | Vue3 前端（动态菜单/v-perms 按钮权限） |
 
 本地基础设施编排（MySQL/Redis）见 `openwater-server/deploy/`（docker-compose + `.env`，凭据文件不入库）。

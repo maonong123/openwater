@@ -15,7 +15,9 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
-    baseline-on-migrate: true
+    # baseline 显式化（Phase ③ B4 重判：原 true→false）：本仓 Flyway 管全生命周期，V1 起步建库，无需 baseline 接管老库——非空库无 history 时 fail-fast，防静默跳 V1
+    # dump-恢复老库场景（自带 history 表的 dump 正常 validate；无 history 需先人工 baseline）见 docs/deploy.md 常见问题
+    baseline-on-migrate: false
   jackson.time-zone: Asia/Shanghai
 springdoc:
   api-docs:
