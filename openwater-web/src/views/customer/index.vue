@@ -270,9 +270,10 @@
       </el-descriptions>
 
       <el-tabs v-model="activeTab">
-        <!-- T3 备案 → P4-B1 收口（第一波）：meterReads 段恢复（后端 profile 实码已入该段）；
-             bills 段受阻于 billing→asset 反向依赖（reactor 环）留 D-A2 第二波；
-             payments/icCards/icTrans 三段留后续。 -->
+        <!-- D-A2 渐补：第一波 meterReads（P4-B1）+ 第二波四段（bills/payments/icCards/icTrans，
+             后端经 CustomerCrossDomainReader SPI 回装，profile 达十段全量；四 tab 不挂 v-perms——
+             实现为 removeChild 有破坏 tabs 结构风险，且既有五段零挂口径一致，数据面有
+             asset:customer:profile @PreAuthorize 门）。 -->
         <el-tab-pane label="水表档案" name="meters">
           <el-table :data="profileData.meters || []" size="small" border max-height="320">
             <el-table-column prop="meterNo" label="表号" width="120" />
@@ -349,6 +350,88 @@
             </el-table-column>
           </el-table>
         </el-tab-pane>
+        <!-- D-A2 第二波四段（词源实码：V9「账单查询」/V11「支付管理/IC卡管理」/催缴语境「交易流水」；
+             列按 Bill/PaymentOrder/IcCard/IcCardTrans 实体真值；枚举口径复用 billing/payment/iccard 三页文案函数） -->
+        <el-tab-pane label="账单记录" name="bills">
+          <el-table :data="profileData.bills || []" size="small" border max-height="320">
+            <el-table-column prop="billNo" label="账单号" width="170" />
+            <el-table-column prop="billMonth" label="账单月份" width="100" align="center">
+              <template #default="{ row }">{{ (row.billMonth || '').slice(0, 10) }}</template>
+            </el-table-column>
+            <el-table-column prop="usageAmount" label="用水量(吨)" width="100" align="center" />
+            <el-table-column prop="totalAmount" label="应收" width="90" align="center" />
+            <el-table-column prop="paidAmount" label="已收" width="90" align="center" />
+            <el-table-column label="状态" width="80" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.status === 1 ? 'success' : row.status === 2 ? 'danger' : row.status === 3 ? 'info' : 'warning'" effect="plain">
+                  {{ billStatusText(row.status) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+        <el-tab-pane label="支付记录" name="payments">
+          <el-table :data="profileData.payments || []" size="small" border max-height="320">
+            <el-table-column prop="paymentNo" label="支付单号" width="170" />
+            <el-table-column prop="billNo" label="账单号" width="170" />
+            <el-table-column prop="payAmount" label="金额" width="90" align="center" />
+            <el-table-column label="方式" width="90" align="center">
+              <template #default="{ row }">{{ payChannelText(row.payChannel) }}</template>
+            </el-table-column>
+            <el-table-column label="支付时间" width="160">
+              <template #default="{ row }">{{ fmtTime(row.payTime) }}</template>
+            </el-table-column>
+            <el-table-column label="状态" width="80" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" :type="payStatusType(row.payStatus)" effect="plain">
+                  {{ payStatusText(row.payStatus) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+        <el-tab-pane label="IC卡档案" name="icCards">
+          <el-table :data="profileData.icCards || []" size="small" border max-height="320">
+            <el-table-column prop="cardNo" label="卡号" width="140" />
+            <el-table-column prop="balance" label="余额" width="90" align="center" />
+            <el-table-column prop="totalRecharge" label="累计充值" width="90" align="center" />
+            <el-table-column label="最近充值时间" width="160">
+              <template #default="{ row }">{{ fmtTime(row.lastRechargeTime) }}</template>
+            </el-table-column>
+            <el-table-column label="状态" width="80" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" :type="cardStatusType(row.status)" effect="plain">
+                  {{ cardStatusText(row.status) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+        <el-tab-pane label="交易流水" name="icTrans">
+          <el-table :data="profileData.icTrans || []" size="small" border max-height="320">
+            <el-table-column prop="cardNo" label="卡号" width="140" />
+            <el-table-column label="时间" width="160">
+              <template #default="{ row }">{{ fmtTime(row.createTime) }}</template>
+            </el-table-column>
+            <el-table-column label="类型" width="80" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.transType === 'recharge' ? 'success' : 'warning'" effect="plain">
+                  {{ transTypeText(row.transType) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="金额" width="100" align="center">
+              <template #default="{ row }">
+                <span :style="{ color: row.transType === 'recharge' ? '#67c23a' : '#f56c6c' }">
+                  {{ row.transType === 'recharge' ? '+' : '-' }}{{ row.amount }}
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="balanceBefore" label="变动前" width="90" align="center" />
+            <el-table-column prop="balanceAfter" label="变动后" width="90" align="center" />
+            <el-table-column prop="operatorName" label="操作人" width="90" />
+          </el-table>
+        </el-tab-pane>
       </el-tabs>
     </el-drawer>
   </div>
@@ -404,6 +487,31 @@ function readStatusText(s: number) {
 }
 function readStatusType(s: number) {
   return s === 0 ? 'info' : s === 1 ? 'success' : 'danger'
+}
+
+// D-A2 第二波：跨域四段枚举文案（带域前缀防撞既有 statusText；口径复用
+// billing/index.vue L122 / payment/index.vue L127,L124 / iccard/index.vue L180 逐字）
+function billStatusText(s: number) {
+  return s === 1 ? '已缴' : s === 2 ? '逾期' : s === 3 ? '作废' : '未缴'
+}
+function payStatusText(s: number) {
+  return s === 2 ? '成功' : s === 3 ? '失败' : s === 4 ? '已退款' : s === 1 ? '支付中' : '已创建'
+}
+function payStatusType(s: number) {
+  return s === 2 ? 'success' : s === 3 ? 'danger' : s === 4 ? 'info' : 'warning'
+}
+function payChannelText(c: string) {
+  const map: Record<string, string> = { wechat: '微信', alipay: '支付宝', bank: '银行代扣', ic: 'IC卡', counter: '柜台' }
+  return map[c] || c
+}
+function cardStatusText(s: number) {
+  return s === 1 ? '已挂失' : s === 2 ? '已注销' : '正常'
+}
+function cardStatusType(s: number) {
+  return s === 1 ? 'warning' : s === 2 ? 'info' : 'success'
+}
+function transTypeText(t: string) {
+  return t === 'recharge' ? '充值' : '扣费'
 }
 
 async function loadData() {

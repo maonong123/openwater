@@ -13,6 +13,9 @@ import { request } from './request'
  * - 已接：POST    /asset/customer/apply/audit/{id}（body ApplyAuditRequest{approved,auditRemark}）
  * 备案：apply/audit 后端为 @RequestBody ApplyAuditRequest（approved/auditRemark），
  * 旧前端 params:{pass,remark} 形态不匹配——auditCustomerApply 已改 body 传值（A10 参数对齐）。
+ * 备案（D-A2 第二波）：profile 返回扩至十段（customer/meters/changes/applies/meterReads +
+ * bills/payments/icCards/icTrans，后者经 CustomerCrossDomainReader SPI 由 server 回装），
+ * URL 零新增。
  */
 
 export interface Customer {
