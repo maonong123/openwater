@@ -34,18 +34,18 @@ footer{color:var(--muted);font-size:13px;margin-top:28px;text-align:center}
 </header>
 
 <section>
-  <h2>v0.3.0 <span class="badge dev">Phase ④ 进行中</span></h2>
-  <div class="date">端点扩展 + hardening 收尾 · 目标 tag v0.3.0</div>
+  <h2>v0.3.0 <span class="badge ok">已发布</span></h2>
+  <div class="date">Phase ④ 收官 · tag 2026-10-22 · 端点扩展 + hardening 收尾（零迁移）</div>
   <ul>
-    <li><strong>自助改密（P4-A1，已完成）</strong>：新增 <code>PUT /api/system/auth/password</code>——旧密码 bcrypt 校验、新密码最短 6 位；任何认证用户可改自身密码（不挂权限码）；前端 MainLayout 恢复改密入口 + profile 页文案恢复自助口径。</li>
+    <li><strong>自助改密（P4-A1）</strong>：新增 <code>PUT /api/system/auth/password</code>——旧密码 bcrypt 校验、新密码最短 6 位；任何认证用户可改自身；前端恢复改密入口。</li>
     <li><strong>价档读扩展（P4-A2）</strong>：<code>GET /metering/price-tier/list</code> 扩可选 <code>status</code> 参数，停用价档可见、再启用走既有编辑弹窗。</li>
-    <li><strong>表务台账分页（P4-A3）</strong>：<code>/asset/meter/changes</code> 由硬编码 <code>LIMIT 20</code> 改为 <code>current/size</code> 分页（PageResult）。</li>
+    <li><strong>表务台账分页（P4-A3）</strong>：<code>/asset/meter/changes</code> 由硬编码 <code>LIMIT 20</code> 改为 <code>current/size</code> 分页（PageResult，前端真分页同步）。</li>
     <li><strong>角色授权回显（P4-A4）</strong>：新增 <code>GET /api/system/role/{id}/menus</code>，授权弹窗打开时回显已勾选菜单。</li>
-    <li><strong>360 抽屉跨域段（P4-B1）</strong>：客户 profile 扩 meterReads / bills 两只读段。</li>
-    <li><strong>outbox 增强（P4-B2）</strong>：payload 携 paymentNo + 重放后核验支付单状态、retry_count≥10 退避终态、confirm 收口双键化。</li>
-    <li><strong>sweep 批（P4-B3）</strong>：InspectionController.trend 单测、getPrincipal 收敛补刀、文档两笔。</li>
+    <li><strong>360 抽屉跨域段（P4-B1）</strong>：客户 profile 扩 meterReads 只读段（LIMIT 10）；bills 段受阻于模块反向依赖留第二波。</li>
+    <li><strong>outbox 增强（P4-B2）</strong>：payload 携 paymentNo + 重放后核验支付单状态；retry≥10 退避终态（COMPENSATING 驻留 + MAX_RETRY 标记）；confirm 收口双键化。</li>
+    <li><strong>sweep 批（P4-B3）</strong>：Inspection trend 单测补齐、getPrincipal 收敛五处、文档两笔。</li>
+    <li><strong>测试</strong>：后端 <code>mvn verify</code> 289 全绿（273→289）；冒烟七项达成；零迁移（Flyway 仍 15 行）。</li>
   </ul>
-  <div class="note">全批零迁移（无 V16，V1~V15 冻结）；除 changes 返回形态经授权变更外，现有端点契约不变。</div>
 </section>
 
 <section>
@@ -74,9 +74,10 @@ footer{color:var(--muted);font-size:13px;margin-top:28px;text-align:center}
 <section>
   <h2>已知限制</h2>
   <ul>
-    <li>停用价档 UI 不可达再启用 → <strong>Phase ④ A2 收口中</strong>。</li>
-    <li>表务台账 LIMIT 20 无分页 → <strong>Phase ④ A3 收口中</strong>。</li>
+    <li>停用价档 UI 不可达再启用 → <strong>已收口（v0.3.0 P4-A2）</strong>。</li>
+    <li>表务台账 LIMIT 20 无分页 → <strong>已收口（v0.3.0 P4-A3）</strong>。</li>
     <li>自助改密无端点 → <strong>已收口（v0.3.0 P4-A1）</strong>。</li>
+    <li>360 抽屉 bills 跨域段 → 受阻于 billing→asset 模块反向依赖，留 D-A2 第二波（SPI 解耦或依赖拆分后议）。</li>
     <li>远端 push 需配 remote → 命令模板见 <a href="https://gitee.com/jiandandian12/openwater/blob/master/docs/deploy.md">docs/deploy.md</a>「远端发布」段。</li>
   </ul>
 </section>

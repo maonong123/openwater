@@ -1,5 +1,19 @@
 # Release Notes（OpenWater）
 
+## v0.3.0（Phase ④ 收官 · tag 2026-10-22 · 36daf91）
+
+端点扩展 + hardening 收尾：四处新端点（打破「零新端点」唯一一批）+ outbox 增强，全批零迁移（无 V16，V1~V15 冻结）。
+
+- **P4-A1 自助改密**：新增 `PUT /api/system/auth/password`——旧密码 bcrypt 校验错 400「旧密码不正确」、新密码最短 6 位；任何认证用户可改自身（不挂权限码）；前端 MainLayout 恢复改密入口 + profile 页文案恢复自助口径。
+- **P4-A2 价档读扩展**：`GET /metering/price-tier/list` 扩可选 `status` 参数（null/缺省=仅启用兼容现行为；0/1 按值过滤）——停用价档 UI 可见、再启用走既有编辑弹窗，B2-5 读路径盲区收口。
+- **P4-A3 表务台账分页**：`/asset/meter/changes` 由硬编码 `LIMIT 20` 改为 `current/size` 分页（默认 1/20，size clamp 1..100），返回改 `PageResult<MeterChange>`（R-P4-2 唯一授权例外，唯一消费方前端已同步）；前端真分页（el-pagination）。
+- **P4-A4 角色授权回显**：新增 `GET /api/system/role/{id}/menus` → `Result<List<Long>>`（与写端同码 system:role:update）；role 页授权弹窗打开时 setCheckedKeys 回显勾选。
+- **P4-B1 360 抽屉跨域段第一波**：客户 profile 扩 `meterReads` 只读段（LIMIT 10，readTime 倒序）；前端 360 抽屉恢复「抄表记录」tab。**备案**：bills 段受阻于 billing→asset 反向依赖（Maven reactor 环实录），留 D-A2 第二波；payments/icCards/icTrans 留后续。
+- **P4-B2 outbox 增强**：payload 显式携 paymentNo + 重放成功后核验支付单状态（pay_status≠2 仅告警不越权改状态机）；退避终态 retry≥10→COMPENSATING 驻留 + last_error 前缀 `MAX_RETRY:`；confirm 双键化（event_type+business_no 对齐 markFailed，守卫 in(0,2) 不动）。
+- **P4-B3 sweep**：InspectionController.trend 单测补齐（T2 遗留）；getPrincipal 收敛五处（AuthController×4/UserAdminController/PermissionService；DashboardController currentUserId 匿名→null 语义不等价保留备案）；陈旧注释两处；README 打包步一行；RELEASE-NOTES 索引名实名化。
+- **测试**：verify **289 全绿**（273→289，新增 16）；冒烟七项（改密闭环/价档停用档/分页/回显/meterReads/outbox 终态 DB 级/权限面）达成。
+- **发布**：tag v0.3.0；Gitee issue 六件备案（P4-A2~B3 逐条）。
+
 ## v0.1.0（Phase ② 收官 · tag 2026-10-21 · a0b12c8）
 
 首个开源交付版本：旧系统（water-supply-platform）平移重构为模块化单体 + 独立前端，功能全覆盖。
