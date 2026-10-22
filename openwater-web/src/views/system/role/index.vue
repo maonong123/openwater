@@ -61,10 +61,10 @@
        el-alert 常开警示；权限码挂 system:role:update（V2 seed 无 assign 独立码，controller javadoc 同口径） -->
   <el-dialog v-model="assignVisible" title="授权菜单" width="480px">
     <el-alert
-      type="warning"
+      type="info"
       :closable="false"
       show-icon
-      title="无法读取该角色当前授权（后端未提供读端点）：勾选结果将全量覆盖保存，未勾选即提交=清空该角色全部授权。"
+      title="已回显该角色当前授权（P4-A4 读端点）；提交=全量覆盖保存，未勾选即提交=清空该角色全部授权。"
       style="margin-bottom: 12px"
     />
     <el-tree
@@ -86,12 +86,12 @@
 // 备案（T4，事实源=RoleAdminController/RoleVO/RoleSaveRequest/RoleServiceImpl 实码取证）：
 // 1. 列表=GET /system/role/list 全量含停用（后端无分页端点，页面不挂分页——对齐实码）。
 // 2. 表单字段对齐 RoleSaveRequest 六字段；name/code 必填（后端前置校验实码）。
-// 3. 授权菜单接 PUT /role/{id}/menus（任务口径「后端有→接」）：无读端点不回显（覆盖写警示见模板）；
-//    提交键=checked+halfChecked 并集（父节点半选一并携带，保证 DIR/MENU 链完整，BUTTON 节点可勾）。
+// 3. 授权菜单接 PUT /role/{id}/menus + GET /role/{id}/menus（P4-A4 回显收口：弹窗打开时
+//    setCheckedKeys 回显；提交键=checked+halfChecked 并集（父节点半选一并携带，保证 DIR/MENU 链完整，BUTTON 节点可勾））。
 // 4. v-perms 码值=V2__seed 32xx 段逐字（3211 create/3212 update/3213 delete）。
-import { reactive, ref, onMounted } from 'vue'
+import { reactive, ref, nextTick, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listRoles, createRole, updateRole, deleteRole, assignRoleMenus, type RoleVO, type RoleSaveRequest } from '@/api/role'
+import { listRoles, createRole, updateRole, deleteRole, assignRoleMenus, getRoleMenus, type RoleVO, type RoleSaveRequest } from '@/api/role'
 import { menuTree, type AdminMenuTreeVO } from '@/api/menu'
 
 const list = ref<RoleVO[]>([])
@@ -200,9 +200,21 @@ async function handleDelete(row: RoleVO) {
   }
 }
 
-function openAssign(row: RoleVO) {
+// P4-A4：弹窗打开时回显该角色当前授权（setCheckedKeys）
+async function openAssign(row: RoleVO) {
   assignTarget.value = row
   assignVisible.value = true
+  try {
+    const res = await getRoleMenus(row.id)
+    if (res.code === 200) {
+      // 等弹窗 DOM 渲染后再勾选（nextTick）；叶子键 setCheckedKeys 即可勾起父链半选态
+      nextTick(() => {
+        assignTreeRef.value?.setCheckedKeys((res.data || []).map(Number))
+      })
+    }
+  } catch {
+    // 失败由拦截器统一提示；不阻断弹窗
+  }
 }
 
 async function submitAssign() {

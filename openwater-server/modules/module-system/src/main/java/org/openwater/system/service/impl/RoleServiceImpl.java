@@ -153,6 +153,18 @@ public class RoleServiceImpl implements RoleService {
         log.info("角色授权菜单: roleId={}, menuIds={}", roleId, menuIds);
     }
 
+    @Override
+    public List<Long> menuIdsOf(Long roleId) {
+        // P4-A4 授权回显：sys_role_menu eq role_id → menuIds（空授权=空列表）；
+        // 角色存在性校验与 assignMenus 同口径（缺失 404）
+        if (roleId == null) throw new BusinessException(ResultCode.VALIDATE_FAILED, "角色id不能为空");
+        SysRole role = roleMapper.selectById(roleId);
+        if (role == null) throw new BusinessException(ResultCode.NOT_FOUND, "角色不存在");
+        return roleMenuRelService.list(Wrappers.<SysRoleMenu>lambdaQuery()
+                        .eq(SysRoleMenu::getRoleId, roleId))
+                .stream().map(SysRoleMenu::getMenuId).toList();
+    }
+
     private void requireCodeFree(String code, Long excludeId) {
         long count = roleMapper.selectCount(Wrappers.<SysRole>lambdaQuery()
                 .eq(SysRole::getCode, code)

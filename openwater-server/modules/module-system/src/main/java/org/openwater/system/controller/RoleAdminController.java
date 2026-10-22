@@ -70,4 +70,11 @@ public class RoleAdminController {
         roleService.assignMenus(id, req.menuIds());
         return Result.success();
     }
+
+    /** 角色授权回显（P4-A4：弹窗打开时回显勾选；与写端同码 system:role:update）。 */
+    @PreAuthorize("@ss.hasPermi('system:role:update')")
+    @GetMapping("/{id}/menus")
+    public Result<List<Long>> menuIds(@PathVariable Long id) {
+        return Result.success(roleService.menuIdsOf(id));
+    }
 }

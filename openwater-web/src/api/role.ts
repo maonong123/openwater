@@ -54,3 +54,8 @@ export function deleteRole(id: string | number) {
 export function assignRoleMenus(id: string | number, menuIds: string[]) {
   return request({ url: `/system/role/${id}/menus`, method: 'put', data: { menuIds } })
 }
+
+// P4-A4 授权回显：GET /role/{id}/menus → Result<List<Long>>（sys_role_menu 读，空授权=空列表）
+export function getRoleMenus(id: string | number) {
+  return request<number[]>({ url: `/system/role/${id}/menus`, method: 'get' })
+}

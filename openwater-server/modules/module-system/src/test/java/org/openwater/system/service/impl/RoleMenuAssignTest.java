@@ -1,10 +1,13 @@
 package org.openwater.system.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Captor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -109,4 +112,35 @@ class RoleMenuAssignTest {
         assertNotNull(annotation);
         assertEquals(Exception.class, annotation.rollbackFor()[0]); // 与实现 @Transactional(rollbackFor = Exception.class) 对齐
     }
+
+    /** P4-A4 授权回显：有授权 → menuIds 原序返回。 */
+    @Test
+    @DisplayName("menuIdsOf 有授权 -> eq role_id 查询回 menuIds 列表")
+    void menuIdsOfReturnsAssigned() {
+        when(roleMapper.selectById(ROLE_ID)).thenReturn(role(ROLE_ID));
+        SysRoleMenu r1 = new SysRoleMenu();
+        r1.setRoleId(ROLE_ID);
+        r1.setMenuId(3100L);
+        SysRoleMenu r2 = new SysRoleMenu();
+        r2.setRoleId(ROLE_ID);
+        r2.setMenuId(3111L);
+        when(roleMenuRelService.list(ArgumentMatchers.<Wrapper<SysRoleMenu>>any())).thenReturn(List.of(r1, r2));
+
+        List<Long> ids = service.menuIdsOf(ROLE_ID);
+
+        assertEquals(List.of(3100L, 3111L), ids);
+    }
+
+    /** P4-A4 授权回显：零授权 → 空列表（非 null）。 */
+    @Test
+    @DisplayName("menuIdsOf 零授权 -> 空列表")
+    void menuIdsOfEmptyWhenUnassigned() {
+        when(roleMapper.selectById(ROLE_ID)).thenReturn(role(ROLE_ID));
+        when(roleMenuRelService.list(ArgumentMatchers.<Wrapper<SysRoleMenu>>any())).thenReturn(List.of());
+
+        List<Long> ids = service.menuIdsOf(ROLE_ID);
+
+        assertEquals(List.of(), ids);
+    }
 }
+

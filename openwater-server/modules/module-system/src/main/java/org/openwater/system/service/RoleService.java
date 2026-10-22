@@ -24,4 +24,7 @@ public interface RoleService {
 
     /** PUT /role/{id}/menus —— 角色授权菜单（@Transactional 两步：先删后批存，R30）。 */
     void assignMenus(Long roleId, List<Long> menuIds);
+
+    /** GET /role/{id}/menus —— 角色授权回显（sys_role_menu eq role_id → menuIds；空授权=空列表；P4-A4）。 */
+    List<Long> menuIdsOf(Long roleId);
 }
