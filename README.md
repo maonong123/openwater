@@ -79,6 +79,7 @@ Maven 多模块单体（`openwater-server`）+ Vue3 前端（`openwater-web`）�
 - 部署指南：[docs/deploy.md](docs/deploy.md)
 - 开发指南：[docs/dev.md](docs/dev.md)
 - 设计与实施计划（specs/plans）：[docs/superpowers/](docs/superpowers/)
+- Release Notes：[docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md)（[网页版](docs/release-notes.html)）
 
 ## License
 

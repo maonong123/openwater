@@ -26,6 +26,8 @@ labels: bug
 - 部署方式：docker compose / java -jar
 - 浏览器：<!-- Chrome 12x / Edge / Firefox -->
 
+> 版本详情见 [Release Notes](../../blob/master/docs/RELEASE-NOTES.md)（或 [网页版](https://jiandandian12.gitee.io/openwater/release-notes.html)）。
+
 ## 日志 / 截图
 
 <!-- boot.out / boot.err 关键栈，或接口返回的信封 code+message，或截图 -->

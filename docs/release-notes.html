@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenWater Release Notes</title>
+<style>
+:root{--bg:#0b1020;--panel:#111827;--muted:#9aa4b2;--line:#1f2937;--accent:#22d3bb;--accent2:#60a5fa;--text:#e5e7eb;--code:#0b1220}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 ui-sans-serif,system-ui,-apple-system,"Segoe UI","Noto Sans SC",sans-serif}
+a{color:var(--accent2)}
+.wrap{max-width:880px;margin:0 auto;padding:32px 20px 64px}
+header h1{margin:0 0 4px;font-size:26px;color:#f3f4f4}
+header .sub{color:var(--muted);font-size:14px}
+.badge{display:inline-block;font-size:12px;padding:2px 10px;border-radius:999px;border:1px solid var(--line);background:var(--code);color:var(--muted);margin-right:6px}
+.badge.ok{color:#a7f3d0;border-color:#064e3b;background:#022c22}
+.badge.dev{color:#fde68a;border-color:#78350f;background:#451a03}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px 26px;margin-top:20px}
+h2{font-size:20px;color:#f3f4f4;margin:0 0 6px}
+.date{color:var(--muted);font-size:13px;margin-bottom:14px}
+h3{font-size:15px;color:var(--accent);margin:18px 0 8px}
+ul{padding-left:20px}
+li{margin:7px 0;color:#cbd5e1}
+code{background:var(--code);border:1px solid var(--line);padding:1px 6px;border-radius:6px;font-size:13px}
+.note{background:var(--code);border:1px dashed #334155;border-radius:10px;padding:12px;color:#cbd5e1;font-size:14px;margin-top:12px}
+footer{color:var(--muted);font-size:13px;margin-top:28px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>OpenWater — Release Notes</h1>
+  <div class="sub">模块化单体水务平台 · <a href="https://gitee.com/jiandandian12/openwater">gitee.com/jiandandian12/openwater</a></div>
+</header>
+
+<section>
+  <h2>v0.3.0 <span class="badge dev">Phase ④ 进行中</span></h2>
+  <div class="date">端点扩展 + hardening 收尾 · 目标 tag v0.3.0</div>
+  <ul>
+    <li><strong>自助改密（P4-A1，已完成）</strong>：新增 <code>PUT /api/system/auth/password</code>——旧密码 bcrypt 校验、新密码最短 6 位；任何认证用户可改自身密码（不挂权限码）；前端 MainLayout 恢复改密入口 + profile 页文案恢复自助口径。</li>
+    <li><strong>价档读扩展（P4-A2）</strong>：<code>GET /metering/price-tier/list</code> 扩可选 <code>status</code> 参数，停用价档可见、再启用走既有编辑弹窗。</li>
+    <li><strong>表务台账分页（P4-A3）</strong>：<code>/asset/meter/changes</code> 由硬编码 <code>LIMIT 20</code> 改为 <code>current/size</code> 分页（PageResult）。</li>
+    <li><strong>角色授权回显（P4-A4）</strong>：新增 <code>GET /api/system/role/{id}/menus</code>，授权弹窗打开时回显已勾选菜单。</li>
+    <li><strong>360 抽屉跨域段（P4-B1）</strong>：客户 profile 扩 meterReads / bills 两只读段。</li>
+    <li><strong>outbox 增强（P4-B2）</strong>：payload 携 paymentNo + 重放后核验支付单状态、retry_count≥10 退避终态、confirm 收口双键化。</li>
+    <li><strong>sweep 批（P4-B3）</strong>：InspectionController.trend 单测、getPrincipal 收敛补刀、文档两笔。</li>
+  </ul>
+  <div class="note">全批零迁移（无 V16，V1~V15 冻结）；除 changes 返回形态经授权变更外，现有端点契约不变。</div>
+</section>
+
+<section>
+  <h2>v0.2.0 <span class="badge ok">已发布</span></h2>
+  <div class="date">Phase ③ · hardening + 债务清偿 + 发布工程</div>
+  <ul>
+    <li><strong>B1 后端 hardening</strong>：CurrentUser 单源收敛；oper_log 写失败降级 best-effort；模块关停 500→404；job 调度周期外化可配（<code>openwater.jobs.*</code>）；单测缺口补齐；Notice title 校验。</li>
+    <li><strong>B2 前端补齐</strong>：系统管理四子页（role/menu/dept/dict）；表务台账独立页；log 页筛选；notice 页；用户管理编辑/删除/启停；price 停用/再启用写路径开关。</li>
+    <li><strong>B3 资金链 outbox</strong>：<code>V15__payment_outbox.sql</code> 本地消息表；调远端前同事务写 PENDING（REQUIRES_NEW 幸存写）；失败残留补偿 job 幂等收口（指数退避上限 30min）。</li>
+    <li><strong>B4 发布工程</strong>：baseline-on-migrate 显式化；deploy.md 启动验证段；README 一键链路段；本 Release Notes。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>v0.1.0 <span class="badge ok">已发布</span></h2>
+  <div class="date">Phase ② 收官 · 首个开源交付版本</div>
+  <ul>
+    <li><strong>模块化单体（后端）</strong>：Maven 多模块 15 件——framework 基建 7 + 业务模块 7 + server 启动器；覆盖客户档案/表务台账/阶梯水价/抄表/账单核销/支付与退款/IC 卡/对账/报警中心/工单巡检/统计报表/驾驶舱 12 能力域。</li>
+    <li><strong>openwater-web 前端</strong>：Vue3 + TypeScript + Element Plus + Vite；动态菜单 + v-perms 按钮权限；URL 唯一事实源 = 前端 api 层。</li>
+    <li><strong>V1~V14 全量迁移 + 演示种子</strong>：V14 = 2026-07~09 三账期端到端演示链，11 表 142 行，显式 id 段 + 业务 uk 防重。</li>
+    <li><strong>开源五件套</strong>：README / LICENSE(MIT) / docs(deploy+dev) / GitHub Actions CI / .gitignore 修订。</li>
+    <li><strong>测试</strong>：后端 <code>mvn verify</code> 249 全绿。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>已知限制</h2>
+  <ul>
+    <li>停用价档 UI 不可达再启用 → <strong>Phase ④ A2 收口中</strong>。</li>
+    <li>表务台账 LIMIT 20 无分页 → <strong>Phase ④ A3 收口中</strong>。</li>
+    <li>自助改密无端点 → <strong>已收口（v0.3.0 P4-A1）</strong>。</li>
+    <li>远端 push 需配 remote → 命令模板见 <a href="https://gitee.com/jiandandian12/openwater/blob/master/docs/deploy.md">docs/deploy.md</a>「远端发布」段。</li>
+  </ul>
+</section>
+
+<footer>OpenWater · MIT License · 本页由 <a href="https://gitee.com/jiandandian12/openwater/blob/master/docs/RELEASE-NOTES.md">docs/RELEASE-NOTES.md</a> 渲染而来，内容以该文件为唯一事实源。</footer>
+</div>
+</body>
+</html>
