@@ -14,6 +14,7 @@ import org.openwater.asset.mapper.CustomerApplyMapper;
 import org.openwater.asset.mapper.CustomerMapper;
 import org.openwater.asset.mapper.MeterChangeMapper;
 import org.openwater.asset.mapper.MeterInfoMapper;
+import org.openwater.asset.service.CustomerCrossDomainReader;
 import org.openwater.asset.service.CustomerService;
 import org.openwater.common.exception.BusinessException;
 import org.openwater.common.result.PageResult;
@@ -36,9 +37,9 @@ import java.util.Map;
  *   <li>入参换 DTO record，setter 平射（字符串 hasText、数值 != null 分型，spec §4.1）；</li>
  *   <li>update/updateStatus 先 selectById 载实体（带 version 乐观锁，module-system 先例）
  *       再 updateById，缺失 404；</li>
- *   <li>profile 返回资产域四段（customer/meters/changes/applies）+ 跨域一段
- *       （meterReads，P4-B1 D-A2 渐补第一波；bills 受阻 billing→asset 环留第二波，
- *       payments/icCards/icTrans 留后续）；</li>
+ *   <li>profile 返回资产域四段（customer/meters/changes/applies）+ 跨域五段
+ *       （meterReads 第一波 + bills/payments/icCards/icTrans 第二波 SPI 渐补，
+ *       D-A2：readSections 由 server 启动器实现回装，asset 禁依赖 billing/payment）；</li>
  *   <li>默认值 type 1/1：plan §Task 4 case 2 规定（savePersistsNewCustomer），
  *       语义取旧 upsertFromData 平移，spec 驱动增强。</li>
  * </ul>
@@ -53,9 +54,11 @@ public class CustomerServiceImpl implements CustomerService {
     private final MeterInfoMapper meterInfoMapper;
     private final MeterChangeMapper meterChangeMapper;
     private final CustomerApplyMapper customerApplyMapper;
-    // P4-B1 跨域只读段第一波（D-A2 渐补）：metering 抄表段；bills 段受阻于 billing→asset 反向
-    // 依赖（reactor 环实录），留 D-A2 第二波（pom 备案同步）
+    // P4-B1 跨域只读段第一波（D-A2 渐补）：metering 抄表段（metering 单向无环）；
+    // 第二波（D-A2 SPI 方案 A）：bills/payments/icCards/icTrans 四段经
+    // CustomerCrossDomainReader SPI 由 server 回装（asset 禁依赖 billing/payment，pom 备案同步）
     private final MeterReadRecordMapper meterReadRecordMapper;
+    private final CustomerCrossDomainReader crossDomainReader;
 
     @Override
     public PageResult<Customer> page(long current, long size, String keyword, String companyCode, Integer status) {
@@ -175,12 +178,16 @@ public class CustomerServiceImpl implements CustomerService {
                 .orderByDesc(CustomerApply::getCreateTime)
                 .last("LIMIT 10")));
         // P4-B1 跨域段第一波（D-A2 渐补）：抄表记录一段（LIMIT 10）；
-        // bills 段受阻于 billing→asset 反向依赖（reactor 环），留第二波；
-        // payments/icCards/icTrans 三段不入（spec §3 留后续）
+        // 第二波（D-A2 SPI 方案 A）：bills/payments/icCards/icTrans 四段由
+        // crossDomainReader.readSections 回装（server impl 承担查询与 LIMIT 10 口径）
         result.put("meterReads", meterReadRecordMapper.selectList(Wrappers.<MeterReadRecord>lambdaQuery()
                 .eq(MeterReadRecord::getCustomerNo, no)
                 .orderByDesc(MeterReadRecord::getReadTime)
                 .last("LIMIT 10")));
+        Map<String, Object> cross = crossDomainReader.readSections(no);
+        if (cross != null) {
+            result.putAll(cross);
+        }
         return result;
     }
 }

@@ -30,9 +30,10 @@
     <!--
       跨模块单源（P4-B1，D-A2 渐补第一波）：profile 入 meterReads 段引用 metering 的
       MeterReadRecordMapper（单向无环已核验：metering 仅依赖 system，零反向）。
-      备案：billing 段受阻——billing→asset 反向依赖（UrgeController 用 CustomerMapper）
-      致 asset 依赖 billing 构成 reactor 环（Maven ProjectCycleException 实录），
-      bills 跨域段留 D-A2 第二波（SPI 解耦或 billing 侧拆依赖后议）。
+      备案：billing 段原受阻——billing→asset 反向依赖（UrgeController 用 CustomerMapper）
+      致 asset 依赖 billing 构成 reactor 环（Maven ProjectCycleException 实录）；
+      D-A2 第二波已按 SPI 方案 A 落地（CustomerCrossDomainReader 接口在本模块，
+      实现在 server 启动器回装），本 pom dependency 面零改动（R-D2-3）。
       版本由根 POM dependencyManagement 管理（对齐 module-system 依赖先例）。
     -->
     <dependency><groupId>org.openwater</groupId><artifactId>openwater-module-metering</artifactId></dependency>

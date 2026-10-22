@@ -41,7 +41,9 @@ public interface CustomerService {
     void deleteCustomer(Long id);
 
     /**
-     * 客户 360 视图资产域段：档案 + meters + changes + applies（D-A2；跨域段待补）。
+     * 客户 360 视图十段：customer/meters/changes/applies/meterReads 资产+计量域五段
+     * （D-A2 渐补）+ bills/payments/icCards/icTrans 跨域四段（D-A2 第二波 SPI 方案 A，
+     * CustomerCrossDomainReader 由 server 回装；段缺失零异常口径）。
      */
     Map<String, Object> profile(Long id);
 }

@@ -15,16 +15,19 @@ import org.openwater.asset.mapper.CustomerApplyMapper;
 import org.openwater.asset.mapper.CustomerMapper;
 import org.openwater.asset.mapper.MeterChangeMapper;
 import org.openwater.asset.mapper.MeterInfoMapper;
+import org.openwater.asset.service.CustomerCrossDomainReader;
 import org.openwater.asset.service.impl.CustomerServiceImpl;
 import org.openwater.common.exception.BusinessException;
 import org.openwater.common.result.ResultCode;
 import org.openwater.metering.entity.MeterReadRecord;
 import org.openwater.metering.mapper.MeterReadRecordMapper;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -49,6 +52,8 @@ class CustomerServiceImplTest {
     private CustomerApplyMapper customerApplyMapper;
     @Mock
     private MeterReadRecordMapper meterReadRecordMapper;
+    @Mock
+    private CustomerCrossDomainReader crossDomainReader;
     @Captor
     private ArgumentCaptor<Customer> customerCaptor;
 
@@ -57,7 +62,7 @@ class CustomerServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new CustomerServiceImpl(customerMapper, meterInfoMapper, meterChangeMapper,
-                customerApplyMapper, meterReadRecordMapper);
+                customerApplyMapper, meterReadRecordMapper, crossDomainReader);
     }
 
     private static Customer existingCustomer() {
@@ -169,15 +174,20 @@ class CustomerServiceImplTest {
     }
 
     @Test
-    @DisplayName("profile 返回资产域四段+跨域一段（meterReads，P4-B1 D-A2 渐补第一波）")
+    @DisplayName("profile 返回资产域四段+跨域五段（D-A2 第二波 SPI：bills/payments/icCards/icTrans 回装）")
     void profileReturnsAssetSections() {
         Customer c = new Customer(); c.setId(31L); c.setCustomerNo("C20260001");
-        when(customerMapper.selectById(31L)).thenReturn(c);
         when(customerMapper.selectById(31L)).thenReturn(c);
         when(meterInfoMapper.selectList(any())).thenReturn(List.of());
         when(meterChangeMapper.selectList(any())).thenReturn(List.of());
         when(customerApplyMapper.selectList(any())).thenReturn(List.of());
         when(meterReadRecordMapper.selectList(any())).thenReturn(List.of(new MeterReadRecord()));
+        Map<String, Object> cross = new LinkedHashMap<>();
+        cross.put("bills", List.of(new Object()));
+        cross.put("payments", List.of());
+        cross.put("icCards", List.of(new Object()));
+        cross.put("icTrans", List.of());
+        when(crossDomainReader.readSections("C20260001")).thenReturn(cross);
 
         Map<String, Object> profile = service.profile(31L);
 
@@ -188,8 +198,14 @@ class CustomerServiceImplTest {
         assertTrue(profile.containsKey("meterReads"));
         assertEquals(c, profile.get("customer"));
         assertEquals(1, ((List<?>) profile.get("meterReads")).size());
-        // bills 段受阻于 billing→asset 反向依赖（reactor 环实录）留第二波；
-        // payments/icCards/icTrans 三段不入（spec §3 留后续）
+        // D-A2 第二波（SPI 方案 A）：跨域四段回装断言
+        assertTrue(profile.containsKey("bills"));
+        assertTrue(profile.containsKey("payments"));
+        assertTrue(profile.containsKey("icCards"));
+        assertTrue(profile.containsKey("icTrans"));
+        assertEquals(1, ((List<?>) profile.get("bills")).size());
+        assertEquals(1, ((List<?>) profile.get("icCards")).size());
+        verify(crossDomainReader).readSections("C20260001");
     }
 
     @Test
@@ -201,10 +217,29 @@ class CustomerServiceImplTest {
         when(meterChangeMapper.selectList(any())).thenReturn(List.of());
         when(customerApplyMapper.selectList(any())).thenReturn(List.of());
         when(meterReadRecordMapper.selectList(any())).thenReturn(List.of());
+        when(crossDomainReader.readSections("C20260099")).thenReturn(Map.of());
 
         Map<String, Object> profile = service.profile(31L);
 
         assertTrue(profile.containsKey("meterReads"));
         assertEquals(0, ((List<?>) profile.get("meterReads")).size());
+    }
+
+    @Test
+    @DisplayName("profile SPI 防御：reader 返回 null 零异常且五段照常返回（契约 null 视为无跨域段）")
+    void profileToleratesNullCrossSections() {
+        Customer c = new Customer(); c.setId(31L); c.setCustomerNo("C20260088");
+        when(customerMapper.selectById(31L)).thenReturn(c);
+        when(meterInfoMapper.selectList(any())).thenReturn(List.of());
+        when(meterChangeMapper.selectList(any())).thenReturn(List.of());
+        when(customerApplyMapper.selectList(any())).thenReturn(List.of());
+        when(meterReadRecordMapper.selectList(any())).thenReturn(List.of());
+        when(crossDomainReader.readSections("C20260088")).thenReturn(null);
+
+        Map<String, Object> profile = service.profile(31L);
+
+        assertEquals(5, profile.size());
+        assertTrue(profile.containsKey("customer"));
+        assertFalse(profile.containsKey("bills"));
     }
 }
