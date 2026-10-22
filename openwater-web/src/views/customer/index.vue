@@ -270,9 +270,9 @@
       </el-descriptions>
 
       <el-tabs v-model="activeTab">
-        <!-- T3 备案：原跨域四段（meterReads/bills/payments/icCards/icTrans）砍除——后端 profile 实码为 D-A2
-             资产域四段契约（customer/meters/changes/applies，CustomerServiceImpl profile() 实码；跨域段后端注释
-             占位待 Phase ③ 渐补），原四段消费无数据源恒为空表，改接资产域三段（文案取 V5 菜单/既有页既有词）。 -->
+        <!-- T3 备案 → P4-B1 收口（第一波）：meterReads 段恢复（后端 profile 实码已入该段）；
+             bills 段受阻于 billing→asset 反向依赖（reactor 环）留 D-A2 第二波；
+             payments/icCards/icTrans 三段留后续。 -->
         <el-tab-pane label="水表档案" name="meters">
           <el-table :data="profileData.meters || []" size="small" border max-height="320">
             <el-table-column prop="meterNo" label="表号" width="120" />
@@ -304,6 +304,25 @@
             <el-table-column prop="operator" label="操作人" width="90" />
             <el-table-column label="时间">
               <template #default="{ row }">{{ fmtTime(row.createTime) }}</template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+        <!-- P4-B1：抄表记录段恢复（词取 V6「抄表记录」菜单名；列按 MeterReadRecord 实体真值） -->
+        <el-tab-pane label="抄表记录" name="meterReads">
+          <el-table :data="profileData.meterReads || []" size="small" border max-height="320">
+            <el-table-column prop="meterNo" label="表号" width="120" />
+            <el-table-column prop="readTime" label="抄表时间" width="160">
+              <template #default="{ row }">{{ fmtTime(row.readTime) }}</template>
+            </el-table-column>
+            <el-table-column prop="lastRead" label="上次读数" width="90" align="center" />
+            <el-table-column prop="currentRead" label="本次读数" width="90" align="center" />
+            <el-table-column prop="usageAmount" label="用水量(吨)" width="100" align="center" />
+            <el-table-column label="状态" width="80" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" :type="readStatusType(row.status)" effect="plain">
+                  {{ readStatusText(row.status) }}
+                </el-tag>
+              </template>
             </el-table-column>
           </el-table>
         </el-tab-pane>
@@ -377,6 +396,14 @@ function meterStatusType(s: number) {
 }
 function changeTypeText(t: number) {
   return t === 2 ? '维修' : t === 3 ? '拆表' : '换表'
+}
+
+// P4-B1：抄表记录段枚举文案（实码常量：MeterReadRecord STATUS_PENDING 0/STATUS_BILLED 1/STATUS_ABNORMAL 2）
+function readStatusText(s: number) {
+  return ['待出账', '已出账', '异常'][s] ?? String(s)
+}
+function readStatusType(s: number) {
+  return s === 0 ? 'info' : s === 1 ? 'success' : 'danger'
 }
 
 async function loadData() {

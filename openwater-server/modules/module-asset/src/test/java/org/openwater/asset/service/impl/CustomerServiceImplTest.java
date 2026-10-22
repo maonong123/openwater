@@ -15,8 +15,11 @@ import org.openwater.asset.mapper.CustomerApplyMapper;
 import org.openwater.asset.mapper.CustomerMapper;
 import org.openwater.asset.mapper.MeterChangeMapper;
 import org.openwater.asset.mapper.MeterInfoMapper;
+import org.openwater.asset.service.impl.CustomerServiceImpl;
 import org.openwater.common.exception.BusinessException;
 import org.openwater.common.result.ResultCode;
+import org.openwater.metering.entity.MeterReadRecord;
+import org.openwater.metering.mapper.MeterReadRecordMapper;
 
 import java.util.List;
 import java.util.Map;
@@ -44,6 +47,8 @@ class CustomerServiceImplTest {
     private MeterChangeMapper meterChangeMapper;
     @Mock
     private CustomerApplyMapper customerApplyMapper;
+    @Mock
+    private MeterReadRecordMapper meterReadRecordMapper;
     @Captor
     private ArgumentCaptor<Customer> customerCaptor;
 
@@ -51,7 +56,8 @@ class CustomerServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new CustomerServiceImpl(customerMapper, meterInfoMapper, meterChangeMapper, customerApplyMapper);
+        service = new CustomerServiceImpl(customerMapper, meterInfoMapper, meterChangeMapper,
+                customerApplyMapper, meterReadRecordMapper);
     }
 
     private static Customer existingCustomer() {
@@ -163,7 +169,7 @@ class CustomerServiceImplTest {
     }
 
     @Test
-    @DisplayName("profile 返回资产域四段（customer/meters/changes/applies），跨域段留 Java 注释占位")
+    @DisplayName("profile 返回资产域四段+跨域一段（meterReads，P4-B1 D-A2 渐补第一波）")
     void profileReturnsAssetSections() {
         Customer c = new Customer(); c.setId(31L); c.setCustomerNo("C20260001");
         when(customerMapper.selectById(31L)).thenReturn(c);
@@ -171,6 +177,7 @@ class CustomerServiceImplTest {
         when(meterInfoMapper.selectList(any())).thenReturn(List.of());
         when(meterChangeMapper.selectList(any())).thenReturn(List.of());
         when(customerApplyMapper.selectList(any())).thenReturn(List.of());
+        when(meterReadRecordMapper.selectList(any())).thenReturn(List.of(new MeterReadRecord()));
 
         Map<String, Object> profile = service.profile(31L);
 
@@ -178,7 +185,26 @@ class CustomerServiceImplTest {
         assertTrue(profile.containsKey("meters"));
         assertTrue(profile.containsKey("changes"));
         assertTrue(profile.containsKey("applies"));
+        assertTrue(profile.containsKey("meterReads"));
         assertEquals(c, profile.get("customer"));
-        // 跨域段（抄表/账单/缴费/IC卡）待 step2~4 落表后渐补——D-A2
+        assertEquals(1, ((List<?>) profile.get("meterReads")).size());
+        // bills 段受阻于 billing→asset 反向依赖（reactor 环实录）留第二波；
+        // payments/icCards/icTrans 三段不入（spec §3 留后续）
+    }
+
+    @Test
+    @DisplayName("profile 空数据：meterReads 段为空列表而非异常（段缺失零异常口径）")
+    void profileEmptyCrossDomainSectionsNoError() {
+        Customer c = new Customer(); c.setId(31L); c.setCustomerNo("C20260099");
+        when(customerMapper.selectById(31L)).thenReturn(c);
+        when(meterInfoMapper.selectList(any())).thenReturn(List.of());
+        when(meterChangeMapper.selectList(any())).thenReturn(List.of());
+        when(customerApplyMapper.selectList(any())).thenReturn(List.of());
+        when(meterReadRecordMapper.selectList(any())).thenReturn(List.of());
+
+        Map<String, Object> profile = service.profile(31L);
+
+        assertTrue(profile.containsKey("meterReads"));
+        assertEquals(0, ((List<?>) profile.get("meterReads")).size());
     }
 }
