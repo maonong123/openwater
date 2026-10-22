@@ -1016,3 +1016,42 @@ Win32_Process CommandLine 过滤杀 java→**java_left=0**、**8080 FREE**。
 ### Gate 结论
 
 **verify 289 全绿（273→289 递增，12 模块对齐）+ build 零错 + 启动干净（boot.err 0B/Flyway 恰 15 行）+ 冒烟 6 项实证达成+1 项备案省略（改密闭环/价档停用档可见/changes 分页/role 回显 126 项/meterReads=4/outbox MAX_RETRY 终态 DB+日志双证）+ 回收干净（8080 FREE/冒烟行清）——Phase Ⅳ Gate 验收 PASS，v0.3.0 交付达成（端点扩展+hardening 收尾，零迁移），Phase ④ 收官。**
+
+---
+
+## D-A2 第二波 Gate（360 抽屉补段 · 2026-10-22）
+
+### 红线核验
+
+- R-D2-1 V1~V15 零改动零新迁移：Flyway 启动验证 **恰 15 行**（SELECT COUNT(*)=15，实测）。
+- R-D2-2 端点契约：profile 仅增四键（Map 向后兼容），零新端点零新 URL。
+- R-D2-3 依赖方向：module-asset/billing/payment 三 pom dependency **零改动**（仅 asset pom 注释备案段收口）；SPI 反转落地——接口 `CustomerCrossDomainReader` 在 module-asset，实现 `CustomerCrossDomainReaderImpl` 在 server（crossdomain 包，显式构造器零 lombok 偏差）。
+- R-D2-4 verify **302 全绿**（33+15+20+3+7+35+**28**+32+20+39+45+13+**4**，13 模块对齐；asset 27→28 为对 Phase ④ 备案 27 的**盘点修正**——9861043 落地时 asset 实为 28（CustomerServiceImpl 9+CustomerApply 8+MeterInfo 11），基线备案 27 系误差，本轮 +1（SPI null 防御测）=28，server 0→4；合计 289+盘点修正 1+新增 12=302）。
+- R-D2-5 前端 build 零错（13.99s）；URL 唯一事实源=api 层（customer.ts 头部备案补 profile 十段，无新 URL）。
+- R-D2-6 定点 add（历次 commit 全部逐路径）；R-D2-7 旧仓两目录零触碰；R-D2-8 中文保真；R-D2-9 凭据零打印（.env 值全程未回显，仅键名/长度/OK-FAIL 探测）。
+
+### 冒烟实测（boot.err 0B，login 200，Flyway 15 行）
+
+1. **十段矩阵（CUST-DM-001/id=800001001）**：profile 返回 **9 键**（customer+meters/changes/applies/meterReads+bills/payments/icCards/icTrans——customer 本体+八数据段；HANDOVER「十段」口径为含 customer 的计数骨架，实测全键无缺段）。
+2. **四段有数据**：bills=3（billMonth 2026-09-01 倒序/status=1/totalAmount 504.0）、payments=3（含 PAY-2026102209264702588626 payStatus=0 创建单+两笔 DM 已缴 wechat 单，payTime 正确回显）、icCards=1（CARD-DM-001 balance 86.5 status=0）、icTrans=2（consume 118.5，balanceBefore 205.0→After 86.5——与 V14 种子链闭合）。
+3. **四段键面**：与 Bill/PaymentOrder/IcCard/IcCardTrans 实体逐字对齐（bills 20 键/payments 16 键/icCards 12 键/icTrans 12 键）。
+4. **空数据对照（C-SM-0001）**：四跨域段+meterReads 全为空列表 **零异常**（段缺失零异常口径实证）。
+5. **operator 权限面**：operator 登录 200 → profile → **HTTP 403**（asset:customer:profile 门未松动）。
+6. **启动回环备案**：首轮启动失败（CustomerServiceImpl 构造器 5 参 CustomerCrossDomainReader bean 缺失）——scanBasePackages 未含 org.openwater.server 根，SPI impl 不在扫描面；补根重启即愈（96b684f），属方案 A 装配面收口项而非设计缺陷。
+
+### 回收
+
+TaskStop 杀 java → **java_left=0、8080 FREE**；boot.out/boot.err/smoke 临时件清理；零冒烟留库行（本轮纯读探针）。
+
+### 备案
+
+1. **词源修正**：HANDOVER 称种子菜单在 V8/V10/V14——实码取证菜单行在 **V9（账单查询 4710）/V11（支付管理 4810/IC卡管理 4820/流水查询 4826）**（V8/V10 为 DDL、V14 为演示数据）；四 tab 词「账单记录/支付记录/IC卡档案/交易流水」按实码+四字风格定（spec §4 备案）。
+2. **bills 排序口径**：HANDOVER 建议 billMonth desc，实码列表（BillingController L77）用 generateTime desc——取 **billMonth desc**（360 抽屉按账单月语义更直观，spec §3 定案备案），如需 generateTime 口径前端无感知（仅序差）。
+3. **四 tab 不挂 v-perms**（spec §4 定案）：指令实现为 parentNode.removeChild，挂 el-tab-pane 有破坏 tabs 结构风险；既有五段零挂口径一致；数据面 asset:customer:profile @PreAuthorize 已门（operator 403 实证）。
+4. **icTrans 两步查**：无 customerNo 列，impl 先查该客户全部卡（icCards 段一次查询两用，截前 10 供卡段），再 in(cardNo) LIMIT 10；无卡短路不发起 in 查询（单测覆盖）。
+5. **verify 盘点修正**：Phase ④ 备案 asset=27，实测回环 28（本轮新增 1 测前即 28）；总量口径 289→302 含该修正 +1。
+6. **tag 决策：不打 v0.3.1**——纯增量零 schema 变更，按 HANDOVER「也可不 tag 留 v0.4.0」选项执行，版本历程由 PROGRESS 段承载。
+
+### Gate 结论
+
+**verify 302 全绿（289→302 递增，13 模块对齐，含 asset 盘点修正备案）+ build 零错 + 启动干净（boot.err 0B/Flyway 恰 15 行/装配回环 1 次修复实证）+ 冒烟 5 项实证达成（十段矩阵/四段有数据且键面逐字对齐/空数据零异常/operator 403/种子链闭合 205→86.5）+ 回收干净（java_left=0/零留库行）——D-A2 第二波 Gate 验收 PASS，360 抽屉全量交付（customer+八数据段），D-A2 任务收官。**

@@ -44,7 +44,7 @@
 - Create: `openwater-server/server/src/test/java/org/openwater/server/crossdomain/CustomerCrossDomainReaderImplTest.java`
 - Test: `openwater-server/modules/module-asset/src/test/java/org/openwater/asset/service/impl/CustomerServiceImplTest.java`
 
-- [ ] **Step 1: SPI 接口（TDD 先写 asset 测）**——CustomerServiceImplTest 构造器加 `CustomerCrossDomainReader` mock；改既有 2 profile 测（stub readSections 返回四键 Map）+新增 2 测（四段有数据全键断言；reader 返回 null 零异常）。
+- [x] **Step 1: SPI 接口（TDD 先写 asset 测）**——CustomerServiceImplTest 构造器加 `CustomerCrossDomainReader` mock；改既有 2 profile 测（stub readSections 返回四键 Map）+新增 2 测（四段有数据全键断言；reader 返回 null 零异常）。
 
 ```java
 // CustomerCrossDomainReader.java（javadoc 写明 SPI 契约：实现由 server 提供，asset 禁依赖 billing/payment）
@@ -53,7 +53,7 @@ public interface CustomerCrossDomainReader {
 }
 ```
 
-- [ ] **Step 2: CustomerServiceImpl 改造**——`@RequiredArgsConstructor` 加 `private final CustomerCrossDomainReader crossDomainReader;`；profile 尾部：
+- [x] **Step 2: CustomerServiceImpl 改造**——`@RequiredArgsConstructor` 加 `private final CustomerCrossDomainReader crossDomainReader;`；profile 尾部：
 
 ```java
 Map<String, Object> cross = crossDomainReader.readSections(no);
@@ -62,9 +62,9 @@ if (cross != null) {
 }
 ```
 
-- [ ] **Step 3: server impl+测**——CustomerCrossDomainReaderImpl 注入四 mapper；四段口径：bills(eq customerNo, orderByDesc billMonth, LIMIT 10)/payments(eq customerNo, orderByDesc createTime, LIMIT 10)/icCards(eq customerNo, orderByDesc createTime, 一次查全集)/icTrans(in cardNo, orderByDesc createTime, LIMIT 10；无卡短路空列表)；customerNo 空白→四键空列表；LinkedHashMap 保序 bills→payments→icCards→icTrans。server pom 加 test 依赖；impl 4 测（三段有数据+两步查含无卡短路；typed any）。
-- [ ] **Step 4: 双端验证**——`mvn -q "-pl" modules/module-asset "-am" ... test`（asset 27→29）+`mvn -q "-pl" server "-am" ... test`（server 0→4）+三 pom dependency 面复核（R-D2-3）。
-- [ ] **Step 5: 注释收口+commit**——类 javadoc/profile 内嵌/pom description/接口 javadoc 四处备案收口（「留第二波」→「第二波已落地 SPI 方案 A」）；定点 add 五路径；`feat(asset): T2 profile 跨域四段 SPI 补段（bills/payments/icCards/icTrans，方案 A 解耦，D2-T2）`+`feat(server): T2 跨域 SPI 实现与测试基建（D2-T2）` 两笔。
+- [x] **Step 3: server impl+测**——CustomerCrossDomainReaderImpl 注入四 mapper；四段口径：bills(eq customerNo, orderByDesc billMonth, LIMIT 10)/payments(eq customerNo, orderByDesc createTime, LIMIT 10)/icCards(eq customerNo, orderByDesc createTime, 一次查全集)/icTrans(in cardNo, orderByDesc createTime, LIMIT 10；无卡短路空列表)；customerNo 空白→四键空列表；LinkedHashMap 保序 bills→payments→icCards→icTrans。server pom 加 test 依赖；impl 4 测（三段有数据+两步查含无卡短路；typed any）。
+- [x] **Step 4: 双端验证**——`mvn -q "-pl" modules/module-asset "-am" ... test`（asset 27→29）+`mvn -q "-pl" server "-am" ... test`（server 0→4）+三 pom dependency 面复核（R-D2-3）。
+- [x] **Step 5: 注释收口+commit**——类 javadoc/profile 内嵌/pom description/接口 javadoc 四处备案收口（「留第二波」→「第二波已落地 SPI 方案 A」）；定点 add 五路径；`feat(asset): T2 profile 跨域四段 SPI 补段（bills/payments/icCards/icTrans，方案 A 解耦，D2-T2）`+`feat(server): T2 跨域 SPI 实现与测试基建（D2-T2）` 两笔。
 
 ### Task 3: 前端四 tab+build
 
@@ -72,14 +72,14 @@ if (cross != null) {
 - Modify: `openwater-web/src/views/customer/index.vue`（抽屉 el-tabs 补四 tab+script 五组文案函数+备案注释收口）
 - Modify: `openwater-web/src/api/customer.ts`（头部备案注释补一行 profile 十段）
 
-- [ ] **Step 1: 四 tab**—— Bills 按 spec §4 列真值（size=small+border+max-height=320；fmtTime；el-tag effect=plain；词「账单记录/支付记录/IC卡档案/交易流水」）；插在「变更申请」tab 后。
-- [ ] **Step 2: 文案函数**——billStatusText/payStatusText/payStatusType/payChannelText/cardStatusText/cardStatusType/transTypeText（带域前缀，口径=spec §4 复用映射；amount 带符号着色 ±#67c23a/#f56c6c 复用 iccard 流水弹窗式样）；icTrans 两步查结果直接读 profileData.icTrans（后端已拼卡号，前端零二次请求）。
-- [ ] **Step 3: api 备案+build**——customer.ts 头部补「profile 返回扩至十段（D-A2 第二波 SPI）」；`npm --prefix D:\shuiwu\openwater-web run build` 零错。
-- [ ] **Step 4: commit**——定点 add 两路径；`feat(web): T3 360 抽屉补四 tab（账单/支付/IC卡/流水，词源 V9/V11 实码，D2-T3）`。
+- [x] **Step 1: 四 tab**—— Bills 按 spec §4 列真值（size=small+border+max-height=320；fmtTime；el-tag effect=plain；词「账单记录/支付记录/IC卡档案/交易流水」）；插在「变更申请」tab 后。
+- [x] **Step 2: 文案函数**——billStatusText/payStatusText/payStatusType/payChannelText/cardStatusText/cardStatusType/transTypeText（带域前缀，口径=spec §4 复用映射；amount 带符号着色 ±#67c23a/#f56c6c 复用 iccard 流水弹窗式样）；icTrans 两步查结果直接读 profileData.icTrans（后端已拼卡号，前端零二次请求）。
+- [x] **Step 3: api 备案+build**——customer.ts 头部补「profile 返回扩至十段（D-A2 第二波 SPI）」；`npm --prefix D:\shuiwu\openwater-web run build` 零错。
+- [x] **Step 4: commit**——定点 add 两路径；`feat(web): T3 360 抽屉补四 tab（账单/支付/IC卡/流水，词源 V9/V11 实码，D2-T3）`。
 
 ### Task 4: Gate（verify 递增+冒烟十段矩阵+回收+PROGRESS）
 
-- [ ] **Step 1: verify 全量**——13 模块逐一 `mvn test`，295± 全绿（计数对齐：asset 29/server 4/其余不变）。
-- [ ] **Step 2: 打包+启动冒烟**——`mvn -pl server -am package -DskipTests`→env 启 jar（boot.err 0 字节/Flyway 恰 15 行/login 200）→**profile 十段矩阵**：profile(CUST-DM-001) 十键全在+bills/payments/icCards/icTrans 非空且键面正确；空数据客户对照零异常；operator 抽查一项权限面不动。
-- [ ] **Step 3: 回收+tag 决策**——Stop-Process 回收 java（java_left=0/8080 FREE）；冒烟行清理；tag v0.3.1 与否现场定（纯增量无 schema 变更）。
-- [ ] **Step 4: PROGRESS 收口+plan 全勾**——phase1-PROGRESS.md 尾部追加「D-A2 Wave2 Gate」段（红线核验/冒烟实测/备案/结论四小节，体例同 Phase Ⅳ Gate）；本 plan checkbox 全勾；commit `docs(phase4): T4 D-A2 第二波 Gate 验收（profile 十段全量，D2-T4）`；SPEC/plan 两文档定点 add 一笔 `docs(superpowers): D-A2 第二波 spec+plan 落盘（方案 A 定案，D2-T1）`（可与 T4 合笔）。
+- [x] **Step 1: verify 全量**——13 模块逐一 `mvn test`，295± 全绿（计数对齐：asset 29/server 4/其余不变）。
+- [x] **Step 2: 打包+启动冒烟**——`mvn -pl server -am package -DskipTests`→env 启 jar（boot.err 0 字节/Flyway 恰 15 行/login 200）→**profile 十段矩阵**：profile(CUST-DM-001) 十键全在+bills/payments/icCards/icTrans 非空且键面正确；空数据客户对照零异常；operator 抽查一项权限面不动。
+- [x] **Step 3: 回收+tag 决策**——Stop-Process 回收 java（java_left=0/8080 FREE）；冒烟行清理；tag v0.3.1 与否现场定（纯增量无 schema 变更）。
+- [x] **Step 4: PROGRESS 收口+plan 全勾**——phase1-PROGRESS.md 尾部追加「D-A2 Wave2 Gate」段（红线核验/冒烟实测/备案/结论四小节，体例同 Phase Ⅳ Gate）；本 plan checkbox 全勾；commit `docs(phase4): T4 D-A2 第二波 Gate 验收（profile 十段全量，D2-T4）`；SPEC/plan 两文档定点 add 一笔 `docs(superpowers): D-A2 第二波 spec+plan 落盘（方案 A 定案，D2-T1）`（可与 T4 合笔）。
