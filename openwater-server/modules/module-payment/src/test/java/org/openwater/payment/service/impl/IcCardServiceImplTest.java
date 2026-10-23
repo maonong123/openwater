@@ -142,6 +142,20 @@ class IcCardServiceImplTest {
     }
 
     @Test
+    void rechargeRowsZeroThrows() {
+        // P5-T3 缺口补齐：充值抢占失败（并发下卡片状态已变/不存在）→ IC_CARD_FAILED 逐字消息，零流水写入
+        IcCard tradeable = card();
+        when(mapper.selectOne(any())).thenReturn(tradeable);
+        when(mapper.update(isNull(), any())).thenReturn(0);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.recharge("CARD-1", BigDecimal.TEN));
+        assertEquals("卡片不存在：CARD-1", ex.getMessage());
+        verify(transMapper, never()).insert(any(IcCardTrans.class));
+    }
+
+    @Test
     void openCardRejectsDuplicateCardNo() {
         when(mapper.selectCount(any())).thenReturn(1L);
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
