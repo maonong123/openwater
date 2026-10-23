@@ -378,7 +378,7 @@
             <el-table-column label="方式" width="90" align="center">
               <template #default="{ row }">{{ payChannelText(row.payChannel) }}</template>
             </el-table-column>
-            <el-table-column label="支付时间" width="160">
+            <el-table-column label="支付时间" min-width="150">
               <template #default="{ row }">{{ fmtTime(row.payTime) }}</template>
             </el-table-column>
             <el-table-column label="状态" width="80" align="center">
