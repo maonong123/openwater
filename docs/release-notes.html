@@ -34,6 +34,18 @@ footer{color:var(--muted);font-size:13px;margin-top:28px;text-align:center}
 </header>
 
 <section>
+  <h2>v0.3.1 <span class="badge ok">已发布</span></h2>
+  <div class="date">D-A2 第二波 · 360 抽屉补段 · 2026-10-22 · 无 tag 备案（零迁移零新端点）</div>
+  <ul>
+    <li><strong>SPI 解耦落地</strong>：module-asset 定义只读接口 <code>CustomerCrossDomainReader</code>，server 启动器 <code>crossdomain</code> 包实现回装（可注入 billing/payment mapper）；<code>scanBasePackages</code> 补 <code>org.openwater.server</code> 根；三业务 pom dependency 零改动（依赖方向红线守住）。</li>
+    <li><strong>四段补齐</strong>：bills（billMonth 倒序）/payments（createTime 倒序）/icCards/icTrans 两步查（无 customerNo 列——先查全部卡一次查询两用，再 in(cardNo)，无卡短路）；各 LIMIT 10，空数据=空列表不缺键，null 防御。</li>
+    <li><strong>前端四 tab</strong>：360 抽屉补「账单记录/支付记录/IC卡档案/交易流水」（词源实码 V9/V11）；列按实体真值、枚举文案复用既有三页口径；不挂 v-perms（removeChild 有破坏 tabs 风险，数据面 asset:customer:profile 已门）。</li>
+    <li><strong>测试</strong>：verify <strong>302 全绿</strong>（289→302；asset 27→28 含盘点修正、server 0→4 测试基建首挂）；冒烟五项实证（profile 九键全在/四段键面逐字对齐/空数据零异常/operator 403/种子链闭合 205.0→86.5）。</li>
+    <li><strong>发布</strong>：merge 远端 README PR !1；本双轨文档收口；无 tag（纯增量零 schema，tag 留 v0.4.0）。</li>
+  </ul>
+</section>
+
+<section>
   <h2>v0.3.0 <span class="badge ok">已发布</span></h2>
   <div class="date">Phase ④ 收官 · tag 2026-10-22 · 端点扩展 + hardening 收尾（零迁移）</div>
   <ul>
@@ -77,8 +89,8 @@ footer{color:var(--muted);font-size:13px;margin-top:28px;text-align:center}
     <li>停用价档 UI 不可达再启用 → <strong>已收口（v0.3.0 P4-A2）</strong>。</li>
     <li>表务台账 LIMIT 20 无分页 → <strong>已收口（v0.3.0 P4-A3）</strong>。</li>
     <li>自助改密无端点 → <strong>已收口（v0.3.0 P4-A1）</strong>。</li>
-    <li>360 抽屉 bills 跨域段 → 受阻于 billing→asset 模块反向依赖，留 D-A2 第二波（SPI 解耦或依赖拆分后议）。</li>
-    <li>远端 push 需配 remote → 命令模板见 <a href="https://gitee.com/jiandandian12/openwater/blob/master/docs/deploy.md">docs/deploy.md</a>「远端发布」段。</li>
+    <li>360 抽屉跨域段受阻 billing→asset 反向依赖 → <strong>已收口（v0.3.1 D-A2 第二波 SPI 方案 A）</strong>——meterReads（v0.3.0）+ bills/payments/icCards/icTrans（v0.3.1）全量，profile 达 customer+八数据段。</li>
+    <li>远端 push 需配 remote → 命令模板见 <a href="https://gitee.com/jiandandian12/openwater/blob/master/docs/deploy.md">docs/deploy.md</a>「远端发布」段（v0.3.1 起已配 gitee remote 并同步）。</li>
   </ul>
 </section>
 

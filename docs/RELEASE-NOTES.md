@@ -1,5 +1,15 @@
 # Release Notes（OpenWater）
 
+## v0.3.1（D-A2 第二波 · 360 抽屉补段 · 2026-10-22 · 无 tag 备案）
+
+360 抽屉跨域段全量交付：SPI 解耦方案 A（接口在 module-asset、实现在 server 启动器回装），bills/payments/icCards/icTrans 四段补齐；零迁移零新端点（V1~V15 冻结）。**备案**：纯增量零 schema 变更，按 D-A2 Gate 决策不打 tag，版本历程由本段与 PROGRESS 段承载（tag 留 v0.4.0）。
+
+- **SPI 解耦落地**：module-asset 定义只读接口 `CustomerCrossDomainReader`（四键 LinkedHashMap 契约：bills/payments/icCards/icTrans，各 LIMIT 10，空数据=空列表不缺键，返回 null 防御）；server 新增 `crossdomain` 包实现（注入 billing/payment 四 mapper），`scanBasePackages` 补 `org.openwater.server` 根（装配面收口，启动回环 1 次修复实录）；三业务 pom dependency 面零改动（依赖方向红线守住）。
+- **四段口径**：bills=eq customerNo 按 billMonth 倒序；payments=按 createTime 倒序（PaymentController 实码同款）；icCards=按 createTime 倒序；icTrans 两步查（无 customerNo 列——先查该客户全部卡，icCards 段一次查询两用，再 in(cardNo) 按 createTime 倒序，无卡短路不发起 in 查询）。
+- **前端四 tab**：360 抽屉补「账单记录/支付记录/IC卡档案/交易流水」（词源实码 V9 4710/V11 4810/4820/流水语境，修正 HANDOVER 的 V8/V10/V14 记述）；列按实体真值、枚举文案复用 billing/payment/iccard 三页口径；四 tab 不挂 v-perms（removeChild 实现有破坏 tabs 结构风险，数据面 asset:customer:profile 已门）。
+- **测试**：verify **302 全绿**（289→302；asset 27→28 含盘点修正备案、server 0→4 测试基建首挂）；冒烟五项实证（profile 九键全在/四段有数据且键面与实体逐字对齐/空数据客户零异常/operator 403/种子链闭合 205.0→86.5）。
+- **发布**：merge 远端 README PR !1；本双轨文档收口。
+
 ## v0.3.0（Phase ④ 收官 · tag 2026-10-22 · 36daf91）
 
 端点扩展 + hardening 收尾：四处新端点（打破「零新端点」唯一一批）+ outbox 增强，全批零迁移（无 V16，V1~V15 冻结）。
@@ -33,7 +43,8 @@
 
 ## 已知限制（Phase ④ 备案）
 
-- **停用价档 UI 不可达再启用**：写路径可表达（save DTO 含 status，编辑弹窗已有开关），但 list 端仅返回启用档，停用档列表不可见——Phase ④ 需 list 读扩展（status/includeDisabled 查询参数）。
-- **表务台账 LIMIT 20**：/asset/meter/changes 沿旧系统语义硬编码 `LIMIT 20`，未做分页——Phase ④ 再议。
-- **自助改密无端点**：Phase ③ 零新业务端点红线，改密仍走管理员重置路径——Phase ④ 备案。
-- **远端 push 需配 remote**：仓库无默认 remote，命令模板见 [docs/deploy.md](deploy.md)「远端发布」段。
+- **停用价档 UI 不可达再启用** → **已收口（v0.3.0 P4-A2 价档读扩展）**。
+- **表务台账 LIMIT 20 无分页** → **已收口（v0.3.0 P4-A3 台账分页）**。
+- **自助改密无端点** → **已收口（v0.3.0 P4-A1 改密端点）**。
+- **360 抽屉跨域段受阻 billing→asset 反向依赖** → **已收口（v0.3.1 D-A2 第二波 SPI 方案 A）**——meterReads（v0.3.0）+ bills/payments/icCards/icTrans（v0.3.1）四段全量，profile 达 customer+八数据段。
+- **远端 push 需配 remote**：命令模板见 [docs/deploy.md](deploy.md)「远端发布」段（v0.3.1 起已配 gitee remote 并同步）。
