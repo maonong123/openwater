@@ -133,13 +133,15 @@ public class BillingServiceImpl extends ServiceImpl<BillMapper, Bill> implements
             throw new BusinessException(ResultCode.BILLING_FAILED, "核销金额超过应缴金额：" + billNo);
         }
         // 原子累加核销金额，避免并发/多次部分缴费时 read-modify-write 相互覆盖（R-B2）
+        // P5 求值序修正（spec §2.1，MySQL 8 SET 左到右 DB 实证）：status CASE 必须前置于
+        // paid_amount 赋值——CASE 内自持旧值判据 IFNULL(paid_amount,0)+amt；若后置则读到
+        // 已更新的 paid_amount（等效判据 paid_旧+2×amt≥total），部分核销 amt≥半额即提前置 1
         int rows = baseMapper.update(null,
                 new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Bill>()
                         .eq("bill_no", billNo).eq("deleted", 0)
                         .in("status", 0, 2)
-                        .setSql("paid_amount = IFNULL(paid_amount, 0) + {0}", paidAmount)
-                        // 已缴清才置 1；未缴清保持原状态（0=未缴/2=逾期），避免把逾期单错误降级
-                        .setSql("status = CASE WHEN IFNULL(paid_amount, 0) + {0} >= IFNULL(total_amount, 0) THEN 1 ELSE status END", paidAmount));
+                        .setSql("status = CASE WHEN IFNULL(paid_amount, 0) + {0} >= IFNULL(total_amount, 0) THEN 1 ELSE status END", paidAmount)
+                        .setSql("paid_amount = IFNULL(paid_amount, 0) + {0}", paidAmount));
         if (rows == 0) {
             throw new BusinessException(ResultCode.BILLING_FAILED, "账单状态已变化，请刷新后重试：" + billNo);
         }
@@ -161,12 +163,14 @@ public class BillingServiceImpl extends ServiceImpl<BillMapper, Bill> implements
         }
         BigDecimal amt = refundAmount == null ? BigDecimal.ZERO : refundAmount;
         // 按退款金额递减已缴金额（此前清零会抹掉其他支付单的已缴记录）（R-B3）
-        // 备案（旧源语义瑕疵逐字保留）：已缴单回滚后 status 保持 1 不自动降级，Phase ③ 债务台账记录
+        // P5 降级规则修正（spec §2.2，Phase ③ 债务台账收口）：回滚后仍未缴清→置 2 逾期
+        // （欠费状态，催缴 status in(0,2) 口径衔接）、归零→置 0 未缴、仍缴清→保持 1；
+        // CASE 读旧值（前置于 paid 赋值，settle 求值序修正同款）；作废(3)已被上方守卫拦截
         baseMapper.update(null,
                 new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Bill>()
                         .eq("bill_no", billNo).eq("deleted", 0)
-                        .setSql("paid_amount = GREATEST(IFNULL(paid_amount, 0) - {0}, 0)", amt)
-                        .setSql("status = CASE WHEN GREATEST(IFNULL(paid_amount, 0) - {0}, 0) >= IFNULL(total_amount, 0) THEN 1 ELSE status END", amt));
+                        .setSql("status = CASE WHEN IFNULL(paid_amount, 0) - {0} >= IFNULL(total_amount, 0) THEN 1 WHEN IFNULL(paid_amount, 0) - {0} > 0 THEN 2 ELSE 0 END", amt)
+                        .setSql("paid_amount = GREATEST(IFNULL(paid_amount, 0) - {0}, 0)", amt));
         log.info("账单已回滚: billNo={}, refundAmount={}", billNo, amt);
         return this.lambdaQuery().eq(Bill::getBillNo, billNo).one();
     }

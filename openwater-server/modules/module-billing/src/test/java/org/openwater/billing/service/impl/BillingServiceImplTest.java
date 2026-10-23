@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
@@ -169,6 +170,80 @@ class BillingServiceImplTest {
 
         assertNull(service.rollbackBill("B-missing", BigDecimal.valueOf(30)));
         verify(mapper, never()).update(any(), any());
+    }
+
+    // ==================== P5 语义修正（spec §2/plan §Task 2：求值序+降级规则+rows==0） ====================
+
+    @Test
+    void settleBillThrowsWhenRowsZero() {
+        // 抢占失败（并发下状态已变）：BILLING_FAILED 逐字消息，且不重查（rows==0 直抛）
+        Bill bill = bill();
+        bill.setBillNo("B-race");
+        bill.setStatus(0);
+        bill.setPaidAmount(BigDecimal.ZERO);
+        bill.setTotalAmount(BigDecimal.valueOf(100));
+        when(mapper.selectOne(any())).thenReturn(bill);
+        when(mapper.update(isNull(), any())).thenReturn(0);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.settleBill("B-race", BigDecimal.TEN));
+
+        assertEquals("账单状态已变化，请刷新后重试：B-race", ex.getMessage());
+        verify(mapper, times(1)).selectOne(any());
+    }
+
+    @Test
+    void settleStatusCaseReadsOldPaid() {
+        // P5 求值序修正断言：status CASE 片段必须先于 paid_amount 赋值（MySQL SET 左到右，
+        // 后置则 CASE 读到新值→部分核销提前置已缴，spec §2.1 DB 实证）
+        Bill bill = bill();
+        bill.setBillNo("B-order");
+        bill.setStatus(0);
+        bill.setPaidAmount(BigDecimal.ZERO);
+        bill.setTotalAmount(BigDecimal.valueOf(100));
+        when(mapper.selectOne(any())).thenReturn(bill);
+        when(mapper.update(isNull(), any())).thenReturn(1);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        service.settleBill("B-order", BigDecimal.TEN);
+
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Bill>> captor =
+                org.mockito.ArgumentCaptor.forClass((Class) com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper.class);
+        verify(mapper).update(isNull(), captor.capture());
+        // MP 3.5.7 UpdateWrapper.getSqlSet() 返回逗号拼接单串（javap 实证）——setSql 顺序=串内出现序
+        String sqlSet = captor.getValue().getSqlSet();
+        int statusIdx = sqlSet.indexOf("status = CASE");
+        int paidIdx = sqlSet.indexOf("paid_amount =");
+        assertTrue(statusIdx >= 0 && paidIdx >= 0, "两片段均在");
+        assertTrue(statusIdx < paidIdx, "status CASE 必须先于 paid_amount（求值序修正，串内出现序=SET 求值序）");
+        assertTrue(sqlSet.contains("IFNULL(paid_amount, 0)"), "CASE 判据自持旧值列引用");
+    }
+
+    @Test
+    void rollbackStatusDowngradesPartialAndZero() {
+        // P5 降级规则断言：三态 CASE（缴清→1 / 有余额→2 / 归零→0）+ paid 前置 GREATEST 钳零在后
+        Bill bill = bill();
+        bill.setBillNo("B-down");
+        bill.setPaidAmount(BigDecimal.valueOf(100));
+        when(mapper.update(isNull(), any())).thenReturn(1);
+        when(mapper.selectOne(any())).thenReturn(bill);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        service.rollbackBill("B-down", BigDecimal.valueOf(30));
+
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Bill>> captor =
+                org.mockito.ArgumentCaptor.forClass((Class) com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper.class);
+        verify(mapper).update(isNull(), captor.capture());
+        String sqlSet = captor.getValue().getSqlSet();
+        int statusIdx = sqlSet.indexOf("status = CASE");
+        int paidIdx = sqlSet.indexOf("paid_amount = GREATEST");
+        assertTrue(statusIdx >= 0 && paidIdx >= 0, "两片段均在");
+        assertTrue(statusIdx < paidIdx, "降级 CASE 必须先于 paid（读旧值）");
+        assertTrue(sqlSet.contains("THEN 1") && sqlSet.contains("THEN 2") && sqlSet.contains("ELSE 0"),
+                "降级三分支：缴清→1/有余额→2/归零→0");
     }
 
     // ==================== 阶梯计费（D-B6 新增：旧仓零单测的红线级函数 R-B5） ====================
