@@ -1055,3 +1055,36 @@ TaskStop 杀 java → **java_left=0、8080 FREE**；boot.out/boot.err/smoke 临�
 ### Gate 结论
 
 **verify 302 全绿（289→302 递增，13 模块对齐，含 asset 盘点修正备案）+ build 零错 + 启动干净（boot.err 0B/Flyway 恰 15 行/装配回环 1 次修复实证）+ 冒烟 5 项实证达成（十段矩阵/四段有数据且键面逐字对齐/空数据零异常/operator 403/种子链闭合 205→86.5）+ 回收干净（java_left=0/零留库行）——D-A2 第二波 Gate 验收 PASS，360 抽屉全量交付（customer+八数据段），D-A2 任务收官。**
+
+---
+
+## Phase ⑤ Gate（旧源语义瑕疵修正批 · 2026-10-23）
+
+### 红线核验
+
+- R-P5-1 V1~V15 零改动零新迁移：Flyway 启动验证恰 15 行（V1~V15 冻结，本轮无迁移触碰）。
+- R-P5-2 端点契约不变：settle/rollback 入参出参零变化（响应仍 Result<Bill>），仅状态终值语义修正。
+- R-P5-3 旧仓两目录零触碰（旧源 BillingServiceImpl 只读对照）。
+- R-P5-4 verify **304 全绿**（33+15+20+3+7+35+28+32+**23**+**40**+45+13+4，13 模块对齐；billing 20→23/Payment 39→40）。
+- R-P5-5 前端零改动（statusText 既有映射已覆盖 0/1/2，build 不涉及）；R-P5-6 定点 add；R-P5-7 中文保真；R-P5-8 凭据零打印；R-P5-9 outbox 既有测零破坏（payment 40 含 outbox 全量回归）。
+
+### 冒烟实测（boot.err 0B，login 200，Flyway 15 行）
+
+1. **settle 求值序修正实证**：临时单 P5SEM001（total=28/paid=0/status=0）→ settle 20 → **paid=20.0/status=0**（修正前旧序此时已错误置 1——Phase ③ 冒烟实录瑕疵，本轮 DB+API 双证收口）。
+2. **缴清置 1**：续 settle 8 → paid=28.0/**status=1**。
+3. **回滚归零降级**：rollback 28 → paid=0.0/**status=0**（旧序保持 1 的瑕疵收口）。
+4. **回滚部分降级**：settle 20 后 rollback 10 → paid=10.0/**status=2**（降级规则「有余额→2 逾期」实证；催缴 status in(0,2) 口径衔接）。
+5. **operator 权限面**：operator settle → HTTP 403（不松动）。
+6. 临时单 DELETE 清理（p5_left=0）；回收 java_left=0/8080 FREE；boot 临时件清理。
+
+### 备案
+
+1. **范围修正**：Phase ③ 备案「DOI 第二路径/rows==0 无专项单测」经甄别——DOI 两分支 Phase ③ T2 已补齐（MeterReadServiceImplTest C9），billing settle rows==0 与 iccard recharge rows==0 两处本轮补齐，DOI 从 spec 范围剔除。
+2. **getSqlSet 返回形态**：MP 3.5.7 UpdateWrapper.getSqlSet() 为逗号拼接单串（javap 实证），setSql 顺序=串内出现序——captor 断言以 indexOf 序判据落地（plan 预案「不可行则降级」命中，非 List 形态）。
+3. **降级语义口径**：回滚后「有余额→2」中 2 作「欠费中」解（与 0 未缴/1 已缴正交的欠费态，催缴统计天然覆盖）；不新增枚举值，Bill 常量语义注释不动。
+4. **容器停机恢复**：冒烟前 deploy-mysql-1/redis-1 处于 Exited(255)（宿主 14h 前停机），docker start 拉起后 healthy，非本轮产物。
+5. **tag 决策：不打 v0.4.0**——本批纯语义修正+测试补齐，按 plan 预案留待功能批一并 tag。
+
+### Gate 结论
+
+**verify 304 全绿（302→304，13 模块对齐）+ 启动干净（boot.err 0B/Flyway 恰 15 行）+ 冒烟 5 项实证达成（settle 20/28→status=0 修正点 API+DB 双证/缴清置 1/回滚归零→0/部分回滚→2 降级/operator 403）+ 回收干净（临时单清零/java_left=0）——Phase ⑤ Gate 验收 PASS，旧源语义瑕疵修正批交付达成（Phase ③ 债务台账两项收口+两测缺口补齐），Phase ⑤ 收官。**

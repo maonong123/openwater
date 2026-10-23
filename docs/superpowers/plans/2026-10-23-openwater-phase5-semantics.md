@@ -35,22 +35,22 @@
 - Modify: `openwater-server/modules/module-billing/src/main/java/org/openwater/billing/service/impl/BillingServiceImpl.java`（L136~142 settle 重排；L163~169 rollback 重写+备案注释更新）
 - Test: `openwater-server/modules/module-billing/src/test/java/org/openwater/billing/service/impl/BillingServiceImplTest.java`
 
-- [ ] **Step 1: settle 重排**——status CASE 前置、paid_amount 后置（spec §2.1 SQL 逐字）；注释更新：求值序修正备案（P5，DB 实证）替代原「避免把逾期单错误降级」句。
-- [ ] **Step 2: rollback 重写**——降级 CASE 三分支（spec §2.2 SQL 逐字）；L164 备案注释改「Phase ⑤ 修正：回滚降级（有余额→2 逾期，归零→0 未缴）」。
-- [ ] **Step 3: billing 测×3**——①`settleBillThrowsWhenRowsZero`（update→0，BILLING_FAILED+消息含「状态已变化」，verify 无二次 selectOne）②`settleStatusCaseReadsOldPaid`（ArgumentCaptor<UpdateWrapper> 断言 getSqlSet 首片段为 status=、次片段为 paid_amount=，且 CASE 含 IFNULL(paid_amount,0)+参数 而非含 paid_amount 赋值后的新值引用）③`rollbackStatusDowngradesPartialAndZero`（同式断言三态 CASE 片段存在：THEN 1 / THEN 2 / ELSE 0）。captor 断言以实码 API 取证后落笔，不可行则降级为 setSql 串包含断言（备案）。
-- [ ] **Step 4: 验证+commit**——billing 模块 test 全绿（20→23）；定点 add 两路径；`fix(billing): T2 settle 求值序修正+回滚降级规则（旧源语义瑕疵批，P5-T2）`。
+- [x] **Step 1: settle 重排**——status CASE 前置、paid_amount 后置（spec §2.1 SQL 逐字）；注释更新：求值序修正备案（P5，DB 实证）替代原「避免把逾期单错误降级」句。
+- [x] **Step 2: rollback 重写**——降级 CASE 三分支（spec §2.2 SQL 逐字）；L164 备案注释改「Phase ⑤ 修正：回滚降级（有余额→2 逾期，归零→0 未缴）」。
+- [x] **Step 3: billing 测×3**——①`settleBillThrowsWhenRowsZero`（update→0，BILLING_FAILED+消息含「状态已变化」，verify 无二次 selectOne）②`settleStatusCaseReadsOldPaid`（ArgumentCaptor<UpdateWrapper> 断言 getSqlSet 首片段为 status=、次片段为 paid_amount=，且 CASE 含 IFNULL(paid_amount,0)+参数 而非含 paid_amount 赋值后的新值引用）③`rollbackStatusDowngradesPartialAndZero`（同式断言三态 CASE 片段存在：THEN 1 / THEN 2 / ELSE 0）。captor 断言以实码 API 取证后落笔，不可行则降级为 setSql 串包含断言（备案）。
+- [x] **Step 4: 验证+commit**——billing 模块 test 全绿（20→23）；定点 add 两路径；`fix(billing): T2 settle 求值序修正+回滚降级规则（旧源语义瑕疵批，P5-T2）`。
 
 ### Task 3: iccard recharge rows==0 测×1
 
 **Files:**
 - Test: `openwater-server/modules/module-payment/src/test/java/org/openwater/payment/service/impl/IcCardServiceImplTest.java`
 
-- [ ] **Step 1: 补测**——`rechargeRowsZeroThrows`（selectOne 返可交易卡、update→0 → IC_CARD_FAILED「卡片不存在：CARD-1」，verify(transMapper, never()).insert）；对齐 consumeRejectsInsufficientBalance 式样。
-- [ ] **Step 2: 验证+commit**——payment 模块 test 全绿（39→40）；定点 add 一路径；`test(payment): T3 iccard recharge rows==0 缺口补齐（P5-T3）`。
+- [x] **Step 1: 补测**——`rechargeRowsZeroThrows`（selectOne 返可交易卡、update→0 → IC_CARD_FAILED「卡片不存在：CARD-1」，verify(transMapper, never()).insert）；对齐 consumeRejectsInsufficientBalance 式样。
+- [x] **Step 2: 验证+commit**——payment 模块 test 全绿（39→40）；定点 add 一路径；`test(payment): T3 iccard recharge rows==0 缺口补齐（P5-T3）`。
 
 ### Task 4: Gate（verify 全量+DB 级语义回归冒烟+PROGRESS）
 
-- [ ] **Step 1: verify 全量**——13 模块逐一 test，304± 全绿（billing 23/payment 40/其余不动）。
-- [ ] **Step 2: 打包+启动**——package -DskipTests；确认容器 Up（Exited 先例→docker start）；启 jar（boot.err 0B/Flyway 恰 15 行/login 200）。
-- [ ] **Step 3: DB 级语义回归（冒烟核心）**——演示库造临时单（INSERT t_bill 显式 id 990002 段避撞）：①settle 20（total 28）→ **status 必须 0**（修正点实证）；②settle 8 → status=1；③rollback 28 → status=0/paid=0；④逾期单（status=2）rollback 部分款 → status=2→保持 2（CASE ELSE 分支保原态路径核验：仍有余额→2）；⑤清理临时行。**注意**：settle/rollback 走 API（admin token），响应+DB 双证。
-- [ ] **Step 4: 收口**——operator 403 抽查一项；回收 java_left=0/8080 FREE；临时行清零复核；PROGRESS 尾部追加「Phase ⑤ Gate」段（四小节体例）；plan 全勾；`docs(phase5): T4 Gate 验收（语义修正批，P5-T4）`；tag v0.4.0 现场定（本批纯修正倾向不打，留功能批）；定点 add+推送 origin master。
+- [x] **Step 1: verify 全量**——13 模块逐一 test，304± 全绿（billing 23/payment 40/其余不动）。
+- [x] **Step 2: 打包+启动**——package -DskipTests；确认容器 Up（Exited 先例→docker start）；启 jar（boot.err 0B/Flyway 恰 15 行/login 200）。
+- [x] **Step 3: DB 级语义回归（冒烟核心）**——演示库造临时单（INSERT t_bill 显式 id 990002 段避撞）：①settle 20（total 28）→ **status 必须 0**（修正点实证）；②settle 8 → status=1；③rollback 28 → status=0/paid=0；④逾期单（status=2）rollback 部分款 → status=2→保持 2（CASE ELSE 分支保原态路径核验：仍有余额→2）；⑤清理临时行。**注意**：settle/rollback 走 API（admin token），响应+DB 双证。
+- [x] **Step 4: 收口**——operator 403 抽查一项；回收 java_left=0/8080 FREE；临时行清零复核；PROGRESS 尾部追加「Phase ⑤ Gate」段（四小节体例）；plan 全勾；`docs(phase5): T4 Gate 验收（语义修正批，P5-T4）`；tag v0.4.0 现场定（本批纯修正倾向不打，留功能批）；定点 add+推送 origin master。
