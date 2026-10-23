@@ -149,7 +149,10 @@ public class UrgeController {
 
     private LambdaQueryWrapper<Bill> buildWrapper(LocalDateTime deadline, String keyword, String companyCode) {
         LambdaQueryWrapper<Bill> w = new LambdaQueryWrapper<>();
-        w.eq(Bill::getStatus, 0)
+        // P5-R 收口（审查 I-1）：in(0,2)——0 未缴 + 2 逾期（含 Phase ⑤ 回滚降级产生的「欠费中」态），
+        // 与报警扫描 collectBillOverdue（AlarmServiceImpl in(0,2)）口径对齐；此前 eq(status,0)
+        // 会漏掉降级 2 的部分缴款欠费单（审查回归路径：settle 40→退 30→status=2 掉出催缴页）
+        w.in(Bill::getStatus, 0, 2)
                 .lt(Bill::getGenerateTime, deadline)
                 .eq(Bill::getDeleted, 0)
                 .eq(org.springframework.util.StringUtils.hasText(companyCode), Bill::getCompanyCode, companyCode)
@@ -170,7 +173,7 @@ public class UrgeController {
                 .select("COUNT(*) AS cnt",
                         "IFNULL(SUM(" + u + "), 0) AS unpaid",
                         "IFNULL(SUM(" + fee + "), 0) AS late_fee")
-                .eq("status", 0)
+                .in("status", 0, 2) // P5-R（审查 I-1）：与 buildWrapper/报警扫描口径对齐（含降级 2 的欠费单）
                 .lt("generate_time", deadline)
                 .eq("deleted", 0)
                 .eq(StringUtils.hasText(companyCode), "company_code", companyCode)

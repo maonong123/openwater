@@ -37,6 +37,14 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class CustomerCrossDomainReaderImplTest {
 
+    /** M-1 补强：getSqlSegment() 触发 lambda 列解析，需 IcCardTrans 的 TableInfo 列缓存（全仓先例）。 */
+    @org.junit.jupiter.api.BeforeAll
+    static void initTableInfo() {
+        com.baomidou.mybatisplus.core.metadata.TableInfoHelper.initTableInfo(
+                new org.apache.ibatis.builder.MapperBuilderAssistant(
+                        new com.baomidou.mybatisplus.core.MybatisConfiguration(), ""), IcCardTrans.class);
+    }
+
     @Mock
     private BillMapper billMapper;
     @Mock
@@ -93,7 +101,20 @@ class CustomerCrossDomainReaderImplTest {
 
         assertEquals(10, ((List<?>) sections.get("icCards")).size());
         assertEquals(0, ((List<?>) sections.get("icTrans")).size());
-        verify(icCardTransMapper).selectList(any());
+        // M-1 补强（审查复盘）：捕获 in 子句参数对，断言 12 个卡号全量入参（非仅截前 10）。
+        // MP 3.5.7 惰性求值实证：paramNameValuePairs 在 getSqlSegment() 触发后才填充（探针 PROBE_PARAMS={}→
+        // 调 getSqlSegment 后含 MPGENVAL1..12），故先取 segment 再取参数对。
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<IcCardTrans>> captor =
+                org.mockito.ArgumentCaptor.forClass((Class) com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper.class);
+        verify(icCardTransMapper).selectList(captor.capture());
+        com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<IcCardTrans> wrapper = captor.getValue();
+        assertTrue(wrapper.getSqlSegment().contains("card_no IN"), "in 子句落在 card_no 列");
+        java.util.Collection<Object> inParams = wrapper.getParamNameValuePairs().values();
+        assertEquals(12, inParams.size(), "in 子句入参须为全部 12 个卡号");
+        for (int i = 1; i <= 12; i++) {
+            assertTrue(inParams.contains("CARD-" + i), "in 子句须含全部卡号 CARD-" + i);
+        }
     }
 
     @Test
