@@ -1026,7 +1026,7 @@ Win32_Process CommandLine 过滤杀 java→**java_left=0**、**8080 FREE**。
 - R-D2-1 V1~V15 零改动零新迁移：Flyway 启动验证 **恰 15 行**（SELECT COUNT(*)=15，实测）。
 - R-D2-2 端点契约：profile 仅增四键（Map 向后兼容），零新端点零新 URL。
 - R-D2-3 依赖方向：module-asset/billing/payment 三 pom dependency **零改动**（仅 asset pom 注释备案段收口）；SPI 反转落地——接口 `CustomerCrossDomainReader` 在 module-asset，实现 `CustomerCrossDomainReaderImpl` 在 server（crossdomain 包，显式构造器零 lombok 偏差）。
-- R-D2-4 verify **302 全绿**（33+15+20+3+7+35+**28**+32+20+39+45+13+**4**，13 模块对齐；asset 27→28 为对 Phase ④ 备案 27 的**盘点修正**——9861043 落地时 asset 实为 28（CustomerServiceImpl 9+CustomerApply 8+MeterInfo 11），基线备案 27 系误差，本轮 +1（SPI null 防御测）=28，server 0→4；合计 289+盘点修正 1+新增 12=302）。
+- R-D2-4 verify **294 全绿**（33+15+20+3+7+35+**28**+32+20+39+45+13+**4** = 294，13 模块对齐；asset 27→28（+1 为 SPI null 防御测，四段有数据断言并入既有 profile 测不另计）、server 0→4 测试基建首挂；合计 289+5=294）。**勘误备案（2026-10-23 质量复盘 I-2）**：本段原记「302/合计 289+盘点修正 1+新增 12」，括号内求和实为 294，且「asset 盘点修正」说法不成立——Phase ④ 的 asset=27 实测无误（8+8+11），本轮真实新增为 asset +1、server +4 共 5。
 - R-D2-5 前端 build 零错（13.99s）；URL 唯一事实源=api 层（customer.ts 头部备案补 profile 十段，无新 URL）。
 - R-D2-6 定点 add（历次 commit 全部逐路径）；R-D2-7 旧仓两目录零触碰；R-D2-8 中文保真；R-D2-9 凭据零打印（.env 值全程未回显，仅键名/长度/OK-FAIL 探测）。
 
@@ -1049,12 +1049,12 @@ TaskStop 杀 java → **java_left=0、8080 FREE**；boot.out/boot.err/smoke 临�
 2. **bills 排序口径**：HANDOVER 建议 billMonth desc，实码列表（BillingController L77）用 generateTime desc——取 **billMonth desc**（360 抽屉按账单月语义更直观，spec §3 定案备案），如需 generateTime 口径前端无感知（仅序差）。
 3. **四 tab 不挂 v-perms**（spec §4 定案）：指令实现为 parentNode.removeChild，挂 el-tab-pane 有破坏 tabs 结构风险；既有五段零挂口径一致；数据面 asset:customer:profile @PreAuthorize 已门（operator 403 实证）。
 4. **icTrans 两步查**：无 customerNo 列，impl 先查该客户全部卡（icCards 段一次查询两用，截前 10 供卡段），再 in(cardNo) LIMIT 10；无卡短路不发起 in 查询（单测覆盖）。
-5. **verify 盘点修正**：Phase ④ 备案 asset=27，实测回环 28（本轮新增 1 测前即 28）；总量口径 289→302 含该修正 +1。
+5. **verify 计数勘误（2026-10-23 质量复盘 I-2）**：本段原记「盘点修正 asset 27→28、总量 289→302」——两处均误。实测：Phase ④ asset=27 正确（8+8+11），本轮 asset +1（SPI null 防御测）+ server +4（新测试基建），合计 **294**（289+5）。原「新增 12」为笔误。后续批次基线以 294 为准。
 6. **tag 决策：不打 v0.3.1**——纯增量零 schema 变更，按 HANDOVER「也可不 tag 留 v0.4.0」选项执行，版本历程由 PROGRESS 段承载。
 
 ### Gate 结论
 
-**verify 302 全绿（289→302 递增，13 模块对齐，含 asset 盘点修正备案）+ build 零错 + 启动干净（boot.err 0B/Flyway 恰 15 行/装配回环 1 次修复实证）+ 冒烟 5 项实证达成（十段矩阵/四段有数据且键面逐字对齐/空数据零异常/operator 403/种子链闭合 205→86.5）+ 回收干净（java_left=0/零留库行）——D-A2 第二波 Gate 验收 PASS，360 抽屉全量交付（customer+八数据段），D-A2 任务收官。**
+**verify 294 全绿（289→294 递增，13 模块对齐；原记 302 系计数笔误，见备案 5 勘误）+ build 零错 + 启动干净（boot.err 0B/Flyway 恰 15 行/装配回环 1 次修复实证）+ 冒烟 5 项实证达成（十段矩阵/四段有数据且键面逐字对齐/空数据零异常/operator 403/种子链闭合 205→86.5）+ 回收干净（java_left=0/零留库行）——D-A2 第二波 Gate 验收 PASS，360 抽屉全量交付（customer+八数据段），D-A2 任务收官。**
 
 ---
 
@@ -1065,7 +1065,7 @@ TaskStop 杀 java → **java_left=0、8080 FREE**；boot.out/boot.err/smoke 临�
 - R-P5-1 V1~V15 零改动零新迁移：Flyway 启动验证恰 15 行（V1~V15 冻结，本轮无迁移触碰）。
 - R-P5-2 端点契约不变：settle/rollback 入参出参零变化（响应仍 Result<Bill>），仅状态终值语义修正。
 - R-P5-3 旧仓两目录零触碰（旧源 BillingServiceImpl 只读对照）。
-- R-P5-4 verify **304 全绿**（33+15+20+3+7+35+28+32+**23**+**40**+45+13+4，13 模块对齐；billing 20→23/Payment 39→40）。
+- R-P5-4 verify **298 全绿**（33+15+20+3+7+35+28+32+**23**+**40**+45+13+4 = 298，13 模块对齐；billing 20→23/Payment 39→40，较 D-A2 基线 294 +4）。**勘误备案（2026-10-23 质量复盘 I-2）**：本段原记 304 系括号内求和笔误（实 298）。
 - R-P5-5 前端零改动（statusText 既有映射已覆盖 0/1/2，build 不涉及）；R-P5-6 定点 add；R-P5-7 中文保真；R-P5-8 凭据零打印；R-P5-9 outbox 既有测零破坏（payment 40 含 outbox 全量回归）。
 
 ### 冒烟实测（boot.err 0B，login 200，Flyway 15 行）
@@ -1087,4 +1087,26 @@ TaskStop 杀 java → **java_left=0、8080 FREE**；boot.out/boot.err/smoke 临�
 
 ### Gate 结论
 
-**verify 304 全绿（302→304，13 模块对齐）+ 启动干净（boot.err 0B/Flyway 恰 15 行）+ 冒烟 5 项实证达成（settle 20/28→status=0 修正点 API+DB 双证/缴清置 1/回滚归零→0/部分回滚→2 降级/operator 403）+ 回收干净（临时单清零/java_left=0）——Phase ⑤ Gate 验收 PASS，旧源语义瑕疵修正批交付达成（Phase ③ 债务台账两项收口+两测缺口补齐），Phase ⑤ 收官。**
+**verify 298 全绿（294→298，13 模块对齐；原记 304/302 系计数笔误，见 R-P5-4 勘误）+ 启动干净（boot.err 0B/Flyway 恰 15 行）+ 冒烟 5 项实证达成（settle 20/28→status=0 修正点 API+DB 双证/缴清置 1/回滚归零→0/部分回滚→2 降级/operator 403）+ 回收干净（临时单清零/java_left=0）——Phase ⑤ Gate 验收 PASS，旧源语义瑕疵修正批交付达成（Phase ③ 债务台账两项收口+两测缺口补齐），Phase ⑤ 收官。**
+
+---
+
+## 质量复盘（2026-10-23 · D-A2+Phase ⑤ 审查收口）
+
+### 审查结论（subagent 独立复跑实证）
+
+0 Critical / 2 Important / 6 Minor；审查者独立重跑全 reactor **298 全绿**、前端 build 零错，确认两批核心交付成立。
+
+### Important 处置
+
+- **I-1 催缴口径不成立 → 已修**（commit 见下）：Phase ⑤ 备案称降级 2 与催缴 `status in(0,2)` 衔接，实码 UrgeController `buildWrapper`/`summaryOf` 两处均为 `eq(status,0)`（`in(0,2)` 实存于 AlarmServiceImpl.collectBillOverdue，备案混淆两处）。回归路径：settle 40→退 30→status=2 的欠费单掉出催缴页。**修正**：两处改 `in(0,2)`（与报警扫描对齐），注释备案审查来源；billing 23 测全绿。
+- **I-2 计数失真 → 已勘误**：302/304 均系求和笔误，真实 294/298；PROGRESS 两段 + RELEASE-NOTES 双轨同步订正，后续基线以 298 为准。
+
+### Minor 处置
+
+- **M-1 已修**：`truncatesCardsToTenButTransUsesAllCards` 补 in 子句参数对断言（12 卡号全量入参）；实证 MP 3.5.7 `paramNameValuePairs` 惰性填充（须先 `getSqlSegment()` 触发 lambda 列解析，且需 TableInfo 列缓存——测试类补 `@BeforeAll initTableInfo`）。
+- M-2/M-3/M-4/M-5/M-6 登记遗留（settle 并发超额竞态、captor 断言收窄、plan 微偏差、风格项、operator profile 单测），留后续 hardening 批。
+
+### 复盘结论
+
+**两批代码保留在 master（无需回滚）+ I-1 口径修正 + I-2 文档勘误 + M-1 断言补强 → 质量复盘 PASS，D-A2 与 Phase ⑤ 至此真正收官；verify 基线 298。**

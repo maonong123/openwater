@@ -7,7 +7,7 @@
 - **SPI 解耦落地**：module-asset 定义只读接口 `CustomerCrossDomainReader`（四键 LinkedHashMap 契约：bills/payments/icCards/icTrans，各 LIMIT 10，空数据=空列表不缺键，返回 null 防御）；server 新增 `crossdomain` 包实现（注入 billing/payment 四 mapper），`scanBasePackages` 补 `org.openwater.server` 根（装配面收口，启动回环 1 次修复实录）；三业务 pom dependency 面零改动（依赖方向红线守住）。
 - **四段口径**：bills=eq customerNo 按 billMonth 倒序；payments=按 createTime 倒序（PaymentController 实码同款）；icCards=按 createTime 倒序；icTrans 两步查（无 customerNo 列——先查该客户全部卡，icCards 段一次查询两用，再 in(cardNo) 按 createTime 倒序，无卡短路不发起 in 查询）。
 - **前端四 tab**：360 抽屉补「账单记录/支付记录/IC卡档案/交易流水」（词源实码 V9 4710/V11 4810/4820/流水语境，修正 HANDOVER 的 V8/V10/V14 记述）；列按实体真值、枚举文案复用 billing/payment/iccard 三页口径；四 tab 不挂 v-perms（removeChild 实现有破坏 tabs 结构风险，数据面 asset:customer:profile 已门）。
-- **测试**：verify **302 全绿**（289→302；asset 27→28 含盘点修正备案、server 0→4 测试基建首挂）；冒烟五项实证（profile 九键全在/四段有数据且键面与实体逐字对齐/空数据客户零异常/operator 403/种子链闭合 205.0→86.5）。
+- **测试**：verify **294 全绿**（289→294；asset +1 SPI null 防御测、server 0→4 测试基建首挂。**勘误 2026-10-23**：原记 302 系求和笔误）；冒烟五项实证（profile 九键全在/四段有数据且键面与实体逐字对齐/空数据客户零异常/operator 403/种子链闭合 205.0→86.5）。
 - **发布**：merge 远端 README PR !1；本双轨文档收口。
 
 ## v0.3.0（Phase ④ 收官 · tag 2026-10-22 · 36daf91）

@@ -40,7 +40,7 @@ footer{color:var(--muted);font-size:13px;margin-top:28px;text-align:center}
     <li><strong>SPI 解耦落地</strong>：module-asset 定义只读接口 <code>CustomerCrossDomainReader</code>，server 启动器 <code>crossdomain</code> 包实现回装（可注入 billing/payment mapper）；<code>scanBasePackages</code> 补 <code>org.openwater.server</code> 根；三业务 pom dependency 零改动（依赖方向红线守住）。</li>
     <li><strong>四段补齐</strong>：bills（billMonth 倒序）/payments（createTime 倒序）/icCards/icTrans 两步查（无 customerNo 列——先查全部卡一次查询两用，再 in(cardNo)，无卡短路）；各 LIMIT 10，空数据=空列表不缺键，null 防御。</li>
     <li><strong>前端四 tab</strong>：360 抽屉补「账单记录/支付记录/IC卡档案/交易流水」（词源实码 V9/V11）；列按实体真值、枚举文案复用既有三页口径；不挂 v-perms（removeChild 有破坏 tabs 风险，数据面 asset:customer:profile 已门）。</li>
-    <li><strong>测试</strong>：verify <strong>302 全绿</strong>（289→302；asset 27→28 含盘点修正、server 0→4 测试基建首挂）；冒烟五项实证（profile 九键全在/四段键面逐字对齐/空数据零异常/operator 403/种子链闭合 205.0→86.5）。</li>
+    <li><strong>测试</strong>：verify <strong>294 全绿</strong>（289→294；asset +1 SPI null 防御测、server 0→4 测试基建首挂。<strong>勘误 2026-10-23</strong>：原记 302 系求和笔误）；冒烟五项实证（profile 九键全在/四段键面逐字对齐/空数据零异常/operator 403/种子链闭合 205.0→86.5）。</li>
     <li><strong>发布</strong>：merge 远端 README PR !1；本双轨文档收口；无 tag（纯增量零 schema，tag 留 v0.4.0）。</li>
   </ul>
 </section>

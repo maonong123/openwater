@@ -38,7 +38,7 @@ SET status = CASE
 ```
 
 - 回滚后仍有余额→**置 2 逾期**（欠费状态，催缴可见）；归零→置 0 未缴。作废(3)已被前置守卫拦截不进此分支。
-- **口径备案**：2=逾期在本语义中作「欠费中」解（与 UrgeController 统计口径 status in(0,2) 天然衔接）；不新增枚举值。
+- **口径备案（2026-10-23 审查 I-1 修正）**：2=逾期在本语义中作「欠费中」解；原稿称「与 UrgeController 统计口径 status in(0,2) 天然衔接」**不成立**——实码 UrgeController `buildWrapper`/`summaryOf` 原为 `eq(status,0)`（`in(0,2)` 实存于 AlarmServiceImpl.collectBillOverdue，原稿混淆两处），降级 2 的账单会掉出催缴页。**已随复盘批将 UrgeController 两处改 `in(0,2)`**（与报警扫描口径对齐），备案自此成立。不新增枚举值。
 - GREATEST 与 CASE 判据同源同式（CASE 内不套 GREATEST——退款超额时 CASE 读负值走 ELSE 0，paid 列仍由 GREATEST 钳 0，两者不矛盾）。
 
 ### 2.3 单测残余覆盖点（Phase ③ 备案⑦收窄）
@@ -49,13 +49,13 @@ SET status = CASE
 
 ## 3. 红线
 
-R-P5-1 V1~V15 零改动零新迁移；R-P5-2 端点契约不变（settle/rollback 入参出参零变化，仅状态终值语义修正）；R-P5-3 旧仓两目录零触碰（只读对照）；R-P5-4 verify 302 递增全绿（billing 20→22±、payment 39→40±）；R-P5-5 前端零改动（status 文案函数既有映射已覆盖 0/1/2）；R-P5-6 定点 add；R-P5-7 中文保真；R-P5-8 凭据零打印；R-P5-9 outbox 既有测零破坏（refund→rollback 链路 rollbackBill 返回值形态不变）。
+R-P5-1 V1~V15 零改动零新迁移；R-P5-2 端点契约不变（settle/rollback 入参出参零变化，仅状态终值语义修正）；R-P5-3 旧仓两目录零触碰（只读对照）；R-P5-4 verify 294 递增全绿（billing 20→23、payment 39→40；勘误：原记 302 系笔误，见 PROGRESS 复盘段 I-2）；R-P5-5 前端零改动（status 文案函数既有映射已覆盖 0/1/2）；R-P5-6 定点 add；R-P5-7 中文保真；R-P5-8 凭据零打印；R-P5-9 outbox 既有测零破坏（refund→rollback 链路 rollbackBill 返回值形态不变）。
 
 ## 4. 测试与 Gate
 
 - 新增/改造测试 4±：billing 3（settle rows==0/settle CASE 语义经 captor 断言 SQL 片段序/rollback 降级 CASE 三分支 captor）+ payment 1（recharge rows==0）。
 - **DB 级语义回归（冒烟）**：演示库造单走 settle 20/28（部分核销→status 必须 0）→ settle 8（缴清→1）→ rollback 28（归零→0）三分支实测；逾期单回滚降级对照。冒烟行即用即清。
-- Gate：verify 全绿（304±）+ build 不涉及前端（零改动跳过，备案）+ jar 启动 Flyway 恰 15 行 + 冒烟 DB 级三分支 + operator 403 抽查 + 回收 + PROGRESS Phase ⑤ 段 + plan 全勾；**tag v0.4.0**（本批为语义修正+测试补齐，若后续叠加功能批则顺延，Gate 现场定）。
+- Gate：verify 全绿（298±；勘误：原记 304 系求和笔误）+ build 不涉及前端（零改动跳过，备案）+ jar 启动 Flyway 恰 15 行 + 冒烟 DB 级三分支 + operator 403 抽查 + 回收 + PROGRESS Phase ⑤ 段 + plan 全勾；**tag v0.4.0**（本批为语义修正+测试补齐，若后续叠加功能批则顺延，Gate 现场定）。
 
 ## 5. plan 编排预估
 
