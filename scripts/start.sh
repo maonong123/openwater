@@ -32,6 +32,27 @@ else
   printf 'Using existing configuration: %s\n' "$env_file"
 fi
 
+read_env_value() {
+  local key="$1"
+  sed -n -E "s/^${key}=([^#]*)$/\\1/p" "$env_file" | tail -n 1 | tr -d '\r'
+}
+validate_env() {
+  local key value
+  for key in MYSQL_USER MYSQL_PASSWORD MYSQL_ROOT_PASSWORD WATER_JWT_SECRET; do
+    value="$(read_env_value "$key")"
+    [[ -n "$value" ]] || { printf 'Invalid configuration: %s must be non-empty.\n' "$key" >&2; return 1; }
+  done
+  value="$(read_env_value WATER_JWT_SECRET)"
+  [[ ${#value} -ge 32 ]] || { printf 'Invalid configuration: WATER_JWT_SECRET must contain at least 32 characters.\n' >&2; return 1; }
+  value="$(read_env_value WEB_PORT)"
+  [[ -z "$value" || "$value" =~ ^[0-9]+$ ]] || { printf 'Invalid configuration: WEB_PORT must be an integer from 1 to 65535.\n' >&2; return 1; }
+  if [[ -n "$value" && ( "$value" -lt 1 || "$value" -gt 65535 ) ]]; then
+    printf 'Invalid configuration: WEB_PORT must be an integer from 1 to 65535.\n' >&2
+    return 1
+  fi
+}
+validate_env
+
 if $init_only; then exit 0; fi
 command -v docker >/dev/null || { printf '%s\n' 'Docker with Compose v2 or newer is required.' >&2; exit 1; }
 docker compose version >/dev/null

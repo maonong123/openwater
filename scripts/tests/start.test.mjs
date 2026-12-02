@@ -15,6 +15,20 @@ const shells = [
 
 for (const shell of shells) {
   const available = !spawnSync(shell.command, ['--version']).error
+
+  test(`${shell.name}: reject invalid existing configuration before startup`, { skip: !available }, () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'openwater-start-invalid-'))
+    const envFile = path.join(dir, '.env')
+    try {
+      writeFileSync(envFile, 'MYSQL_USER=openwater_app\nMYSQL_PASSWORD=short\nMYSQL_ROOT_PASSWORD=root\nWATER_JWT_SECRET=short\nWEB_PORT=70000\nWEB_BIND_ADDRESS=127.0.0.1\n')
+      const result = spawnSync(shell.command, [...shell.args, envFile], { cwd: root, encoding: 'utf8' })
+      assert.notEqual(result.status, 0)
+      assert.match(`${result.stdout}${result.stderr}`, /MYSQL_PASSWORD|WATER_JWT_SECRET|WEB_PORT/)
+      assert.doesNotMatch(`${result.stdout}${result.stderr}`, /short|root/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
   test(`${shell.name}: initialize secrets once without exposing or overwriting them`, { skip: !available }, () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'openwater-start-'))
     const envFile = path.join(dir, '.env')
