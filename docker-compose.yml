@@ -34,6 +34,13 @@ services:
     build:
       context: ./openwater-server
     restart: unless-stopped
+    cpus: ${BACKEND_CPUS:-2.0}
+    mem_limit: ${BACKEND_MEMORY:-2g}
+    logging:
+      driver: json-file
+      options:
+        max-size: ${CONTAINER_LOG_MAX_SIZE:-10m}
+        max-file: ${CONTAINER_LOG_MAX_FILES:-3}
     environment:
       MYSQL_HOST: mysql
       MYSQL_DB: openwater
@@ -59,11 +66,19 @@ services:
     build:
       context: ./openwater-web
     restart: unless-stopped
+    cpus: ${FRONTEND_CPUS:-1.0}
+    mem_limit: ${FRONTEND_MEMORY:-512m}
+    logging:
+      driver: json-file
+      options:
+        max-size: ${CONTAINER_LOG_MAX_SIZE:-10m}
+        max-file: ${CONTAINER_LOG_MAX_FILES:-3}
     ports:
       - "${WEB_BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-8088}:80"
     depends_on:
       backend:
         condition: service_healthy
+        restart: true
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/actuator/health"]
       interval: 10s
