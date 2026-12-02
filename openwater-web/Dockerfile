@@ -1,7 +1,8 @@
+# syntax=docker/dockerfile:1.7
 FROM node:24-alpine AS build
 WORKDIR /build
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,id=openwater-npm,target=/root/.npm npm ci --prefer-offline
 COPY . .
 RUN npm run build
 
