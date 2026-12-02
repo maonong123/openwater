@@ -32,3 +32,9 @@ dist/
 .DS_Store
 Thumbs.db
 nul
+
+# ===== OpenWater local configuration and release output =====
+.env
+.env.*
+!.env.example
+/artifacts/

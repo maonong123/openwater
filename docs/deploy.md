@@ -1,203 +1,225 @@
-# 部署指南（OpenWater）
+# 部署指南
 
-面向单机/小规模部署的开源交付形态：一个 Spring Boot 单体（8080）+ MySQL 8 + Redis 7 + 静态前端。
+本文以仓库根目录的 Docker Compose 为默认部署入口。OpenWater 当前是面向单供水单位的演示与二次开发基线：一个 Spring Boot 模块化单体、一个 Nginx 前端、MySQL 8 和 Redis 7。
 
-## 环境要求
+> **数据边界**：首次启动会执行 Flyway V1–V15，其中 V14 自动导入演示业务数据，V2 包含默认账号。当前没有独立的纯生产初始化模式；请勿把本流程当作已完成生产验收的安装过程。真实支付、读卡硬件与短信通道尚未接入，详见[README](../README.md#能力边界)与[路线图](../ROADMAP.md)。
 
-| 组件 | 版本 | 说明 |
-|---|---|---|
-| JDK | 17+ | 后端编译与运行（Temurin 均可） |
-| MySQL | 8.0 | 建库 `openwater`；Flyway 自动执行 V1~V15 |
-| Redis | 7.x | 驾驶舱短缓存（120s）与登录态辅助；不可用时缓存自动降级直查 |
-| Node.js | 20+ | 仅前端构建需要 |
-| Maven | 3.8+ | 后端打包 |
+## 1. 环境要求
 
-## 一键起链路（速查）
+| 场景 | 要求 |
+|---|---|
+| 容器演示部署 | Docker Engine 或 Docker Desktop 已启动；Docker Compose v2 支持 `up --wait` |
+| 启动脚本 | Windows PowerShell，或 Linux/macOS/Git Bash 的 Bash；Bash 首次生成配置需 `openssl` |
+| 冒烟与源码打包 | Node.js 22+；脚本无需额外 npm 依赖 |
+| 宿主机开发 | Java 17、Maven 3.8+、Node.js 22+；见[开发指南](dev.md) |
 
-从零到可用后端的最短路径（compose → .env → jar → HTTP 探针；每步细节见下文对应小节）：
+先检查 `docker version` 与 `docker compose version`。首次启动需联网下载镜像和构建依赖。所有未特别注明的命令均从仓库根目录执行。
 
-```bash
-# ① 起 MySQL 8（宿主 3306）+ Redis 7（compose 编排与 .env 四键占位表见「一、启动基础设施」）
-cd openwater-server/deploy && docker compose up -d && cd ../..
-```
+## 2. 首次启动
+
+Windows PowerShell：
 
 ```powershell
-# ② 打包并启动后端（环境变量占位注入；四键与默认值明细见「三、后端打包与启动」）
-cd openwater-server
-mvn -pl server -am package -DskipTests
-$env:MYSQL_HOST='127.0.0.1'; $env:MYSQL_DB='openwater'
-$env:MYSQL_USER='<deploy/.env 的 MYSQL_USER>'; $env:MYSQL_PASSWORD='<同上，不回显>'
-$env:REDIS_PORT='<deploy/.env 的 REDIS_PORT>'; $env:WATER_JWT_SECRET='<openssl rand -hex 32 现场生成>'   # ≥32 字符，空值拒启动
-java -jar server/target/openwater-server-0.1.0-SNAPSHOT.jar
+./scripts/start.ps1
 ```
+
+Bash：
 
 ```bash
-# ③ HTTP 探针验证（启动完成判定，替代日志轮询；admin/admin123 为默认种子账号，见「六、账号与首次登录」）
-curl.exe -s -X POST http://127.0.0.1:8080/api/system/auth/login -H "Content-Type: application/json" -d '{"username":"admin","password":"admin123"}'
+bash scripts/start.sh
 ```
 
-返回信封 `code=200` 且 `data.accessToken` 非空即启动完成；完整探针口径（LISTEN 属主核验 / boot.err / Flyway history）见「启动验证（HTTP 探针口径）」。
+启动脚本会：
 
-## 一、启动基础设施（docker compose）
+1. 在根目录没有 `.env` 时，按 `.env.example` 生成本地配置，并生成随机数据库密码和 JWT 签名密钥。
+2. 保留已有 `.env`；重跑脚本不会覆盖已有配置，也不会替换现有数据库密码。
+3. 执行 `docker compose up --build -d --wait`，等待 Compose 健康检查。
 
-编排文件：`openwater-server/deploy/docker-compose.yml`（MySQL 8.0 绑定 `127.0.0.1:3306`；Redis 7 绑定 `127.0.0.1:${REDIS_PORT:-6379}:6379`）。
+`.env.example` 是配置模板，`.env` 才是本地实际配置。不要将 `.env`、数据库导出或带令牌的调试日志提交到仓库、上传工单或截图外发。不要对 `.env` 执行 `source` 或点加载，把它作为配置文件而非脚本。
 
-```bash
-cd openwater-server/deploy
-docker compose up -d
-```
+### 先配置后启动
 
-### deploy/.env 四键说明（本文件不入库，凭据一律占位）
-
-| 键 | 用途 | 示例（占位，禁真实值） |
-|---|---|---|
-| `MYSQL_USER` | 业务账号（compose 注入 MySQL 初始化） | `water_app` |
-| `MYSQL_PASSWORD` | 业务账号密码 | `<随机 32 hex，现场生成>` |
-| `MYSQL_ROOT_PASSWORD` | MySQL root 密码（仅容器健康检查用） | `<随机 32 hex，现场生成>` |
-| `REDIS_PORT` | Redis 宿主机端口（6379 被占时改绑） | `6379`（本机冲突环境示例：`16379`） |
-
-> 凭据生成建议：`openssl rand -hex 32`；`.env` 已被 `openwater-server/.gitignore` 覆盖，严禁提交或截图外发。
-
-## 二、建库与账号授权
-
-容器首启已由 MySQL 镜像按 `MYSQL_DATABASE=openwater` 建库。若使用外部实例，请手工建库并授权 `MYSQL_USER`：
-
-```sql
-CREATE DATABASE IF NOT EXISTS openwater DEFAULT CHARSET utf8mb4;
-```
-
-## 三、后端打包与启动
-
-```bash
-cd openwater-server
-mvn -pl server -am package -DskipTests
-java -jar server/target/openwater-server-0.1.0-SNAPSHOT.jar
-```
-
-### 启动环境变量注入表
-
-| 环境变量 | 必填 | 默认 | 说明 |
-|---|---|---|---|
-| `MYSQL_HOST` | 是 | — | MySQL 地址（如 `127.0.0.1`） |
-| `MYSQL_PORT` | 否 | `3306` | MySQL 端口 |
-| `MYSQL_DB` | 否 | `openwater` | 库名 |
-| `MYSQL_USER` | 是 | — | 业务账号（与 deploy/.env 一致） |
-| `MYSQL_PASSWORD` | 是 | — | 业务账号密码 |
-| `REDIS_HOST` | 否 | `localhost` | Redis 地址 |
-| `REDIS_PORT` | 否 | `6379` | Redis 端口（本地冲突环境与 deploy/.env 对齐，如 `16379`） |
-| `REDIS_PASSWORD` | 否 | 空 | Redis 密码（无认证留空） |
-| `WATER_JWT_SECRET` | 是 | — | JWT 签名密钥，**必须 ≥32 字符**；现场随机生成（如 64 位 hex），严禁入库/入日志 |
-| `OPENWATER_MODULES_OPS_ENABLED` | 否 | `true` | 运营域（报警/工单/巡检/公告）开关 |
-| `OPENWATER_MODULES_REPORT_ENABLED` | 否 | `true` | 报表域（月报/驾驶舱）开关 |
-| `SPRINGDOC_ENABLED` / `KNIFE4J_ENABLE` | 否 | `false` | API 文档暴露开关（默认全关） |
-
-pwsh 注入示例（值现场生成，勿提交）：
+仅生成 `.env`：
 
 ```powershell
-$env:MYSQL_HOST='127.0.0.1'; $env:MYSQL_DB='openwater'
-$env:MYSQL_USER='<deploy/.env 的 MYSQL_USER>'; $env:MYSQL_PASSWORD='<同上，不回显>'
-$env:REDIS_PORT='<deploy/.env 的 REDIS_PORT>'
-$env:WATER_JWT_SECRET='<openssl rand -hex 32 现场生成>'
-java -jar server/target/openwater-server-0.1.0-SNAPSHOT.jar
+./scripts/start.ps1 -InitOnly
 ```
 
-### 启动验证（HTTP 探针口径）
+```bash
+bash scripts/start.sh --init-only
+```
 
-> 「Tomcat started」日志行受 stdout 4KB 全缓冲影响不可靠（Step5/6 Gate 实测），**启动成功判定一律以下列 HTTP 探针为准，不做日志轮询**。
+编辑根 `.env` 中的 `WEB_PORT` 可更改宿主机前端端口，默认 `8088`。随后运行启动脚本。已有部署修改端口后，可执行 `docker compose up -d --wait` 重新创建受影响容器。
 
-| # | 探针 | 通过标准 |
+其余配置项请以 `.env.example` 与 `docker-compose.yml` 为准。**已有 MySQL 数据卷的初始化账号密码不会因为修改环境变量而自动更新**；更改数据库凭据需安排停机，先备份，在数据库中更新账号，再同步应用配置，不能靠重新生成 `.env` 完成轮换。JWT 密钥变更会使已签发令牌失效。
+
+### 默认拓扑
+
+| 服务名 | 用途 | 宿主机访问 |
 |---|---|---|
-| 1 | `POST /api/system/auth/login`（admin 凭据占位符，默认账号见「六、账号与首次登录」） | HTTP 200 且信封 `code=200`、`data.accessToken` 非空 |
-| 2 | `Get-NetTCPConnection -LocalPort 8080 -State Listen` | 存在 LISTEN 行，且 `OwningProcess` 属主为 java 进程（`Get-Process -Id <OwningProcess>` 核验） |
-| 3 | `boot.err`（启动命令带 stderr 重定向：`java -jar ... 2> boot.err`） | 启动完成后 0 字节；非零内容=启动异常信号，按「常见问题」处置 |
-| 4 | Flyway history（「四、Flyway 说明」排查命令） | 全部行 `success=1`（全新库恰 15 行，V15 首次 apply） |
+| `mysql` | MySQL 8，持久化业务数据 | 根 Compose 不发布数据库端口 |
+| `redis` | Redis 7 | 根 Compose 不发布 Redis 端口 |
+| `backend` | Spring Boot，容器内端口 `8080` | 根 Compose 不发布后端端口 |
+| `frontend` | Nginx 静态前端与反向代理 | `127.0.0.1:${WEB_PORT:-8088}` |
 
-pwsh 探针示例（凭据现场输入，勿入库/勿回显）：
+默认 Compose 项目名为 `openwater`。应用请求通过前端同域 `/api` 转发到 `backend:8080`，保留 `/api` 前缀；`/actuator/health` 也经前端访问。不要把容器服务名 `backend` 写入浏览器访问地址。
+
+如需远程访问，应由部署方另行配置受控入口、HTTPS、访问控制与备份，先修改所有演示密码并评估演示数据处理方案；不要直接把当前演示绑定改为公网暴露。
+
+## 3. 访问与验证
+
+```bash
+docker compose ps
+```
+
+默认页面为 <http://127.0.0.1:8088>。健康检查地址为 <http://127.0.0.1:8088/actuator/health>，应返回 `status: UP`。端口已修改时同步调整以下命令。
+
+PowerShell：
 
 ```powershell
-# 探针 1：登录（默认 admin 凭据见「六、账号与首次登录」）
-$r = Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8080/api/system/auth/login' -ContentType 'application/json' -Body '{"username":"<admin 账号>","password":"<admin 密码>"}'
-$r.code                                   # 期望 200
-[string]::IsNullOrEmpty($r.data.accessToken)   # 期望 False
-
-# 探针 2：8080 LISTEN 属主核验
-Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object LocalAddress, LocalPort, OwningProcess
-
-# 探针 3：boot.err 0 字节
-(Get-Item boot.err).Length                # 期望 0
+Invoke-RestMethod -Uri 'http://127.0.0.1:8088/actuator/health'
 ```
 
-curl.exe 等效探针（admin/admin123 为默认种子账号，见「六、账号与首次登录」；期望信封 `code=200` 且 `data.accessToken` 非空）：
+Bash：
 
 ```bash
-curl.exe -s -X POST http://127.0.0.1:8080/api/system/auth/login -H "Content-Type: application/json" -d '{"username":"admin","password":"admin123"}'
+curl --fail --silent --show-error http://127.0.0.1:8088/actuator/health
 ```
 
-## 四、Flyway 说明
+### 首次登录
 
-- 应用启动自动执行 `db/migration/V1~V15`：系统域建库与种子 → 业务六域 DDL+菜单种子 → **V14 演示种子（11 表 142 行，800 段显式 id + uk 防重）** → V15 支付落账 outbox（Phase ③）。
-- Flyway 启动即 validate：已应用脚本与 classpath 校验和比对，**V1~V13 已应用迁移文件冻结，禁止手工修改**（改动会导致 validate 失败）。
-- 排查命令（连库后执行）：`SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank;` —— 正常应有 15 行且 `success=1`。
+| 账号 | 初始密码 | 用途 |
+|---|---|---|
+| `admin` | `admin123` | 管理员演示 |
+| `operator` | `123456` | 受限业务账号，验证权限差异 |
 
-## 五、前端构建与 Nginx 反代
+随机数据库密码与 JWT 密钥**不会随机化上述账号密码**。首次登录后在个人信息的改密功能中修改密码；管理员应同时处理其他演示账号。前端隐藏按钮不能代替后端授权。
+
+登录接口为 `POST /api/system/auth/login`，正常业务响应的 `code` 为 `200`，`data.accessToken` 非空。健康检查成功只说明健康端点就绪，不代表业务链路、权限与外部集成已全部验收。
+
+### 冒烟检查（Node.js 22+）
 
 ```bash
-cd openwater-web
-npm ci        # 或 npm install
-npm run build # 产物 dist/
+node scripts/smoke.mjs --base-url http://127.0.0.1:8088
 ```
 
-Nginx 示例（`/api` 反代后端 8080，其余走前端路由 history 模式）：
+默认检查健康、登录、权限及模块探针，不运行业务写链路；登录本身仍可能产生认证与审计记录。修改演示密码后，用 `SMOKE_ADMIN_PASSWORD` 与 `SMOKE_OPERATOR_PASSWORD` 环境变量注入，不把密码放入命令行参数。
 
-```nginx
-server {
-    listen 80;
-    root /opt/openwater-web/dist;
-    location /api {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
-    }
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
+PowerShell 无回显输入示例：
+
+```powershell
+$adminCredential = Get-Credential -UserName 'admin' -Message '输入管理员密码'
+$operatorCredential = Get-Credential -UserName 'operator' -Message '输入受限演示账号密码'
+try {
+    $env:SMOKE_ADMIN_PASSWORD = $adminCredential.GetNetworkCredential().Password
+    $env:SMOKE_OPERATOR_PASSWORD = $operatorCredential.GetNetworkCredential().Password
+    node scripts/smoke.mjs --base-url http://127.0.0.1:8088
+} finally {
+    Remove-Item Env:SMOKE_ADMIN_PASSWORD -ErrorAction SilentlyContinue
+    Remove-Item Env:SMOKE_OPERATOR_PASSWORD -ErrorAction SilentlyContinue
+    $adminCredential = $null
+    $operatorCredential = $null
 }
 ```
 
-开发态无需 Nginx：`npm run dev`（5173）已内置 `/api → 127.0.0.1:8080` 代理。
-
-## 六、账号与首次登录
-
-| 账号 | 密码 | 角色 | 用途 |
-|---|---|---|---|
-| admin | admin123 | 超级管理员 | 全量功能 |
-| operator | 123456 | 业务操作员 | 受限演示（无删除/支付写端权限，用于 403 遮罩演示） |
-
-> 首次部署后请立即在「用户管理」修改默认密码，并轮换 `WATER_JWT_SECRET`。
-
-## 七、按需启停验证
-
-杀掉 java 进程 → 以 `OPENWATER_MODULES_REPORT_ENABLED=false` 重启 → `/api/report/*` 不可达（404/错误信封）而 `/api/ops/alarm/page` 存活 → 杀进程 → 还原默认重启 → 两域恢复 200。
-
-## 常见问题
-
-| 现象 | 原因与处置 |
-|---|---|
-| 启动报 Flyway validate 失败 | 已应用迁移文件被改动：恢复文件原样，或清理 `flyway_schema_history` 后重建库 |
-| dump-恢复老库后启动报 Found non-empty schema without metadata table | `baseline-on-migrate: false` 有意关停静默接管：本仓契约=全新空库由 V1~V15 全量建库；恢复自带 `flyway_schema_history` 的本系统 dump 可正常 validate；确需接管无 history 的非空库，先人工 `flyway baseline`（或临时显式开 `baseline-on-migrate=true`）再启动，并自行评估旧库结构与 V1~V15 兼容口径 |
-| 3306 端口冲突 | MySQL 宿主映射固定 `3306`（compose 内 `127.0.0.1:3306:3306`）；如本机已有 MySQL，请先停用或自行改 compose 映射 |
-| 6379 端口冲突 | 在 `deploy/.env` 设 `REDIS_PORT`（如 `16379`）并同步启动环境变量 `REDIS_PORT` |
-| 驾驶舱数据为 0 | 首次启动后 V14 演示种子已落库；若手动清库重建，需等 Flyway 全量重放完成 |
-| 登录 401 | `WATER_JWT_SECRET` 与签发时不一致（重启换密钥会导致旧 token 全失效，属预期） |
-| 8080 被占用 | 释放端口，或以 `--server.port=8081` 改配并同步前端代理目标 |
-
-## 远端发布
-
-仓库默认无 remote（远端 push 为备案项，remote URL 需现场提供）。对接远端仓库时一次性执行：
+Bash 无回显输入示例：
 
 ```bash
-git remote add origin <REMOTE_URL>
-git push origin master --tags
+read -r -s -p '管理员密码: ' SMOKE_ADMIN_PASSWORD
+printf '\n'
+read -r -s -p '受限演示账号密码: ' SMOKE_OPERATOR_PASSWORD
+printf '\n'
+export SMOKE_ADMIN_PASSWORD SMOKE_OPERATOR_PASSWORD
+node scripts/smoke.mjs --base-url http://127.0.0.1:8088
+unset SMOKE_ADMIN_PASSWORD SMOKE_OPERATOR_PASSWORD
 ```
 
-- tag 口径：本地现有 `v0.1.0` annotated tag（Phase ② 收官，a0b12c8）；Phase ③ 收官 tag `v0.2.0` 落定后，同一 `--tags` 参数随本次/下次 push 一并送达，无需单独推 tag。
-- push 前确认工作区干净、tag 指向经验收的 commit；远端建立后后续常规推送即 `git push origin master --tags`。
+只有明确传入 `--allow-writes` 才启用写链路：
+
+```bash
+node scripts/smoke.mjs --base-url http://127.0.0.1:8088 --allow-writes
+```
+
+**写链路会修改业务数据，仅在可丢弃的隔离测试部署执行。** 不应对真实业务库或他人共享的演示实例执行。测试记录使用独立业务前缀，成功或失败后都会保留，脚本不会自动清理；验收后由运维确认隔离环境的目标再人工清理。退出码与脚本输出是当次结果，本文不预先声明本次测试通过。
+
+## 4. 日常停止、重启与日志
+
+```bash
+# 停止服务，保留容器和数据卷
+docker compose stop
+
+# 按当前配置启动或重建需要更新的容器
+docker compose up -d --wait
+
+# 检查服务状态与近期日志
+docker compose ps
+docker compose logs --tail=100 backend frontend
+```
+
+`stop` 适用于日常停机。**不要将带数据卷删除选项的 `down` 命令作为停止方式**，否则可能删除数据库。分享日志前检查是否包含账号、令牌、客户信息或连接配置。
+
+升级前先备份数据库及必要配置，阅读目标版本变更记录，在隔离环境验证后，再运行启动脚本重建镜像。Flyway 升级可能改变数据库结构；应用镜像回退不等于数据库可安全降级，回退需与对应备份和代码版本配套。
+
+## 5. 数据库与 Flyway
+
+后端启动时自动执行 `server/src/main/resources/db/migration` 下迁移，当前为 V1–V15。V14 是演示数据，V15 是支付 Outbox 迁移。V1–V15 已有迁移均应保持原样，后续修改使用新版本迁移，不得通过修改旧 SQL 绕过已有库的校验。
+
+排查时在数据库管理会话中执行：
+
+```sql
+SELECT version, description, success
+FROM flyway_schema_history
+ORDER BY installed_rank;
+```
+
+核对目标应用版本所需的迁移是否完整、执行是否成功、校验是否一致。不要删除或手改 `flyway_schema_history`，不要为绕过错误随意执行 repair 或启用自动 baseline。非空库缺失迁移历史时应停止升级，先确认数据库来源及结构兼容性。
+
+### 备份
+
+先创建仅运维人员可访问的本地 `backups` 目录，确保下面目标文件不存在。备份包含业务信息与账号哈希，应加密保管、限制访问，且不要提交仓库。以下命令在 **Bash 或 PowerShell** 中执行，单引号让变量在容器内展开，密码不经过宿主机命令行插值：
+
+```bash
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --routines --triggers --events --no-tablespaces --set-gtid-purged=OFF --databases "$MYSQL_DATABASE" --result-file=/tmp/openwater-backup.sql'
+docker compose cp mysql:/tmp/openwater-backup.sql ./backups/openwater-backup.sql
+```
+
+每一步都应检查退出状态，前一步失败时不要继续复制或覆盖已有备份。用数据库完整导出保留 `flyway_schema_history`；不要只备份业务表。`--result-file` 在容器内生成文件，可避免 Windows PowerShell 重定向时改变 SQL 文件编码。这里的 `MYSQL_ROOT_PASSWORD` 与 `MYSQL_DATABASE` 来自 **MySQL 容器环境**，不需要在终端显示 `.env`。
+
+该方式适用于默认部署中的事务表备份；备份期间避免迁移、DDL 或其他结构变更，并安排隔离恢复演练验证备份可用性。核对文件后，将它转存到受保护位置，再手动清理容器中的临时备份。源码发行包不包含数据库或 `.env`，两者均需独立保护。
+
+### 恢复（人工操作）
+
+恢复具有覆盖数据的风险，本文不提供一键覆盖命令。由具备数据库管理权限的人员执行以下步骤：
+
+1. 确认备份来源、备份时的应用版本、MySQL 版本、数据库名及完整性；保留当前实例的独立备份。
+2. 在隔离实例或维护窗口停下 `frontend` 和 `backend`，避免应用及后台任务在导入期间写库；优先使用全新隔离数据库验证恢复。
+3. 使用 MySQL 客户端人工导入已核验的完整 SQL 备份，确认包含相匹配的 `flyway_schema_history`。不要把旧系统数据库直接作为新版数据库接入。
+4. 使用与备份迁移历史相符的应用版本启动，检查 Flyway 校验、关键业务数据与权限。若计划升级，再按目标版本的新增迁移执行验证；不要删历史表强行重跑 V1–V15。
+5. 验证通过后再开放入口。需要回退时，按事先确认的应用版本与数据库备份成套恢复。
+
+## 6. 常见问题
+
+| 现象 | 排查方式 |
+|---|---|
+| Docker 命令不可用或无法连接守护进程 | 确认 Docker 已安装且启动，再检查 `docker version` |
+| Compose 不识别 `--wait` | 使用支持该选项的 Docker Compose v2，而非旧 `docker-compose` v1 |
+| 前端端口被占用 | 修改根 `.env` 的 `WEB_PORT`，执行 `docker compose up -d --wait` |
+| 首次等待超时 | 检查网络、镜像拉取、`docker compose ps` 与对应服务日志；不要以删除数据卷作为通用修复 |
+| MySQL 拒绝认证 | 核对本地配置与已初始化数据卷的账号；修改 `.env` 不会更改数据库里已有密码 |
+| Flyway validate 失败 | 核对应用版本、迁移原文件与备份来源；恢复正确文件或制定新的迁移，不要删历史表 |
+| 非空库没有迁移历史 | 停止应用接管，人工确认来源和迁移方案，保持 `baseline-on-migrate=false` |
+| 401 / 登录失效 | 核对账号、密码及 JWT 配置；轮换 JWT 密钥后需重新登录 |
+| 403 / 按钮不可见 | 检查当前用户的角色与权限码，不要用关闭后端授权解决 |
+| 同域健康正常，但业务接口失败 | 检查业务响应信封、权限、数据库迁移及模块开关，再执行默认冒烟检查 |
+
+## 7. 宿主机开发与源码发行
+
+`openwater-server/deploy/docker-compose.yml` 仅保留给宿主机开发使用，只运行 MySQL/Redis，并有宿主机端口映射。它与根目录四服务部署不同；默认演示不要再启动这套基础设施。详细手工启动方式见[开发指南](dev.md)。
+
+生成源码发行包：
+
+```bash
+node scripts/release.mjs
+```
+
+产物为 `artifacts/openwater-source.tar.gz`，按白名单收录新版源码、根部署、用户文档、LICENSE、协作文件、脚本和 CI，排除旧系统、环境值、`node_modules`、`target` 与历史内部计划。发布前由维护者核对实际归档内容，并保留对应提交的构建、测试和冒烟结果。有关贡献、安全报告与未完成能力分别见[贡献指南](../CONTRIBUTING.md)、[安全策略](../SECURITY.md)和[路线图](../ROADMAP.md)。

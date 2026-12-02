@@ -3,27 +3,74 @@ on:
   push:
     branches: [master]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   backend:
     runs-on: ubuntu-latest
-    # 说明：openwater-server 测试全 Mockito 桩、不连库（基线 249 例），
-    # MySQL/Redis 服务容器可省；如后续引入连库测试，再在此追加 services（mysql:8/redis:7）。
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17', cache: maven }
-      - name: Build & Test (openwater-server)
+      - name: Build and test backend
         working-directory: openwater-server
         run: mvn -B clean verify
+
   frontend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '20', cache: npm, cache-dependency-path: openwater-web/package-lock.json }
-      - name: Build (openwater-web)
+        with: { node-version: '24', cache: npm, cache-dependency-path: openwater-web/package-lock.json }
+      - name: Check and build frontend
         working-directory: openwater-web
         run: |
           npm ci
           npm run build
+          node --test scripts/route-loading-contract.test.mjs
+
+  tooling:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - name: Test deployment and release tools
+        run: node --test scripts/tests/*.test.mjs
+      - name: Validate deployment configuration
+        run: |
+          bash scripts/start.sh --init-only
+          docker compose config --quiet
+      - name: Package source release
+        run: node scripts/release.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openwater-source
+          path: |
+            artifacts/openwater-source.tar.gz
+            artifacts/openwater-source.tar.gz.sha256
+          if-no-files-found: error
+
+  integration:
+    needs: [backend, frontend, tooling]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - name: Start isolated full stack
+        run: |
+          bash scripts/start.sh --init-only
+          docker compose -p openwater-ci up --build -d --wait --wait-timeout 300
+      - name: Verify business flow and permission boundaries
+        run: node scripts/smoke.mjs --base-url http://127.0.0.1:8088 --allow-writes
+      - name: Show application logs on failure
+        if: failure()
+        run: docker compose -p openwater-ci logs --no-color --tail 120 backend frontend
+      - name: Remove this runner's test deployment
+        if: always()
+        run: docker compose -p openwater-ci down --volumes --remove-orphans

@@ -1,0 +1,5 @@
+scripts/*.sh text eol=lf
+scripts/*.ps1 text eol=lf
+**/Dockerfile text eol=lf
+**/.dockerignore text eol=lf
+openwater-web/deploy/*.conf text eol=lf
