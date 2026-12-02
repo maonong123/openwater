@@ -49,7 +49,7 @@
 - [x] **Step 2: Run tests to verify failure**：`node --test scripts/tests/backup.test.mjs`。
 - [x] **Step 3: Implement backup mode**：调用 `docker compose ... exec -T mysql mysqldump`，输出到指定文件并设置安全权限；禁止输出命令行密码和文件内容。
 - [x] **Step 4: Implement restore mode**：要求 `--restore FILE --confirm-restore`，先验证文件存在且非空，再通过 `mysql` 导入；默认拒绝恢复，不执行删除卷或停服务。
-- [x] **Step 5: Run tests to verify pass**：`node --test scripts/tests/backup.test.mjs`，3/3 通过；真实 dump/restore 未在本轮执行，因为验证容器已被清理。
+- [x] **Step 5: Run tests to verify pass**：`node --test scripts/tests/backup.test.mjs`，3/3 通过；隔离项目 `openwater-ops-gate` 已完成真实 dump、显式确认恢复及恢复后只读冒烟，全部通过。
 - [x] **Step 6: Commit**：`4efa44b feat(ops): 增加数据库备份恢复入口`。
 
 ### Task 4: 运维文档和 CI 接线
