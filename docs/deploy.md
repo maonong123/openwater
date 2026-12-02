@@ -176,26 +176,32 @@ ORDER BY installed_rank;
 
 ### 备份
 
-先创建仅运维人员可访问的本地 `backups` 目录，确保下面目标文件不存在。备份包含业务信息与账号哈希，应加密保管、限制访问，且不要提交仓库。以下命令在 **Bash 或 PowerShell** 中执行，单引号让变量在容器内展开，密码不经过宿主机命令行插值：
+先创建仅运维人员可访问的本地 `backups` 目录。备份包含业务信息与账号哈希，应加密保管、限制访问，且不要提交仓库。推荐使用仓库脚本：
 
 ```bash
-docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --routines --triggers --events --no-tablespaces --set-gtid-purged=OFF --databases "$MYSQL_DATABASE" --result-file=/tmp/openwater-backup.sql'
-docker compose cp mysql:/tmp/openwater-backup.sql ./backups/openwater-backup.sql
+bash scripts/backup.sh --output ./backups/openwater-$(date +%Y%m%d-%H%M%S).sql
 ```
 
-每一步都应检查退出状态，前一步失败时不要继续复制或覆盖已有备份。用数据库完整导出保留 `flyway_schema_history`；不要只备份业务表。`--result-file` 在容器内生成文件，可避免 Windows PowerShell 重定向时改变 SQL 文件编码。这里的 `MYSQL_ROOT_PASSWORD` 与 `MYSQL_DATABASE` 来自 **MySQL 容器环境**，不需要在终端显示 `.env`。
+```powershell
+./scripts/backup.ps1 -Output (Join-Path $pwd ('backups/openwater-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.sql'))
+```
 
-该方式适用于默认部署中的事务表备份；备份期间避免迁移、DDL 或其他结构变更，并安排隔离恢复演练验证备份可用性。核对文件后，将它转存到受保护位置，再手动清理容器中的临时备份。源码发行包不包含数据库或 `.env`，两者均需独立保护。
+脚本通过 Compose 的 MySQL 服务执行完整导出，不把密码插入宿主机命令行，也不会覆盖已有输出前的文件内容。备份前应避免迁移、DDL 或其他结构变更；备份后核对文件大小和校验值，并转存到受保护位置。源码发行包不包含数据库或 `.env`，两者均需独立保护。
 
-### 恢复（人工操作）
+### 恢复（显式确认）
 
-恢复具有覆盖数据的风险，本文不提供一键覆盖命令。由具备数据库管理权限的人员执行以下步骤：
+恢复会覆盖目标数据库内容，必须先停下 `frontend` 和 `backend`，保留当前实例的独立备份，并在隔离实例演练：
 
-1. 确认备份来源、备份时的应用版本、MySQL 版本、数据库名及完整性；保留当前实例的独立备份。
-2. 在隔离实例或维护窗口停下 `frontend` 和 `backend`，避免应用及后台任务在导入期间写库；优先使用全新隔离数据库验证恢复。
-3. 使用 MySQL 客户端人工导入已核验的完整 SQL 备份，确认包含相匹配的 `flyway_schema_history`。不要把旧系统数据库直接作为新版数据库接入。
-4. 使用与备份迁移历史相符的应用版本启动，检查 Flyway 校验、关键业务数据与权限。若计划升级，再按目标版本的新增迁移执行验证；不要删历史表强行重跑 V1–V15。
-5. 验证通过后再开放入口。需要回退时，按事先确认的应用版本与数据库备份成套恢复。
+```bash
+bash scripts/backup.sh --restore ./backups/openwater-20261202.sql --confirm-restore
+```
+
+```powershell
+./scripts/backup.ps1 -Restore ./backups/openwater-20261202.sql -ConfirmRestore
+```
+
+脚本默认拒绝恢复，缺少确认标志、文件不存在或文件为空都会在连接数据库前失败。恢复后使用与备份迁移历史相符的应用版本启动，检查 Flyway 校验、关键业务数据和权限，再运行默认只读冒烟。不要把旧系统数据库直接接入新版，不要删历史表强行重跑 V1–V15；需要回退时，按已确认的应用版本与数据库备份成套恢复。
+
 
 ## 6. 常见问题
 

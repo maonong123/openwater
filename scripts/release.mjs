@@ -9,7 +9,7 @@ const roots = new Set([
   '.editorconfig', '.gitattributes', '.env.example', '.gitignore', 'docker-compose.yml',
 ])
 const directories = new Set(['openwater-server', 'openwater-web', 'scripts'])
-const blocked = new Set(['node_modules', 'target', 'dist', '.git', '.env', '__pycache__', 'artifacts', 'logs'])
+const blocked = new Set(['node_modules', 'target', 'dist', '.git', '.env', '__pycache__', 'artifacts', 'logs', 'backups'])
 const extensions = new Set(['.java', '.xml', '.sql', '.yml', '.yaml', '.properties', '.conf', '.json', '.ts', '.vue', '.css', '.scss', '.html', '.js', '.mjs', '.sh', '.ps1', '.md', '.svg', '.png', '.ico'])
 
 function allowed(relative) {

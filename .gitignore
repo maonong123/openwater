@@ -38,3 +38,4 @@ nul
 .env.*
 !.env.example
 /artifacts/
+/backups/

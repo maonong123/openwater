@@ -21,6 +21,7 @@ test('release archives contain supported sources and exclude credentials, caches
       'openwater-server/server/src/main/resources/application-local.yml',
       'openwater-server/server/src/main/resources/application-prod.yml',
       'openwater-web/node_modules/leak.js', 'openwater-web/dist/index.html', 'scripts/private.pem',
+      'backups/openwater.sql', 'openwater-server/deploy/backups/openwater.sql',
       'water-web/src/App.vue', 'water-supply-platform/pom.xml', 'HANDOVER.md', 'docs/superpowers/private.md',
     ]
     for (const file of files) {
