@@ -30,8 +30,9 @@ if [[ -n "$restore" ]]; then
   [[ "$confirm" == true ]] || fail 'restore requires --confirm-restore'
   [[ -f "$restore" ]] || fail "backup file not found: $restore"
   [[ -s "$restore" ]] || fail 'backup file is empty'
+else
+  [[ "$confirm" == false ]] || fail '--confirm-restore is only valid with --restore'
 fi
-[[ "$confirm" == false ]] || fail '--confirm-restore is only valid with --restore'
 [[ -f "$env_file" ]] || fail "configuration file not found: $env_file"
 command -v docker >/dev/null || fail 'Docker is required'
 docker compose version >/dev/null || fail 'Docker Compose v2 or newer is required'
