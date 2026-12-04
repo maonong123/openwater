@@ -15,9 +15,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17', cache: maven }
+      # 共享 runner 访问 Maven Central 偶发 429 限流；提高传输重试次数吸收瞬时抖动。
       - name: Build and test backend
         working-directory: openwater-server
-        run: mvn -B clean verify
+        run: >-
+          mvn -B clean verify
+          -Dmaven.wagon.http.retryHandler.count=6
+          -Dmaven.wagon.httpconnectionManager.ttlSeconds=120
 
   frontend:
     runs-on: ubuntu-latest
