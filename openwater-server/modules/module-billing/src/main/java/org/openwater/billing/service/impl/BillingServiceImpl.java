@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -110,10 +111,39 @@ public class BillingServiceImpl extends ServiceImpl<BillMapper, Bill> implements
         if (bills == null || bills.isEmpty()) {
             return List.of();
         }
+        // N+1 治理：阶梯水价档按公司编码预加载一次，批量内复用，
+        // 不再每条各查一次（原实现 batch×2 次 DB 往返；计费口径与单条一致）
+        Map<String, List<WaterPriceTier>> tiersByCompany = preloadTiers(bills);
         for (Bill bill : bills) {
+            List<WaterPriceTier> tiers = tiersByCompany.get(tierCacheKey(bill.getCompanyCode()));
+            if (bill.getWaterFee() == null && bill.getUsageAmount() != null
+                    && bill.getUsageAmount().compareTo(BigDecimal.ZERO) > 0) {
+                bill.setWaterFee(calculateTieredWaterFee(bill.getUsageAmount(), bill.getCompanyCode(), tiers));
+            }
             generateBill(bill);
         }
         return bills;
+    }
+
+    /** 按公司编码分组预加载启用档位；key 归一化，null 与空串同桶，匹配 calculateTieredWaterFee 口径 */
+    private Map<String, List<WaterPriceTier>> preloadTiers(List<Bill> bills) {
+        Map<String, List<WaterPriceTier>> byCompany = new java.util.HashMap<>();
+        for (Bill bill : bills) {
+            String key = tierCacheKey(bill.getCompanyCode());
+            if (byCompany.containsKey(key)) continue;
+            byCompany.put(key, waterPriceTierMapper.selectList(
+                    new LambdaQueryWrapper<WaterPriceTier>()
+                            .eq(WaterPriceTier::getStatus, 1)
+                            .eq(WaterPriceTier::getDeleted, 0)
+                            .and(w -> w.isNull(WaterPriceTier::getCompanyCode)
+                                    .or().eq(WaterPriceTier::getCompanyCode, bill.getCompanyCode() == null ? "" : bill.getCompanyCode()))
+                            .orderByAsc(WaterPriceTier::getMinTon)));
+        }
+        return byCompany;
+    }
+
+    private static String tierCacheKey(String companyCode) {
+        return companyCode == null ? "" : companyCode;
     }
 
     @Override
@@ -228,6 +258,11 @@ public class BillingServiceImpl extends ServiceImpl<BillMapper, Bill> implements
                         .and(w -> w.isNull(WaterPriceTier::getCompanyCode)
                                 .or().eq(WaterPriceTier::getCompanyCode, companyCode == null ? "" : companyCode))
                         .orderByAsc(WaterPriceTier::getMinTon));
+        return calculateTieredWaterFee(usage, companyCode, tiers);
+    }
+
+    /** 用调用方预加载的档位计费（批量场景避免每条各查一次）；口径与单条一致 */
+    private BigDecimal calculateTieredWaterFee(BigDecimal usage, String companyCode, List<WaterPriceTier> tiers) {
         if (tiers.isEmpty()) {
             return BigDecimal.ZERO;
         }
