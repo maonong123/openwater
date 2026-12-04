@@ -24,21 +24,23 @@ while [[ $# -gt 0 ]]; do
     *) fail "unknown argument: $1" ;;
   esac
 done
-[[ -f "$env_file" ]] || fail "configuration file not found: $env_file"
 [[ -n "$output" || -n "$restore" ]] || fail 'specify --output FILE or --restore FILE'
 [[ -z "$output" || -z "$restore" ]] || fail 'backup and restore cannot be used together'
-command -v docker >/dev/null || fail 'Docker is required'
-docker compose version >/dev/null || fail 'Docker Compose v2 or newer is required'
-compose=(docker compose --project-directory "$root" --env-file "$env_file" --project-name "$project_name" -f "$root/docker-compose.yml")
 if [[ -n "$restore" ]]; then
   [[ "$confirm" == true ]] || fail 'restore requires --confirm-restore'
   [[ -f "$restore" ]] || fail "backup file not found: $restore"
   [[ -s "$restore" ]] || fail 'backup file is empty'
+fi
+[[ "$confirm" == false ]] || fail '--confirm-restore is only valid with --restore'
+[[ -f "$env_file" ]] || fail "configuration file not found: $env_file"
+command -v docker >/dev/null || fail 'Docker is required'
+docker compose version >/dev/null || fail 'Docker Compose v2 or newer is required'
+compose=(docker compose --project-directory "$root" --env-file "$env_file" --project-name "$project_name" -f "$root/docker-compose.yml")
+if [[ -n "$restore" ]]; then
   "${compose[@]}" exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot openwater' < "$restore"
   printf 'Restored database from %s\n' "$restore"
   exit 0
 fi
-[[ "$confirm" == false ]] || fail '--confirm-restore is only valid with --restore'
 mkdir -p "$(dirname "$output")"
 (umask 077; "${compose[@]}" exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump --single-transaction --routines --triggers -uroot openwater' > "$output")
 [[ -s "$output" ]] || fail 'backup output is empty'
