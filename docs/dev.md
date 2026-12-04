@@ -161,10 +161,13 @@ npm --prefix openwater-web run dev -- --host 127.0.0.1
 ```bash
 mvn -f openwater-server/pom.xml -B clean verify
 npm --prefix openwater-web ci
+npm --prefix openwater-web run test
 npm --prefix openwater-web run build
 ```
 
 `build` 包含 `vue-tsc --noEmit` 与 Vite 生产构建。现有后端测试主要使用 Mockito 隔离依赖；以具体测试实现为准，不能据此宣称真实数据库、Redis 和部署链路都已验证。
+
+前端 `npm run test` 用 Vitest 跑单元测试（当前覆盖用户 store 的角色/权限判定与登录登出状态流转）。它只验证纯逻辑，不替代后端接口契约测试或浏览器端页面验证；新增 store 或可提取的纯逻辑时，优先补单元测试。
 
 请在贡献说明中记录实际命令、退出状态和验证范围。测试数量以当前提交的 Surefire 报告和 CI 结果为准；不把历史记录当作当前版本通过证明。新改动有失败、跳过或未执行项时如实注明。
 
