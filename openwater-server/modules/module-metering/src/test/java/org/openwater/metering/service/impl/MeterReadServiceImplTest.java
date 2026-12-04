@@ -272,7 +272,12 @@ class MeterReadServiceImplTest {
         entity.setCustomerName("张三");
         entity.setUsageAmount(new BigDecimal("20.00"));
         entity.setReadType("manual");
-        when(mapper.selectList(any())).thenReturn(List.of(entity));
+        when(mapper.selectPage(any(Page.class), any())).thenAnswer(inv -> {
+            Page<MeterReadRecord> p = inv.getArgument(0);
+            p.setRecords(List.of(entity));
+            p.setTotal(1);
+            return p;
+        });
 
         List<MeterExcelVO> vos = service.listForExport();
 
@@ -281,6 +286,19 @@ class MeterReadServiceImplTest {
         assertEquals("张三", vos.get(0).getCustomerName());
         assertEquals("HQ001", vos.get(0).getCompanyCode());
         assertEquals("M1", vos.get(0).getMeterNo());
+    }
+
+    /* ---- C11b listForExport 上限 ---- */
+    @Test
+    @DisplayName("listForExport page size 上限 50000，不再走无界 .list()")
+    void listForExportCapsPageSize() {
+        when(mapper.selectPage(any(Page.class), any())).thenReturn(new Page<MeterReadRecord>(1, 50000));
+
+        service.listForExport();
+
+        ArgumentCaptor<Page<MeterReadRecord>> pageCaptor = ArgumentCaptor.forClass(Page.class);
+        verify(mapper).selectPage(pageCaptor.capture(), any());
+        assertEquals(50_000, pageCaptor.getValue().getSize());
     }
 
     /* ---- C12 page 分页透传 ---- */

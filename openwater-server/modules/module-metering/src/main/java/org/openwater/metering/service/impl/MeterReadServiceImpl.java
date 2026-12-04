@@ -132,9 +132,12 @@ public class MeterReadServiceImpl extends ServiceImpl<MeterReadRecordMapper, Met
                 .count();
     }
 
+    /** 导出最大行数（防大库全量加载撑爆堆） */
+    static final int EXPORT_MAX_ROWS = 50_000;
+
     @Override
     public List<MeterExcelVO> listForExport() {
-        return this.list().stream().map(r -> {
+        return this.page(new Page<>(1, EXPORT_MAX_ROWS)).getRecords().stream().map(r -> {
             MeterExcelVO vo = new MeterExcelVO();
             BeanUtils.copyProperties(r, vo);
             return vo;

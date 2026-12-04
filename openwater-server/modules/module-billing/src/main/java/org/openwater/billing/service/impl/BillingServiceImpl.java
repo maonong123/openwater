@@ -37,6 +37,9 @@ import java.util.concurrent.atomic.AtomicLong;
 @RequiredArgsConstructor
 public class BillingServiceImpl extends ServiceImpl<BillMapper, Bill> implements BillingService {
 
+    /** 导出最大行数（防大库全量加载撑爆堆） */
+    static final int EXPORT_MAX_ROWS = 50_000;
+
     private final WaterPriceTierMapper waterPriceTierMapper;
 
     private static final AtomicLong BILL_SEQ = new AtomicLong(System.currentTimeMillis() % 100000);
@@ -180,7 +183,8 @@ public class BillingServiceImpl extends ServiceImpl<BillMapper, Bill> implements
         List<Bill> list = this.lambdaQuery()
                 .eq(status != null, Bill::getStatus, status)
                 .orderByDesc(Bill::getGenerateTime)
-                .list();
+                .page(new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(1, EXPORT_MAX_ROWS))
+                .getRecords();
         java.util.ArrayList<BillExcelVO> result = new java.util.ArrayList<>(list.size());
         for (Bill b : list) {
             BillExcelVO vo = new BillExcelVO();

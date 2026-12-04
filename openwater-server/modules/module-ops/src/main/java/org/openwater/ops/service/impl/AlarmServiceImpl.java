@@ -56,6 +56,8 @@ public class AlarmServiceImpl extends ServiceImpl<AlarmMapper, Alarm> implements
     private static final BigDecimal IC_LOW_BALANCE_THRESHOLD = BigDecimal.TEN;
     /** 账单逾期天数 */
     private static final int BILL_OVERDUE_DAYS = 30;
+    /** 导出最大行数（防大库全量加载撑爆堆） */
+    static final int EXPORT_MAX_ROWS = 50_000;
 
     private final MeterReadRecordMapper meterReadRecordMapper;
     private final BillMapper billMapper;
@@ -330,6 +332,7 @@ public class AlarmServiceImpl extends ServiceImpl<AlarmMapper, Alarm> implements
 
     @Override
     public List<Alarm> listForExport(String alarmType, Integer level, Integer status) {
-        return page(1, 100000, alarmType, level, status).getRecords();
+        // 导出上限治理：替代旧硬编码 page(1,100000)，防止大库全量加载撑爆堆
+        return page(1, EXPORT_MAX_ROWS, alarmType, level, status).getRecords();
     }
 }
