@@ -18,13 +18,15 @@ public class JwtUtil {
     }
 
     public String sign(Long userId, String username, List<String> roleCodes) {
+        // iat 与 exp 必须取同一时间基准，否则两次读取时钟之间的流逝会让 exp-iat 偏离 expireDays。
+        long now = System.currentTimeMillis();
         var b = Jwts.builder()
             .subject(String.valueOf(userId))
             .claim("username", username)
             .claim("roles", roleCodes)
             .issuer(props.getIssuer())
-            .issuedAt(new Date())
-            .expiration(new Date(System.currentTimeMillis() + props.getExpireDays() * 86_400_000L));
+            .issuedAt(new Date(now))
+            .expiration(new Date(now + props.getExpireDays() * 86_400_000L));
         return b.signWith(key(), Jwts.SIG.HS256).compact();
     }
 
