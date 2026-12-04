@@ -335,12 +335,24 @@ class AlarmServiceImplTest {
 
     @Test
     void listForExportReturnsRecords() {
-        when(alarmMapper.selectPage(any(Page.class), any())).thenReturn(new Page<Alarm>(1, 100000).setRecords(List.of(new Alarm(), new Alarm())).setTotal(2));
+        when(alarmMapper.selectPage(any(Page.class), any())).thenReturn(new Page<Alarm>(1, 50000).setRecords(List.of(new Alarm(), new Alarm())).setTotal(2));
         // 备案：空 handler 记录 → enrichHandlerRole 早退，plan 块 sysUser/role 两桩无调用点
         // （StrictStubs 必炸）——删除
 
         List<Alarm> rows = service.listForExport(null, null, null);
 
         assertEquals(2, rows.size());
+    }
+
+    @Test
+    void listForExportCapsPageSizeAt50000() {
+        // 导出上限治理：page size 必须等于 EXPORT_MAX_ROWS，不能出现硬编码 100000
+        when(alarmMapper.selectPage(any(Page.class), any())).thenReturn(new Page<Alarm>(1, 50000));
+
+        service.listForExport(null, null, null);
+
+        ArgumentCaptor<Page<Alarm>> pageCaptor = ArgumentCaptor.forClass(Page.class);
+        verify(alarmMapper).selectPage(pageCaptor.capture(), any());
+        assertEquals(50_000, pageCaptor.getValue().getSize());
     }
 }

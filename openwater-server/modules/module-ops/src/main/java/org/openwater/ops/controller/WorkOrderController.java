@@ -9,6 +9,7 @@ import org.openwater.common.result.Result;
 import org.openwater.ops.entity.RepairOrder;
 import org.openwater.ops.excel.WorkOrderExcelVO;
 import org.openwater.ops.service.RepairOrderService;
+import org.openwater.ops.service.impl.RepairOrderServiceImpl;
 import org.openwater.system.log.OperLog;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -73,7 +74,7 @@ public class WorkOrderController {
                        @RequestParam(name = "orderType", required = false) Integer orderType,
                        @RequestParam(name = "keyword", required = false) String keyword,
                        HttpServletResponse response) throws Exception {
-        IPage<RepairOrder> page = repairOrderService.page(1, 100000, status, orderType, keyword);
+        IPage<RepairOrder> page = repairOrderService.page(1, RepairOrderServiceImpl.EXPORT_MAX_ROWS, status, orderType, keyword);
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setCharacterEncoding("utf-8");
         String fileName = URLEncoder.encode("work-orders", StandardCharsets.UTF_8).replaceAll("\\+", "%20");

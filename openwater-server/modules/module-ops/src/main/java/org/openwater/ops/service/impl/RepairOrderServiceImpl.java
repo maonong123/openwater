@@ -42,6 +42,9 @@ import java.util.concurrent.atomic.AtomicLong;
 @RequiredArgsConstructor
 public class RepairOrderServiceImpl extends ServiceImpl<RepairOrderMapper, RepairOrder> implements RepairOrderService {
 
+    /** 导出最大行数（防大库全量加载撑爆堆） */
+    public static final int EXPORT_MAX_ROWS = 50_000;
+
     private static final AtomicLong SEQ = new AtomicLong(System.currentTimeMillis() % 100000);
     private final AlarmService alarmService;
 

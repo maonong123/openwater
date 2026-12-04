@@ -2,11 +2,13 @@ package org.openwater.billing.service.impl;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -326,5 +328,46 @@ class BillingServiceImplTest {
         BigDecimal fee = service.calculateTieredWaterFee(BigDecimal.valueOf(200), "HQ001");
 
         assertEquals(0, new BigDecimal("580.00").compareTo(fee));
+    }
+
+    @Test
+    void listForExportCapsPageSizeAt50000() {
+        // 导出上限治理：page size 必须等于 EXPORT_MAX_ROWS，不能出现旧 .list() 无界查询
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+        when(mapper.selectPage(any(Page.class), any())).thenReturn(new Page<Bill>(1, 50000));
+
+        service.listForExport(null);
+
+        ArgumentCaptor<Page<Bill>> pageCaptor = ArgumentCaptor.forClass(Page.class);
+        verify(mapper).selectPage(pageCaptor.capture(), any());
+        assertEquals(50_000, pageCaptor.getValue().getSize());
+    }
+
+    @Test
+    void generateBatchLoadsPriceTiersOnceForSameCompany() {
+        // N+1 治理：同一公司批量生成 3 条账单，水价档只应查 1 次（原实现每条各查 1 次）
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+        when(mapper.selectOne(any())).thenReturn(null);
+        when(mapper.insert(any(Bill.class))).thenReturn(1);
+        when(waterPriceTierMapper.selectList(any()))
+                .thenReturn(List.of(tier("一档", "0", null, "3")));
+
+        List<Bill> batch = new java.util.ArrayList<>();
+        for (int i = 1; i <= 3; i++) {
+            Bill b = new Bill();
+            b.setCustomerNo("C-" + i);
+            b.setBillMonth(LocalDate.of(2026, 3, 1));
+            b.setUsageAmount(BigDecimal.TEN);
+            b.setCompanyCode("HQ001");
+            batch.add(b);
+        }
+
+        service.generateBatch(batch);
+
+        verify(waterPriceTierMapper, times(1)).selectList(any());
+        for (Bill b : batch) {
+            // 10 吨 × 3 元 = 30.00，验证预加载档位仍正确参与计费
+            assertEquals(0, new BigDecimal("30.00").compareTo(b.getWaterFee()));
+        }
     }
 }
