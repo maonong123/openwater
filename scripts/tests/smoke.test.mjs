@@ -34,7 +34,8 @@ function cli(args = [], env = {}) {
 // Every assertion drives the real executable through fetch, never a duplicate smoke implementation.
 async function fixture(t, options = {}) {
   const requests = [];
-  const state = { customer: null, meters: [], meterReads: [], bills: [], payments: [], reconciles: [], tiers: options.noTiers ? [] : [
+  const state = { customer: null, meters: [], meterReads: [], bills: [], payments: [], reconciles: [], iccard: null,
+    tiers: options.noTiers ? [] : [
     { id: '1', tierName: 'seed', minTon: 0, maxTon: 180, pricePerTon: '2.8000', companyCode: null, status: 1 },
   ] };
   let sequence = 9007199254741000n;
@@ -78,6 +79,7 @@ async function fixture(t, options = {}) {
           '/api/asset/customer/page': state.customer ? [state.customer] : [], '/api/asset/meter/page': state.meters,
           '/api/metering/meter/page': state.meterReads, '/api/billing/page': state.bills,
           '/api/payment/page': state.payments, '/api/payment/reconcile/page': state.reconciles,
+          '/api/payment/iccard/page': state.iccard ? [state.iccard] : [],
         };
         if (path in pages) return reply(res, ok(page(pages[path])));
         if (path === '/api/metering/price-tier/list') return reply(res, ok(state.tiers));
@@ -186,6 +188,30 @@ async function fixture(t, options = {}) {
         Object.assign(record, body[0], { diffAmount: (Number(body[0].paidAmount) - Number(body[0].billAmount)).toFixed(2),
           status: Number(body[0].paidAmount) === Number(body[0].billAmount) ? 1 : 2, batchNo: 'mock-batch' });
         return reply(res, ok([record]));
+      }
+      if (path === '/api/payment/iccard/open') {
+        assert.equal(body.customerNo, state.customer.customerNo, 'IC card must scope to the isolated customer');
+        assert.ok(body.cardNo.length <= 32, 'IC card number must fit VARCHAR(32)');
+        if (state.iccard) return reply(res, { code: 1401, message: secret });
+        state.iccard = { ...body, id: id(), balance: '0.00', totalRecharge: '0.00', status: 0 };
+        return reply(res, ok(state.iccard));
+      }
+      const card = state.iccard;
+      if (path === '/api/payment/iccard/recharge' || path === '/api/payment/iccard/consume') {
+        assert.equal(entry.query.cardNo, card?.cardNo);
+        const amount = Number(entry.query.amount);
+        if (!(amount > 0)) return reply(res, { code: 1401, message: secret });
+        if (card.status !== 0) return reply(res, { code: 1401, message: secret });
+        if (path === '/api/payment/iccard/consume' && Number(card.balance) < amount) return reply(res, { code: 1401, message: secret });
+        const balance = (Number(card.balance) + (path === '/api/payment/iccard/recharge' ? amount : -amount)).toFixed(2);
+        card.balance = balance;
+        if (path === '/api/payment/iccard/recharge') card.totalRecharge = (Number(card.totalRecharge) + amount).toFixed(2);
+        return reply(res, ok(card));
+      }
+      if (path === '/api/payment/iccard/report-loss') {
+        assert.equal(entry.query.cardNo, card?.cardNo);
+        card.status = 1;
+        return reply(res, ok(card));
       }
       throw new Error(`unexpected mock route: ${req.method} ${path}`);
     } catch (error) {
