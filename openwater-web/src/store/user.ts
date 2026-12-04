@@ -48,14 +48,14 @@ export const useUserStore = defineStore('user', () => {
   }
 
   function hasRole(role: string | string[]): boolean {
-    if (!role) return true
-    const need = Array.isArray(role) ? role : [role]
+    const need = Array.isArray(role) ? role : (role ? [role] : [])
+    if (need.length === 0) return true
     return need.some((r) => roles.value.includes(r))
   }
 
   function hasPerms(code: string | string[]): boolean {
-    if (!code) return true
-    const need = Array.isArray(code) ? code : [code]
+    const need = Array.isArray(code) ? code : (code ? [code] : [])
+    if (need.length === 0) return true
     return need.some((c) => perms.value.has(c))
   }
 

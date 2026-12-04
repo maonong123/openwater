@@ -29,6 +29,7 @@ jobs:
         working-directory: openwater-web
         run: |
           npm ci
+          npm run test
           npm run build
           node --test scripts/route-loading-contract.test.mjs
 
