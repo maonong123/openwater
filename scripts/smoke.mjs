@@ -320,6 +320,56 @@ async function writeChain(api, admin, operator, tiers) {
     await unchanged('full refund retry leaves ledger unchanged', () => refund(p2));
     await reconcile('reconcile fully refunded mismatch', 0, 2);
     await step('verify final isolated ledger', () => checkState(0, 0, [p1, p2]));
+
+    async function icCardChain(post) {
+      const cardNo = `${prefix}-IC`;
+      const cardState = async () => {
+        const card = records(await api('/api/payment/iccard/page', { token: admin, query: { current: 1, size: 100 } }))
+          .find((c) => c.cardNo === cardNo);
+        requireThat(card, 'IC card not found in page listing');
+        return card;
+      };
+      async function cardUnchanged(name, action) {
+        await step(name, async () => {
+          const before = await cardState();
+          await action();
+          requireThat(isDeepStrictEqual(await cardState(), before), 'rejected/replayed IC card request changed persisted state');
+        });
+      }
+
+      const opened = await step('create isolated IC card', async () => {
+        const saved = await post('/api/payment/iccard/open', { cardNo, customerNo, companyCode });
+        entityId(saved);
+        requireThat(saved.cardNo === cardNo && saved.status === 0 && cents(saved.balance) === 0, 'unexpected IC card state');
+        return saved;
+      });
+      await cardUnchanged('duplicate IC card open rejected', () =>
+        post('/api/payment/iccard/open', { cardNo, customerNo, companyCode }, undefined, admin, 1401));
+      await step('recharge isolated IC card', async () => {
+        const saved = await post('/api/payment/iccard/recharge', undefined, { cardNo, amount: money(2500) });
+        requireThat(cents(saved.balance) === 2500 && cents(saved.totalRecharge) === 2500, 'IC card recharge not applied');
+      });
+      await cardUnchanged('IC card recharge amount must be positive', () =>
+        post('/api/payment/iccard/recharge', undefined, { cardNo, amount: money(0) }, admin, 1401));
+      await step('consume isolated IC card', async () => {
+        const saved = await post('/api/payment/iccard/consume', undefined, { cardNo, amount: money(2000) });
+        requireThat(cents(saved.balance) === 500, 'IC card consume not applied');
+      });
+      await cardUnchanged('IC card over-consume rejected', () =>
+        post('/api/payment/iccard/consume', undefined, { cardNo, amount: money(501) }, admin, 1401));
+      await step('report isolated IC card lost', async () => {
+        const saved = await post('/api/payment/iccard/report-loss', undefined, { cardNo });
+        requireThat(saved.status === 1, 'IC card was not marked lost');
+      });
+      await cardUnchanged('lost IC card recharge denied', () =>
+        post('/api/payment/iccard/recharge', undefined, { cardNo, amount: money(100) }, admin, 1401));
+      await cardUnchanged('lost IC card consume denied', () =>
+        post('/api/payment/iccard/consume', undefined, { cardNo, amount: money(100) }, admin, 1401));
+      const persisted = await cardState();
+      requireThat(persisted.status === 1 && cents(persisted.balance) === 500, 'IC card final state mismatch');
+    }
+
+    await icCardChain(post);
   } finally {
     // Report even if a request timed out after the server committed. Never claim zero residue.
     console.log(`RETAINED prefix=${prefix}; test data is not cleaned up; destroy the disposable environment/volume after acceptance.`);
