@@ -10,9 +10,16 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * JWT 配置：签发令牌。
+ *
+ * <p>密钥由 {@code water.jwt.secret} 注入；生产必须通过环境变量提供强随机密钥，
+ * 禁止使用源码中的历史默认值。空值、过短和已泄露默认值由
+ * {@link com.water.supply.security.SecretValidator} 在启动阶段拒绝。</p>
+ */
 @Component
 public class JwtConfig {
-    @Value("${water.jwt.secret:water-platform-secret-key-must-be-at-least-256-bits-long}")
+    @Value("${water.jwt.secret:}")
     private String secret;
     private static final long EXPIRATION = 30L * 24 * 60 * 60 * 1000; // 30天
 

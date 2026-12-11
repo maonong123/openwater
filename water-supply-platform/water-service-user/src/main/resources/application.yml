@@ -19,18 +19,19 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/water_platform?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
     username: ${MYSQL_USER:root}
-    password: ${MYSQL_PWD:123456}
+    password: ${MYSQL_PWD}
   data:
     redis:
-      host: localhost
-      port: 6379
-      database: 0
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DB:0}
       timeout: 10s
 
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
   global-config:
     db-config:
       logic-delete-field: deleted
@@ -48,26 +49,30 @@ sa-token:
 
 xxl-job:
   admin:
-    addresses: http://127.0.0.1:8080/xxl-job-admin
+    addresses: ${XXL_JOB_ADMIN_ADDRESSES:}
+
   executor:
     appname: water-service-user-executor
     port: 9998
     logpath: ./logs/xxl-job
     logretentiondays: 30
-  access-token: default_token
+  access-token: ${XXL_JOB_ACCESS_TOKEN:}
 
 jwt:
-  secret: ${WATER_JWT_SECRET:water-platform-secret-key-must-be-at-least-256-bits-long}
+  # 必须注入；为空会启动失败，禁止使用仓库中已公开的密钥
+  secret: ${WATER_JWT_SECRET:}
   expiration: 2592000000
 
 springdoc:
   api-docs:
-    enabled: true
+    enabled: ${SPRINGDOC_ENABLED:false}
   swagger-ui:
-    enabled: true
+    enabled: ${SPRINGDOC_ENABLED:false}
 
 water:
   jwt:
-    secret: ${WATER_JWT_SECRET:water-platform-secret-key-must-be-at-least-256-bits-long}
+    # 必须注入；为空会启动失败，禁止使用仓库中已公开的密钥
+    secret: ${WATER_JWT_SECRET:}
   internal:
-    secret: ${WATER_INTERNAL_SECRET:water-internal-secret-2026}
+    # 必须注入；为空会启动失败，禁止使用仓库中已公开的密钥
+    secret: ${WATER_INTERNAL_SECRET:}

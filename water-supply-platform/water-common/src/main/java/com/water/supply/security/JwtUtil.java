@@ -16,7 +16,7 @@ import java.util.Date;
 @Component
 public class JwtUtil {
 
-    @Value("${water.jwt.secret:water-platform-secret-key-must-be-at-least-256-bits-long}")
+    @Value("${water.jwt.secret:}")
     private String secret;
     private static final long EXPIRATION = 30L * 24 * 60 * 60 * 1000; // 30天
 

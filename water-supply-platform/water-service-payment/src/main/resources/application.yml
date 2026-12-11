@@ -19,11 +19,13 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:water_platform}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
     username: ${MYSQL_USER:root}
-    password: ${MYSQL_PWD:123456}
+    password: ${MYSQL_PWD}
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
       port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DB:0}
   kafka:
     bootstrap-servers: ${KAFKA_SERVERS:127.0.0.1:9092}
     consumer:
@@ -43,8 +45,14 @@ mybatis-plus:
 
 springdoc:
   api-docs:
-    enabled: true
+    enabled: ${SPRINGDOC_ENABLED:false}
+
+water:
+  jwt:
+    secret: ${WATER_JWT_SECRET:}
+  internal:
+    secret: ${WATER_INTERNAL_SECRET:}
 
 logging:
   level:
-    com.water.supply: DEBUG
+    com.water.supply: INFO

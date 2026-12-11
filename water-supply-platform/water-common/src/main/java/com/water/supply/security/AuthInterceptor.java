@@ -26,7 +26,7 @@ import java.util.Set;
 /**
  * 统一鉴权拦截器：
  * <ul>
- *   <li>方法上标注 {@link InternalApi}：接受有效 {@code X-Internal-Secret} 或登录 JWT/Sa-Token</li>
+ *   <li>方法上标注 {@link InternalApi}：仅接受有效 {@code X-Internal-Secret}</li>
  *   <li>非 {@link InternalApi} 接口：必须已登录（Sa-Token 会话有效），否则 401</li>
  *   <li>健康检查、Swagger、登录注册等路径通过白名单直接放行</li>
  * </ul>
@@ -42,7 +42,7 @@ public class AuthInterceptor implements HandlerInterceptor {
     private final JwtUtil jwtUtil;
     private final ObjectProvider<UserClient> userClientProvider;
 
-    @Value("${water.internal.secret:water-internal-secret-2026}")
+    @Value("${water.internal.secret:}")
     private String internalSecret;
 
     @Override
@@ -64,12 +64,9 @@ public class AuthInterceptor implements HandlerInterceptor {
 
         if (isInternal) {
             String secret = request.getHeader("X-Internal-Secret");
-            // 有效内部密钥代表系统调用，跳过业务角色检查。
-            if (secret != null && constantTimeEquals(secret, internalSecret)) {
-                return true;
-            }
-            if (!authenticateUser(request, response, false)) {
-                writeUnauthorized(response, 403, "内部接口需要有效的 X-Internal-Secret 或登录态");
+            // 内部接口只接受服务凭据；普通用户 JWT 永远不能作为兜底认证。
+            if (secret == null || !constantTimeEquals(secret, internalSecret)) {
+                writeUnauthorized(response, 403, "内部接口需要有效的 X-Internal-Secret");
                 return false;
             }
         } else if (!authenticateUser(request, response, true)) {
@@ -193,7 +190,7 @@ public class AuthInterceptor implements HandlerInterceptor {
                 || uri.startsWith("/v3/api-docs")
                 || uri.startsWith("/webjars")
                 || uri.startsWith("/favicon.ico")
-                || uri.startsWith("/actuator");
+                || "/actuator/health".equals(uri) || uri.startsWith("/actuator/health/");
     }
 
     private boolean constantTimeEquals(String a, String b) {
@@ -207,7 +204,7 @@ public class AuthInterceptor implements HandlerInterceptor {
     }
 
     private void writeUnauthorized(HttpServletResponse response, int code, String msg) throws Exception {
-        response.setStatus(HttpServletResponse.SC_OK); // 业务约定 200，由 body code 表达
+        response.setStatus(code == 403 ? HttpServletResponse.SC_FORBIDDEN : HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         Map<String, Object> body = new HashMap<>();
@@ -245,7 +242,7 @@ public class AuthInterceptor implements HandlerInterceptor {
                 || uri.startsWith("/v3/api-docs")
                 || uri.startsWith("/webjars")
                 || uri.startsWith("/favicon.ico")
-                || uri.startsWith("/actuator");
+                || "/actuator/health".equals(uri) || uri.startsWith("/actuator/health/");
     }
 
     public String getInternalSecret() {
