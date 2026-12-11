@@ -63,6 +63,9 @@ import java.util.concurrent.atomic.AtomicLong;
 @RequiredArgsConstructor
 public class InspectionController {
 
+    /** 导出护栏：与其他域导出一致的 5 万行上限，避免无界 selectList 撑堆（对齐 AlarmServiceImpl/RepairOrderServiceImpl） */
+    private static final int EXPORT_MAX_ROWS = 50_000;
+
     private static final AtomicLong SEQ = new AtomicLong(System.currentTimeMillis() % 100000);
     private final InspectionMapper inspectionMapper;
     private final RepairOrderService repairOrderService;
@@ -241,7 +244,8 @@ public class InspectionController {
                         .or().like(Inspection::getAddress, keyword))
                 .orderByAsc(Inspection::getStatus)
                 .orderByDesc(Inspection::getCreateTime);
-        List<Inspection> all = inspectionMapper.selectList(w);
+        List<Inspection> all = inspectionMapper.selectPage(
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(1, EXPORT_MAX_ROWS), w).getRecords();
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setCharacterEncoding("utf-8");
         String fileName = URLEncoder.encode("inspections", StandardCharsets.UTF_8).replaceAll("\\+", "%20");
