@@ -14,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
+import jakarta.annotation.PostConstruct;
 import reactor.core.publisher.Mono;
 
 import javax.crypto.SecretKey;
@@ -38,17 +39,45 @@ import java.util.Map;
 @Component
 public class AuthGatewayFilter implements GlobalFilter, Ordered {
 
-    public static final String DEFAULT_JWT_SECRET = "water-platform-secret-key-must-be-at-least-256-bits-long";
+    /** 已泄露的公开密钥，禁止作为生产配置使用。 */
+    public static final String PUBLIC_JWT_SECRET = "5d9829bc3fa2aeeea23b7452efde1a0c5525795feeeb079bdbd7b4569936cf72";
+    public static final String PUBLIC_INTERNAL_SECRET = "705a88a81cc9172b7292cf587458622213795d4bd596191ce499a82b3e0316d4";
+    private static final String LEGACY_WEAK_JWT = "water-platform-secret-key-must-be-at-least-256-bits-long";
+    private static final String LEGACY_WEAK_INTERNAL = "water-internal-secret-2026";
+
+    /** 空值默认仅用于让 SecretValidator 返回清晰错误，绝不提供可用凭据。 */
+    private static final String EMPTY_SECRET = "";
 
     public enum Decision { ALLOW_OPTIONS, ALLOW_WHITELIST, ALLOW_INTERNAL, ALLOW_JWT, UNAUTHORIZED, FORBIDDEN }
 
-    @Value("${water.jwt.secret:" + DEFAULT_JWT_SECRET + "}")
+    @Value("${water.jwt.secret}")
     private String jwtSecret;
 
-    @Value("${water.internal.secret:water-internal-secret-2026}")
+    @Value("${water.internal.secret}")
     private String internalSecret;
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    /** 启动校验：拒绝空值/过短/历史弱默认值，防止网关用公开弱密钥验签 */
+    @PostConstruct
+    public void validateSecrets() {
+        checkSecret("water.jwt.secret", jwtSecret, LEGACY_WEAK_JWT, PUBLIC_JWT_SECRET);
+        checkSecret("water.internal.secret", internalSecret, LEGACY_WEAK_INTERNAL, PUBLIC_INTERNAL_SECRET);
+    }
+
+    private static void checkSecret(String key, String value, String... knownPublicValues) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("[安全] 必须通过环境变量配置 " + key + "，不能为空或沿用默认占位符。");
+        }
+        if (value.length() < 32) {
+            throw new IllegalStateException("[安全] " + key + " 长度不足 32 字符，请使用至少 256 位的强随机密钥。");
+        }
+        for (String known : knownPublicValues) {
+            if (value.equals(known)) {
+                throw new IllegalStateException("[安全] " + key + " 使用了公开默认密钥，禁止启动。请通过环境变量注入强随机密钥。");
+            }
+        }
+    }
 
     /** 白名单判断（网关完整外部路径）。 */
     public static boolean isWhitelisted(String path) {
@@ -165,6 +194,9 @@ public class AuthGatewayFilter implements GlobalFilter, Ordered {
             body.put("msg", message);
             body.put("data", null);
             byte[] bytes = MAPPER.writeValueAsBytes(body);
+            exchange.getResponse().setStatusCode(code == 403
+                    ? org.springframework.http.HttpStatus.FORBIDDEN
+                    : org.springframework.http.HttpStatus.UNAUTHORIZED);
             exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
             DataBuffer buffer = exchange.getResponse().bufferFactory().wrap(bytes);
             return exchange.getResponse().writeWith(Mono.just(buffer));

@@ -100,12 +100,6 @@ class MeterInfoServiceImplTest {
         return m;
     }
 
-    private static MeterInfo meterOfStatus(int status) {
-        MeterInfo m = new MeterInfo();
-        m.setStatus(status);
-        return m;
-    }
-
     private static MeterChange changeRow(int type) {
         MeterChange c = new MeterChange();
         c.setChangeType(type);
@@ -371,15 +365,15 @@ class MeterInfoServiceImplTest {
     }
 
     @Test
-    @DisplayName("stats: 全量/各状态计数/故障率 fault/(inUse+fault) key 面与数值")
+    @DisplayName("stats: GROUP BY 聚合行→全量/各状态计数/故障率 fault/(inUse+fault) key 面与数值")
     void statsReturnsCountsAndFaultRate() {
-        when(meterInfoMapper.selectList(any())).thenReturn(List.of(
-                meterOfStatus(MeterInfo.ST_IN_USE),
-                meterOfStatus(MeterInfo.ST_IN_USE),
-                meterOfStatus(MeterInfo.ST_SUSPENDED),
-                meterOfStatus(MeterInfo.ST_FAULT),
-                meterOfStatus(MeterInfo.ST_REMOVED),
-                meterOfStatus(MeterInfo.ST_SCRAPPED)));
+        // 现走单条 selectMaps(GROUP BY status) 聚合，桩返回各 status 分组计数行
+        when(meterInfoMapper.selectMaps(any())).thenReturn(List.of(
+                Map.of("status_key", MeterInfo.ST_IN_USE, "cnt", 2L),
+                Map.of("status_key", MeterInfo.ST_SUSPENDED, "cnt", 1L),
+                Map.of("status_key", MeterInfo.ST_FAULT, "cnt", 1L),
+                Map.of("status_key", MeterInfo.ST_REMOVED, "cnt", 1L),
+                Map.of("status_key", MeterInfo.ST_SCRAPPED, "cnt", 1L)));
 
         Map<String, Object> stats = service.stats();
 
@@ -399,5 +393,21 @@ class MeterInfoServiceImplTest {
         assertEquals(1L, stats.get("removed"));
         assertEquals(1L, stats.get("scrapped"));
         assertEquals(new BigDecimal("33.33"), stats.get("faultRate"));
+    }
+
+    @Test
+    @DisplayName("stats: status 为 null 的行归入 -1 组，不计入任意命名状态键")
+    void statsNullStatusFallsIntoMinusOneBucket() {
+        when(meterInfoMapper.selectMaps(any())).thenReturn(List.of(
+                Map.of("status_key", MeterInfo.ST_IN_USE, "cnt", 3L),
+                Map.of("status_key", -1, "cnt", 1L)));
+
+        Map<String, Object> stats = service.stats();
+
+        assertEquals(4L, stats.get("total"));
+        assertEquals(3L, stats.get("inUse"));
+        // -1 组不落入任何命名状态键
+        assertEquals(0L, stats.get("suspended"));
+        assertEquals(0L, stats.get("fault"));
     }
 }

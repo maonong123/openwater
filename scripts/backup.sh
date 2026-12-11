@@ -32,6 +32,7 @@ if [[ -n "$restore" ]]; then
   [[ -s "$restore" ]] || fail 'backup file is empty'
 else
   [[ "$confirm" == false ]] || fail '--confirm-restore is only valid with --restore'
+  [[ ! -e "$output" && ! -L "$output" ]] || fail 'backup output already exists'
 fi
 [[ -f "$env_file" ]] || fail "configuration file not found: $env_file"
 command -v docker >/dev/null || fail 'Docker is required'
@@ -43,6 +44,10 @@ if [[ -n "$restore" ]]; then
   exit 0
 fi
 mkdir -p "$(dirname "$output")"
-(umask 077; "${compose[@]}" exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump --single-transaction --routines --triggers -uroot openwater' > "$output")
-[[ -s "$output" ]] || fail 'backup output is empty'
+temporary="$(umask 077; mktemp "$(dirname "$output")/.openwater-backup.XXXXXXXX.tmp")"
+trap 'rm -f -- "$temporary"' EXIT
+"${compose[@]}" exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump --single-transaction --routines --triggers -uroot openwater' > "$temporary"
+[[ -s "$temporary" ]] || fail 'backup output is empty'
+# 同目录硬链接一次发布，目标存在时拒绝，避免检查与写入之间覆盖旧备份。
+link "$temporary" "$output" || fail 'cannot publish backup without overwriting an existing path'
 printf 'Created database backup: %s\n' "$output"

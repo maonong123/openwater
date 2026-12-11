@@ -65,19 +65,19 @@ public class DataSyncServiceImpl extends ServiceImpl<DataSyncRecordMapper, DataS
             return;
         }
         if (status != DataSyncStatusEnum.SUCCESS.getCode()
-                && status != DataSyncStatusEnum.FAILED.getCode()) {
+                && status != DataSyncStatusEnum.FAILED.getCode()
+                && status != DataSyncStatusEnum.DEAD_LETTER.getCode()) {
             throw new BusinessException(ResultCode.DATA_ACCESS_FAILED, "非法终态：" + status);
         }
         String reason = failReason;
         if (reason != null && reason.length() > 500) {
             reason = reason.substring(0, 500);
         }
-        this.lambdaUpdate()
-                .eq(DataSyncRecord::getId, id)
-                .set(DataSyncRecord::getStatus, status)
-                .set(DataSyncRecord::getFailReason, reason)
-                .set(DataSyncRecord::getSyncEndTime, LocalDateTime.now())
-                .update();
+        this.baseMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<DataSyncRecord>()
+                .eq("id", id)
+                .set("status", status)
+                .set("fail_reason", reason)
+                .set("sync_end_time", LocalDateTime.now()));
     }
 
     @Override

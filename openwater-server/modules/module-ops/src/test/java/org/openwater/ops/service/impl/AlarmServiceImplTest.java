@@ -257,7 +257,7 @@ class AlarmServiceImplTest {
         u.setId(5001L);
         u.setUsername("admin");
         when(sysUserMapper.selectList(any())).thenReturn(List.of(u));
-        when(opsRoleService.roleNamesByUserId()).thenReturn(Map.of(5001L, "超级管理员"));
+        when(opsRoleService.roleNamesByUserIds(any())).thenReturn(Map.of(5001L, "超级管理员"));
 
         service.page(1, 10, null, null, null);
 
@@ -266,18 +266,21 @@ class AlarmServiceImplTest {
 
     @Test
     void unhandledStatsCountsByType() {
-        when(alarmMapper.selectCount(any())).thenReturn(5L);
-        // 旧源 byType 实现为 lambdaQuery 四连 count（total 一次 + 四类型各一次）——桩序照 impl；
-        // 四类型桩共用同一 5L 应答
+        // 现实现合并为一条 GROUP BY alarm_type 聚合（status=0），桩返回未处理分组计数行；
+        // total = 各组累加，缺失类型补 0
+        when(alarmMapper.selectMaps(any())).thenReturn(List.of(
+                Map.of("alarm_type", Alarm.TYPE_METER_ANOMALY, "cnt", 2L),
+                Map.of("alarm_type", Alarm.TYPE_BILL_OVERDUE, "cnt", 3L)));
+
         Map<String, Object> stats = service.unhandledStats();
         assertEquals(5L, stats.get("total"));
-        // 备案（spec §8 四键）：byType 键=四类型名
+        // 备案（spec §8 四键）：byType 键=四类型名，缺失类型补 0
         @SuppressWarnings("unchecked")
         Map<String, Long> byType = (Map<String, Long>) stats.get("byType");
-        assertEquals(5L, byType.get(Alarm.TYPE_METER_ANOMALY));
-        assertEquals(5L, byType.get(Alarm.TYPE_BILL_OVERDUE));
-        assertEquals(5L, byType.get(Alarm.TYPE_RECONCILE_DIFF));
-        assertEquals(5L, byType.get(Alarm.TYPE_IC_LOW_BALANCE));
+        assertEquals(2L, byType.get(Alarm.TYPE_METER_ANOMALY));
+        assertEquals(3L, byType.get(Alarm.TYPE_BILL_OVERDUE));
+        assertEquals(0L, byType.get(Alarm.TYPE_RECONCILE_DIFF));
+        assertEquals(0L, byType.get(Alarm.TYPE_IC_LOW_BALANCE));
     }
 
     @Test

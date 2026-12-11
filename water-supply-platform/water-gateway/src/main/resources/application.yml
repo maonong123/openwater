@@ -145,7 +145,8 @@ spring:
       globalcors:
         cors-configurations:
           '[/**]':
-            allowedOriginPatterns: "*"
+            # 仅允许显式配置的前端来源，多个来源用逗号分隔
+            allowedOriginPatterns: ${WATER_CORS_ORIGINS:http://localhost:5173}
             allowedMethods:
               - GET
               - POST
@@ -153,19 +154,26 @@ spring:
               - DELETE
               - OPTIONS
               - PATCH
-            allowedHeaders: "*"
+            allowedHeaders:
+              - Authorization
+              - Content-Type
+              - X-Requested-With
             exposedHeaders:
               - Authorization
               - X-User-Id
               - X-Role-Key
-            allowCredentials: true
+            allowCredentials: ${WATER_CORS_CREDENTIALS:false}
             maxAge: 3600
 
 water:
   jwt:
-    secret: ${WATER_JWT_SECRET:water-platform-secret-key-must-be-at-least-256-bits-long}
+    # 必须注入；为空会启动失败，禁止使用仓库中已公开的密钥
+    secret: ${WATER_JWT_SECRET:}
+  internal:
+    # 必须注入；为空会启动失败，禁止使用仓库中已公开的密钥
+    secret: ${WATER_INTERNAL_SECRET:}
 
 logging:
   level:
-    org.springframework.cloud.gateway: DEBUG
-    com.water.supply: DEBUG
+    org.springframework.cloud.gateway: INFO
+    com.water.supply: INFO

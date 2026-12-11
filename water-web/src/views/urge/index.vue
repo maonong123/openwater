@@ -128,7 +128,7 @@ async function loadData() {
     const res = await pageUrge(params)
     if (res.code === 200 && res.data) {
       list.value = res.data.records || []
-      total.value = res.data.total || 0
+      total.value = Number(res.data.total) || 0
       summary.value = res.data.summary || summary.value
       if (res.data.config) config.value = res.data.config
     }

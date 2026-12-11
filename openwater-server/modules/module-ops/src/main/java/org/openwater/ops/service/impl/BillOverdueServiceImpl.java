@@ -1,6 +1,6 @@
 package org.openwater.ops.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.openwater.billing.entity.Bill;
 import org.openwater.billing.mapper.BillMapper;
 import org.openwater.ops.service.BillOverdueService;
@@ -9,7 +9,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 账单逾期标记：生成时间超过 30 天且仍未缴纳的账单标记为逾期（旧源逐字）。
@@ -31,19 +30,14 @@ public class BillOverdueServiceImpl implements BillOverdueService {
     @Override
     public int markOverdue() {
         LocalDateTime threshold = LocalDateTime.now().minusDays(OVERDUE_DAYS);
-        List<Bill> bills = billMapper.selectList(
-                new LambdaQueryWrapper<Bill>()
+        // 单条 UPDATE 原地标记，避免旧实现先 selectList 再逐条 updateById 的 N+1 写放大；
+        // 逻辑删除条件 deleted=0 由 MyBatis-Plus 逻辑删除插件自动追加，与原 selectList 口径一致。
+        int count = billMapper.update(null,
+                new LambdaUpdateWrapper<Bill>()
+                        .set(Bill::getStatus, STATUS_OVERDUE)
                         .eq(Bill::getStatus, STATUS_UNPAID)
                         .lt(Bill::getGenerateTime, threshold));
-        int count = 0;
-        for (Bill bill : bills) {
-            Bill update = new Bill();
-            update.setId(bill.getId());
-            update.setStatus(STATUS_OVERDUE);
-            billMapper.updateById(update);
-            count++;
-        }
-        log.info("账单逾期标记完成: 查询到 {} 条超30天未缴账单, 成功标记 {} 条", bills.size(), count);
+        log.info("账单逾期标记完成: 标记 {} 条超30天未缴账单为逾期", count);
         return count;
     }
 }

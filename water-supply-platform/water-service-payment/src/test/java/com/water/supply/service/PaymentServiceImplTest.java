@@ -32,6 +32,7 @@ class PaymentServiceImplTest {
         PaymentOrder paid = new PaymentOrder();
         paid.setPaymentNo("P-1");
         paid.setPayStatus(2);
+        paid.setTradeNo("T-1");
         paid.setBillNo("B-1");
         when(mapper.selectOne(any())).thenReturn(paid);
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
@@ -40,6 +41,61 @@ class PaymentServiceImplTest {
 
         assertSame(paid, result);
         verify(billingClient, never()).settle(any(), any());
+        verify(mapper, never()).update(any(), any());
+    }
+
+    @Test
+    void paySuccessRejectsRefundedOrderAndDoesNotReconcileBill() {
+        PaymentOrder refunded = new PaymentOrder();
+        refunded.setPaymentNo("P-refunded");
+        refunded.setPayStatus(4);
+        refunded.setPayAmount(BigDecimal.valueOf(100));
+        refunded.setBillNo("B-1");
+        when(mapper.selectOne(any())).thenReturn(refunded);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        assertThrows(BusinessException.class, () -> service.paySuccess("P-refunded", "T-late"));
+        verify(billingClient, never()).settle(any(), any());
+        verify(mapper, never()).update(any(), any());
+    }
+
+    @Test
+    void paySuccessRejectsFailedOrderAndDoesNotReconcileBill() {
+        PaymentOrder failed = new PaymentOrder();
+        failed.setPaymentNo("P-failed");
+        failed.setPayStatus(3);
+        failed.setPayAmount(BigDecimal.valueOf(100));
+        failed.setBillNo("B-1");
+        when(mapper.selectOne(any())).thenReturn(failed);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        assertThrows(BusinessException.class, () -> service.paySuccess("P-failed", "T-late"));
+        verify(billingClient, never()).settle(any(), any());
+        verify(mapper, never()).update(any(), any());
+    }
+
+    @Test
+    void paySuccessRejectsBlankTradeNo() {
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        assertThrows(BusinessException.class, () -> service.paySuccess("P-1", " "));
+        verify(mapper, never()).update(any(), any());
+    }
+
+    @Test
+    void paySuccessRejectsTradeNoAlreadyBoundToAnotherOrder() {
+        PaymentOrder pending = new PaymentOrder();
+        pending.setPaymentNo("P-1");
+        pending.setPayStatus(0);
+        pending.setPayAmount(BigDecimal.valueOf(100));
+        PaymentOrder other = new PaymentOrder();
+        other.setPaymentNo("P-2");
+        other.setPayStatus(2);
+        other.setTradeNo("T-1");
+        when(mapper.selectOne(any())).thenReturn(pending, other);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        assertThrows(BusinessException.class, () -> service.paySuccess("P-1", "T-1"));
         verify(mapper, never()).update(any(), any());
     }
 

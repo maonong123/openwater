@@ -9,9 +9,9 @@ import org.springframework.context.annotation.Configuration;
 @Slf4j
 @Configuration
 public class XxlJobConfig {
-    @Value("${xxl.job.admin.addresses:http://127.0.0.1:8080/xxl-job-admin}")
+    @Value("${xxl.job.admin.addresses:}")
     private String adminAddresses;
-    @Value("${xxl.job.accessToken:default_token}")
+    @Value("${xxl.job.accessToken:}")
     private String accessToken;
     @Value("${xxl.job.executor.appname:water-data-center-executor}")
     private String appname;

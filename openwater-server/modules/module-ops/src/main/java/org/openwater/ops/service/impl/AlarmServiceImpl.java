@@ -95,7 +95,10 @@ public class AlarmServiceImpl extends ServiceImpl<AlarmMapper, Alarm> implements
         Map<String, Long> userIdByName = sysUserMapper.selectList(
                         new LambdaQueryWrapper<SysUser>().in(SysUser::getUsername, names)).stream()
                 .collect(Collectors.toMap(SysUser::getUsername, SysUser::getId, (a, b) -> a));
-        Map<Long, String> roleByUserId = opsRoleService.roleNamesByUserId();
+        if (userIdByName.isEmpty()) {
+            return;
+        }
+        Map<Long, String> roleByUserId = opsRoleService.roleNamesByUserIds(userIdByName.values());
         for (Alarm alarm : alarms) {
             if (!StringUtils.hasText(alarm.getHandler())) {
                 continue;
@@ -127,11 +130,16 @@ public class AlarmServiceImpl extends ServiceImpl<AlarmMapper, Alarm> implements
         return created;
     }
 
-    /** 一次查询所有已存在的报警 (alarmType -> bizNo 集合) */
+    /** 一次查询本扫描涉及类型的已存在报警 (alarmType -> bizNo 集合) */
     private Map<String, Set<String>> loadExistingBizNos() {
         Map<String, Set<String>> map = new HashMap<>();
+        // 仅需本扫描会生成的 4 类报警参与去重；限定 alarm_type 缩小扫描面，
+        // 走 uk_type_biz(alarm_type, biz_no) 前缀。注意不能按 status 过滤——已闭环报警
+        // 也须留在集合里兜底防重插（唯一约束语义）。
         for (Alarm a : this.lambdaQuery()
                 .select(Alarm::getAlarmType, Alarm::getBizNo)
+                .in(Alarm::getAlarmType, List.of(Alarm.TYPE_METER_ANOMALY, Alarm.TYPE_BILL_OVERDUE,
+                        Alarm.TYPE_RECONCILE_DIFF, Alarm.TYPE_IC_LOW_BALANCE))
                 .list()) {
             map.computeIfAbsent(a.getAlarmType(), k -> new HashSet<>()).add(a.getBizNo());
         }
@@ -242,14 +250,25 @@ public class AlarmServiceImpl extends ServiceImpl<AlarmMapper, Alarm> implements
 
     @Override
     public Map<String, Object> unhandledStats() {
-        Map<String, Object> stats = new HashMap<>();
-        long total = this.lambdaQuery().eq(Alarm::getStatus, 0).count();
-        stats.put("total", total);
+        // 旧实现 1 次 total COUNT + 4 次 byType COUNT = 5 次往返；合并为一条
+        // GROUP BY alarm_type 聚合（status=0 未处理口径不变），total = 各组累加。
         Map<String, Long> byType = new HashMap<>();
+        long total = 0L;
+        for (Map<String, Object> row : this.listMaps(new QueryWrapper<Alarm>()
+                .select("alarm_type", "COUNT(*) AS cnt")
+                .eq("status", 0)
+                .groupBy("alarm_type"))) {
+            long cnt = Aggregates.asLong(row.get("cnt"));
+            byType.put((String) row.get("alarm_type"), cnt);
+            total += cnt;
+        }
+        // 缺失类型补 0，保持旧返回 key 面稳定（四类固定出齐）
         for (String type : List.of(Alarm.TYPE_METER_ANOMALY, Alarm.TYPE_BILL_OVERDUE,
                 Alarm.TYPE_RECONCILE_DIFF, Alarm.TYPE_IC_LOW_BALANCE)) {
-            byType.put(type, this.lambdaQuery().eq(Alarm::getAlarmType, type).eq(Alarm::getStatus, 0).count());
+            byType.putIfAbsent(type, 0L);
         }
+        Map<String, Object> stats = new HashMap<>();
+        stats.put("total", total);
         stats.put("byType", byType);
         return stats;
     }

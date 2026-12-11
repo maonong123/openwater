@@ -65,24 +65,49 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentOrderMapper, PaymentO
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PaymentOrder paySuccess(String paymentNo, String tradeNo) {
+        if (!StringUtils.hasText(tradeNo)) {
+            throw new BusinessException(ResultCode.PAYMENT_FAILED, "第三方交易号不能为空");
+        }
         PaymentOrder order = this.lambdaQuery().eq(PaymentOrder::getPaymentNo, paymentNo).one();
         if (order == null) {
             throw new BusinessException(ResultCode.PAYMENT_FAILED, "支付单不存在：" + paymentNo);
         }
-        // 幂等：已成功的单直接返回，防止回调重复到达触发账单重复核销
         if (order.getPayStatus() != null && order.getPayStatus() == 2) {
-            return order;
+            // 幂等：同一支付单的同一交易号重复回调直接返回，防止账单重复核销
+            if (tradeNo.equals(order.getTradeNo())) {
+                return order;
+            }
+            // 已成功但交易号不一致，视为异常重复/串单回调，拒绝处理
+            throw new BusinessException(ResultCode.PAYMENT_FAILED, "支付单已成功且交易号不一致：" + paymentNo);
+        }
+        if (order.getPayStatus() != null && order.getPayStatus() != 0 && order.getPayStatus() != 1) {
+            // 3=失败、4=已退款等终态不得复活为成功
+            throw new BusinessException(ResultCode.PAYMENT_FAILED,
+                    "支付单当前状态不可置为成功：" + paymentNo + "，status=" + order.getPayStatus());
+        }
+        // 交易号唯一绑定：同一第三方交易号不能落到不同的支付单
+        PaymentOrder bound = this.lambdaQuery()
+                .eq(PaymentOrder::getTradeNo, tradeNo)
+                .ne(PaymentOrder::getPaymentNo, paymentNo)
+                .one();
+        if (bound != null) {
+            throw new BusinessException(ResultCode.PAYMENT_FAILED, "交易号已被其他支付单占用：" + tradeNo);
         }
         // 原子抢占状态：并发回调仅一个请求能进入账单核销
         int claimed = baseMapper.update(null,
                 new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<PaymentOrder>()
                         .eq("payment_no", paymentNo)
-                        .and(w -> w.isNull("pay_status").or().ne("pay_status", 2))
+                        .in("pay_status", 0, 1)
                         .set("pay_status", 2)
                         .set("trade_no", tradeNo)
                         .set("pay_time", LocalDateTime.now()));
         if (claimed == 0) {
-            return this.lambdaQuery().eq(PaymentOrder::getPaymentNo, paymentNo).one();
+            PaymentOrder current = this.lambdaQuery().eq(PaymentOrder::getPaymentNo, paymentNo).one();
+            if (current != null && current.getPayStatus() != null && current.getPayStatus() == 2
+                    && tradeNo.equals(current.getTradeNo())) {
+                return current;
+            }
+            throw new BusinessException(ResultCode.PAYMENT_FAILED, "支付单状态已变化，请刷新后重试：" + paymentNo);
         }
         if (order.getBillNo() != null && !order.getBillNo().isBlank()) {
             BigDecimal paidAmount = order.getPayAmount() == null ? BigDecimal.ZERO : order.getPayAmount();

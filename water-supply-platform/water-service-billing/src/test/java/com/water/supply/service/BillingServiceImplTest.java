@@ -66,7 +66,7 @@ class BillingServiceImplTest {
 
     @Test
     void settleBillThrowsWhenBillNotExists() {
-        when(mapper.update(isNull(), any())).thenReturn(0);
+        when(mapper.selectOne(any())).thenReturn(null);
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
 
         assertThrows(BusinessException.class, () -> service.settleBill("B-nope", BigDecimal.TEN));
@@ -76,6 +76,51 @@ class BillingServiceImplTest {
     void settleBillRejectsNegativeAmount() {
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
         assertThrows(BusinessException.class, () -> service.settleBill("B-1", BigDecimal.valueOf(-1)));
+    }
+
+    @Test
+    void settleBillRejectsCancelledBillBeforeUpdating() {
+        Bill cancelled = bill();
+        cancelled.setBillNo("B-cancelled");
+        cancelled.setStatus(3);
+        cancelled.setPaidAmount(BigDecimal.ZERO);
+        cancelled.setTotalAmount(BigDecimal.valueOf(100));
+        when(mapper.selectOne(any())).thenReturn(cancelled);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        assertThrows(BusinessException.class,
+                () -> service.settleBill("B-cancelled", BigDecimal.TEN));
+        verify(mapper, never()).update(any(), any());
+    }
+
+    @Test
+    void settleBillRejectsAmountThatWouldExceedTotal() {
+        Bill bill = bill();
+        bill.setBillNo("B-overpay");
+        bill.setStatus(0);
+        bill.setPaidAmount(BigDecimal.valueOf(80));
+        bill.setTotalAmount(BigDecimal.valueOf(100));
+        when(mapper.selectOne(any())).thenReturn(bill);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        assertThrows(BusinessException.class,
+                () -> service.settleBill("B-overpay", BigDecimal.valueOf(30)));
+        verify(mapper, never()).update(any(), any());
+    }
+
+    @Test
+    void rollbackBillRejectsCancelledBillBeforeUpdating() {
+        Bill cancelled = bill();
+        cancelled.setBillNo("B-cancelled");
+        cancelled.setStatus(3);
+        cancelled.setPaidAmount(BigDecimal.valueOf(50));
+        cancelled.setTotalAmount(BigDecimal.valueOf(100));
+        when(mapper.selectOne(any())).thenReturn(cancelled);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        assertThrows(BusinessException.class,
+                () -> service.rollbackBill("B-cancelled", BigDecimal.TEN));
+        verify(mapper, never()).update(any(), any());
     }
 
     @Test

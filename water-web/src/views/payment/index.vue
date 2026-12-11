@@ -78,10 +78,11 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { pagePayment, createPayment, paySuccess, refundPayment } from '@/api/payment'
 import { fmtTime } from '@/utils/format'
+import { createLatestRequest } from '@/utils/latestRequest'
 import type { PaymentOrder } from '@/types'
 import { useUserStore } from '@/store/user'
 
@@ -127,16 +128,23 @@ function statusType(s: number) {
   return s === 2 ? 'success' : s === 3 ? 'danger' : s === 4 ? 'info' : 'warning'
 }
 
+const listRequest = createLatestRequest()
+
 async function loadData() {
-  loading.value = true
+  const params = { ...query }
   try {
-    const res = await pagePayment(query)
-    if (res.code === 200) {
-      list.value = res.data.records
-      total.value = res.data.total
-    }
-  } finally {
-    loading.value = false
+    await listRequest.run(() => pagePayment(params), {
+      onStart: () => { loading.value = true },
+      onSuccess: (res) => {
+        if (res.code === 200) {
+          list.value = res.data.records
+          total.value = Number(res.data.total)
+        }
+      },
+      onFinally: () => { loading.value = false }
+    })
+  } catch {
+    // 请求失败已由统一拦截器提示，保留当前列表。
   }
 }
 function handlePageChange(page: number) {
@@ -197,6 +205,7 @@ async function handleRefund(row: PaymentOrder) {
   }
 }
 onMounted(loadData)
+onUnmounted(listRequest.dispose)
 </script>
 
 <style scoped>

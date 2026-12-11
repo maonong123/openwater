@@ -31,6 +31,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class IcCardServiceImpl extends ServiceImpl<IcCardMapper, IcCard> implements IcCardService {
 
+    /** 导出护栏：IC 卡流水增长最快，与全项目导出一致的 5 万行上限（对齐 AlarmServiceImpl/BillingServiceImpl） */
+    static final int EXPORT_MAX_ROWS = 50_000;
+
     private final IcCardTransMapper icCardTransMapper;
 
     @Override
@@ -151,9 +154,10 @@ public class IcCardServiceImpl extends ServiceImpl<IcCardMapper, IcCard> impleme
 
     @Override
     public List<IcCardTransExcelVO> listTransForExport() {
-        List<IcCardTrans> list = icCardTransMapper.selectList(
+        List<IcCardTrans> list = icCardTransMapper.selectPage(
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(1, EXPORT_MAX_ROWS),
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<IcCardTrans>()
-                        .orderByDesc(IcCardTrans::getCreateTime));
+                        .orderByDesc(IcCardTrans::getCreateTime)).getRecords();
         // 一次 IN 查询批量取卡信息，避免逐条流水查询的 N+1
         java.util.Set<String> cardNos = list.stream()
                 .map(IcCardTrans::getCardNo)

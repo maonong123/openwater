@@ -186,7 +186,7 @@ bash scripts/backup.sh --output ./backups/openwater-$(date +%Y%m%d-%H%M%S).sql
 ./scripts/backup.ps1 -Output (Join-Path $pwd ('backups/openwater-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.sql'))
 ```
 
-脚本通过 Compose 的 MySQL 服务执行完整导出，不把密码插入宿主机命令行，也不会覆盖已有输出前的文件内容。备份前应避免迁移、DDL 或其他结构变更；备份后核对文件大小和校验值，并转存到受保护位置。源码发行包不包含数据库或 `.env`，两者均需独立保护。
+脚本通过 Compose 的 MySQL 服务执行完整导出，不把密码插入宿主机命令行。已有输出路径会被拒绝，原文件保持不变；导出先写入目标目录的临时文件，仅在命令成功且内容非空后发布，发布时也拒绝覆盖，失败时清理本次临时文件。Bash 入口要求目标文件系统支持硬链接；不支持时会报错并保留已有文件。PowerShell 入口支持 Windows PowerShell 5.1 和 PowerShell 7，按原始字节传递 SQL，不经文本编码转换。备份前应避免迁移、DDL 或其他结构变更；备份后核对文件大小和校验值，并转存到受保护位置。源码发行包不包含数据库或 `.env`，两者均需独立保护。
 
 ### 恢复（显式确认）
 

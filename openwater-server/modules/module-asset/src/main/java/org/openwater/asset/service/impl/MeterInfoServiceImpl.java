@@ -24,7 +24,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -41,8 +40,8 @@ import java.util.Map;
  *       install_address，install_date=今天，customer_no/company_code 缺省继承旧表）+旧表→3 已拆除；
  *       2维修=旧表→0 在用；3拆表=旧表→4 报废；旧表缺失 404，新表号已存在 409（经 saveMeter 唯一校验）；
  *       operator=SecurityContext username（getCredentials，CustomerApplyServiceImpl 先例；空回退"系统"）；</li>
- *   <li>stats 旧 listMaps SQL group by（COALESCE(status,-1)）换 selectList 内存分组，
- *       键面/故障率口径不变（plan §Task 6 Step 4 ④）。</li>
+ *   <li>stats 沿用旧 listMaps SQL group by（COALESCE(status,-1)）单条聚合下推 DB，
+ *       键面/故障率口径不变（避免全表载入 JVM 内存计数）。</li>
  * </ul>
  */
 @Slf4j
@@ -231,14 +230,20 @@ public class MeterInfoServiceImpl implements MeterInfoService {
 
     @Override
     public Map<String, Object> stats() {
-        // 旧为 listMaps SQL group by（COALESCE(status,-1)）；新面 selectList 内存分组：
-        // total=行数=旧各组累加；status 为 null 归入 -1 组，口径一致（plan §Task 6 Step 4 ④）
-        List<MeterInfo> meters = meterInfoMapper.selectList(null);
+        // 单条 GROUP BY 聚合下推 DB，避免旧 selectList(null) 把整张水表台账载入 JVM 做内存计数
+        // （水表量随业务线性增长，最终 OOM 风险）；写法对齐 ReportController/Dashboard 的 selectMaps+groupBy 先例。
+        // status 为 null 归入 -1 组，与旧 COALESCE(status,-1) 口径一致。
         Map<Integer, Long> byStatus = new HashMap<>();
-        for (MeterInfo meter : meters) {
-            byStatus.merge(meter.getStatus() == null ? -1 : meter.getStatus(), 1L, Long::sum);
+        long total = 0L;
+        for (Map<String, Object> row : meterInfoMapper.selectMaps(Wrappers.<MeterInfo>query()
+                .select("COALESCE(status, -1) AS status_key", "COUNT(*) AS cnt")
+                .groupBy("status_key"))) {
+            long cnt = ((Number) row.get("cnt")).longValue();
+            Object key = row.get("status_key");
+            int statusKey = key == null ? -1 : ((Number) key).intValue();
+            byStatus.merge(statusKey, cnt, Long::sum);
+            total += cnt;
         }
-        long total = meters.size();
         long inUse = byStatus.getOrDefault(MeterInfo.ST_IN_USE, 0L);
         long fault = byStatus.getOrDefault(MeterInfo.ST_FAULT, 0L);
         // 故障率 = 故障 / (在用 + 故障)

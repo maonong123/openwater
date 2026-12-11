@@ -195,11 +195,16 @@
       </el-header>
 
       <el-main class="layout-main">
-        <router-view v-slot="{ Component }">
-          <transition name="fade-slide" mode="out-in">
-            <component :is="Component" />
-          </transition>
-        </router-view>
+        <Suspense>
+          <router-view v-slot="{ Component }">
+            <transition name="fade-slide" mode="out-in">
+              <component :is="Component" :key="route.fullPath" />
+            </transition>
+          </router-view>
+          <template #fallback>
+            <div class="route-loading"><el-icon class="is-loading"><Loading /></el-icon>页面加载中</div>
+          </template>
+        </Suspense>
       </el-main>
     </el-container>
 
@@ -251,7 +256,7 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { User, Lock, SwitchButton, Close } from '@element-plus/icons-vue'
+import { User, Lock, SwitchButton, Close, Loading } from '@element-plus/icons-vue'
 import { changePassword } from '@/api/user'
 import { alarmStats } from '@/api/alarm'
 import { latestNotices, saveNotice, deleteNotice, type Notice } from '@/api/notice'
@@ -553,5 +558,14 @@ onBeforeUnmount(() => {
   background: var(--water-page-bg);
   padding: 16px;
   overflow-y: auto;
+}
+.route-loading {
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #909399;
+  font-size: 14px;
 }
 </style>

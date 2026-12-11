@@ -16,6 +16,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class DeadLetterConsumerTest {
 
@@ -34,7 +35,16 @@ class DeadLetterConsumerTest {
 
         consumer.onDeadLetter("{\"batchNo\":\"B1\"}", "water.company.data.DLT", "boom");
 
-        verify(dataSyncService).markResult(eq(5L), anyInt(), anyString());
+        verify(dataSyncService).markResult(eq(5L), eq(DataSyncStatusEnum.DEAD_LETTER.getCode()), anyString());
+    }
+
+    @Test
+    void persistenceFailureIsPropagatedForKafkaRetry() {
+        when(dataSyncService.findByBatchNo("B1")).thenReturn(null);
+        when(dataSyncService.saveSyncRecord(any())).thenThrow(new IllegalStateException("database unavailable"));
+
+        assertThrows(IllegalStateException.class,
+                () -> consumer.onDeadLetter("{\"batchNo\":\"B1\"}", "water.company.data.DLT", "boom"));
     }
 
     @Test

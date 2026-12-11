@@ -107,7 +107,7 @@ public class UserServiceImpl implements UserService {
                         .eq(SysUser::getDeleted, 0)
         );
         if (count > 0) {
-            throw new RuntimeException("用户名已存在");
+            throw new BusinessException(ResultCode.DATA_ALREADY_EXISTS, "用户名已存在");
         }
         SysUser user = new SysUser();
         user.setUsername(request.getUsername());

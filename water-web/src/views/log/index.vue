@@ -164,7 +164,7 @@ async function loadData() {
         records.sort((a, b) => (a.costTime || 0) - (b.costTime || 0))
       }
       list.value = records
-      total.value = res.data?.total || 0
+      total.value = Number(res.data?.total) || 0
     }
   } finally {
     loading.value = false

@@ -70,10 +70,11 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, onMounted } from 'vue'
+import { reactive, ref, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { pageBilling, generateBill, settleBill, exportBillingExcel } from '@/api/billing'
 import type { Bill } from '@/types'
+import { createLatestRequest } from '@/utils/latestRequest'
 
 const list = ref<Bill[]>([])
 const total = ref(0)
@@ -107,16 +108,23 @@ function statusType(s: number) {
   return s === 1 ? 'success' : s === 2 ? 'danger' : s === 3 ? 'info' : 'warning'
 }
 
+const listRequest = createLatestRequest()
+
 async function loadData() {
-  loading.value = true
+  const params = { ...query }
   try {
-    const res = await pageBilling(query)
-    if (res.code === 200) {
-      list.value = res.data.records
-      total.value = res.data.total
-    }
-  } finally {
-    loading.value = false
+    await listRequest.run(() => pageBilling(params), {
+      onStart: () => { loading.value = true },
+      onSuccess: (res) => {
+        if (res.code === 200) {
+          list.value = res.data.records
+          total.value = Number(res.data.total)
+        }
+      },
+      onFinally: () => { loading.value = false }
+    })
+  } catch {
+    // 请求失败已由统一拦截器提示，保留当前列表。
   }
 }
 function handlePageChange(page: number) {
@@ -171,6 +179,7 @@ async function handleExport() {
   }
 }
 onMounted(loadData)
+onUnmounted(listRequest.dispose)
 </script>
 
 <style scoped>

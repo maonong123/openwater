@@ -273,7 +273,7 @@ async function loadData() {
     const res = await pageOrders(params)
     if (res.code === 200) {
       list.value = res.data?.records || []
-      total.value = res.data?.total || 0
+      total.value = Number(res.data?.total) || 0
     }
   } finally {
     loading.value = false

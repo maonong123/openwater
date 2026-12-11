@@ -141,7 +141,7 @@ async function loadData() {
     const res = await pageMeter(query)
     if (res.code === 200) {
       list.value = res.data.records
-      total.value = res.data.total
+      total.value = Number(res.data.total)
     }
   } finally {
     loading.value = false

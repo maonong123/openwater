@@ -17,16 +17,18 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 职位查询直测（D-O3 精简版：仅 roleNamesByUserId；isAdmin 已砍）。
+ * 职位查询直测（D-O3 精简版：仅 roleNamesByUserIds；isAdmin 已砍）。
  *
  * <p>◆ 实体实名微调备案（plan Task 8 ◆ 注授权，实体字段以盘上实码为准）：
  * 盘上 SysRole 角色名字段为 {@code name}（旧源 roleName 已对齐为 name，Task 11 评审口径），
  * 桩由 setRoleName 微调为 setName，实现侧 toMap 取值同调 getName；
  * SysUserRole 为复合主键纯 POJO（无 deleted 基列，phase1b Task 4 裁定 R1），
- * 实现侧 userRoles 查询降为空 wrapper（关联表无逻辑删除语义，等价旧源 deleted=0 全量意图）。
+ * 实现侧 userRoles 查询按 userId in 收窄（关联表无逻辑删除语义）。
  */
 class OpsRoleServiceImplTest {
 
@@ -58,8 +60,28 @@ class OpsRoleServiceImplTest {
         role.setName("超级管理员");
         when(sysRoleMapper.selectList(any())).thenReturn(List.of(role));
 
-        Map<Long, String> result = service.roleNamesByUserId();
+        Map<Long, String> result = service.roleNamesByUserIds(List.of(7L));
 
         assertEquals("超级管理员", result.get(7L));
+    }
+
+    @Test
+    void emptyUserIdsReturnsEmptyWithoutQuery() {
+        assertEquals(Map.of(), service.roleNamesByUserIds(List.of()));
+        verify(sysUserRoleMapper, never()).selectList(any());
+        verify(sysRoleMapper, never()).selectList(any());
+    }
+
+    @Test
+    void noMatchingRolesExcludedFromResult() {
+        SysUserRole rel = new SysUserRole();
+        rel.setUserId(7L);
+        rel.setRoleId(99L);
+        when(sysUserRoleMapper.selectList(any())).thenReturn(List.of(rel));
+        when(sysRoleMapper.selectList(any())).thenReturn(List.of());
+
+        Map<Long, String> result = service.roleNamesByUserIds(List.of(7L));
+
+        assertFalse(result.containsKey(7L));
     }
 }
