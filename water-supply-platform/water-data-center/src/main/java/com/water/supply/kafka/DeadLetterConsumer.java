@@ -48,11 +48,12 @@ public class DeadLetterConsumer {
             String reason = "DLT:" + (exMessage == null ? "未知异常" : abbreviate(exMessage));
             dataSyncService.markResult(existed.getId(), DataSyncStatusEnum.DEAD_LETTER.getCode(), reason);
         } catch (JsonProcessingException e) {
-            // 脏消息无法定位批次，仅留日志，不入库
-            log.error("死信消息反序列化失败，跳过落库: topic={}", topic, e);
+            // 脏消息无法解析 batchNo，保留原始死信在 Kafka 中供人工处理
+            log.error("死信消息反序列化失败，无法建立批次关联: topic={}", topic, e);
         } catch (Exception e) {
-            // 落库失败不影响 offset 前移（死信已在 topic 中持久化，可重放）
-            log.error("死信落库失败: topic={}", topic, e);
+            // 持久化失败必须抛出，避免 Kafka 提交 offset 后丢失可追踪的死信状态
+            log.error("死信落库失败，将由 Kafka 容器重试: topic={}", topic, e);
+            throw e;
         }
     }
 

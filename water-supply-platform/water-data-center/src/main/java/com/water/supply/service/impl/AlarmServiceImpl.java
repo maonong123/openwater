@@ -28,6 +28,7 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -101,24 +102,43 @@ public class AlarmServiceImpl extends ServiceImpl<AlarmMapper, Alarm> implements
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Integer> scan() {
+        // 一次查出所有已存在的 (type, bizNo) 集合，替代原 4 次按类型全表扫描；
+        // 走 uk_type_biz(alarm_type, biz_no) 覆盖索引
+        Map<String, Set<String>> existsByType = loadExistingBizNos();
+        List<Alarm> toInsert = new ArrayList<>();
         Map<String, Integer> created = new HashMap<>();
-        created.put(Alarm.TYPE_METER_ANOMALY, scanMeterAnomaly());
-        created.put(Alarm.TYPE_BILL_OVERDUE, scanBillOverdue());
-        created.put(Alarm.TYPE_RECONCILE_DIFF, scanReconcileDiff());
-        created.put(Alarm.TYPE_IC_LOW_BALANCE, scanIcLowBalance());
+        created.put(Alarm.TYPE_METER_ANOMALY, collectMeterAnomaly(existsByType, toInsert));
+        created.put(Alarm.TYPE_BILL_OVERDUE, collectBillOverdue(existsByType, toInsert));
+        created.put(Alarm.TYPE_RECONCILE_DIFF, collectReconcileDiff(existsByType, toInsert));
+        created.put(Alarm.TYPE_IC_LOW_BALANCE, collectIcLowBalance(existsByType, toInsert));
+        if (!toInsert.isEmpty()) {
+            this.saveBatch(toInsert);
+        }
         int total = created.values().stream().mapToInt(Integer::intValue).sum();
         log.info("报警扫描完成: 新增={} 明细={}", total, created);
         return created;
     }
 
+    /** 一次查询所有已存在的报警 (alarmType -> bizNo 集合) */
+    private Map<String, Set<String>> loadExistingBizNos() {
+        Map<String, Set<String>> map = new HashMap<>();
+        for (Alarm a : this.lambdaQuery()
+                .select(Alarm::getAlarmType, Alarm::getBizNo)
+                .list()) {
+            map.computeIfAbsent(a.getAlarmType(), k -> new HashSet<>()).add(a.getBizNo());
+        }
+        return map;
+    }
+
     /** 抄表异常：用量超历史均值3倍被标记 status=2 的记录 */
-    private int scanMeterAnomaly() {
+    private int collectMeterAnomaly(Map<String, Set<String>> existsByType, List<Alarm> toInsert) {
         List<MeterReadRecord> records = meterReadRecordMapper.selectList(
                 new LambdaQueryWrapper<MeterReadRecord>().eq(MeterReadRecord::getStatus, 2));
-        Set<String> exists = existingBizNos(Alarm.TYPE_METER_ANOMALY);
+        Set<String> exists = existsByType.computeIfAbsent(Alarm.TYPE_METER_ANOMALY, k -> new HashSet<>());
         int count = 0;
         for (MeterReadRecord r : records) {
             String bizNo = "MR:" + r.getId();
+            // exists.add 返回 false = DB 已有或本批已收集，跳过（防重）
             if (!exists.add(bizNo)) {
                 continue;
             }
@@ -126,19 +146,20 @@ public class AlarmServiceImpl extends ServiceImpl<AlarmMapper, Alarm> implements
                     "抄表数据异常", bizNo, r.getCompanyCode());
             alarm.setContent(String.format("用户 %s(%s) 表号 %s 本期用量 %s，超出历史均值3倍，请复核读数",
                     r.getCustomerName(), r.getCustomerNo(), r.getMeterNo(), r.getUsageAmount()));
-            count += insertIfAbsent(alarm);
+            toInsert.add(alarm);
+            count++;
         }
         return count;
     }
 
     /** 账单逾期：出账超过30天仍未缴清 */
-    private int scanBillOverdue() {
+    private int collectBillOverdue(Map<String, Set<String>> existsByType, List<Alarm> toInsert) {
         LocalDateTime deadline = LocalDateTime.now().minusDays(BILL_OVERDUE_DAYS);
         List<Bill> bills = billMapper.selectList(
                 new LambdaQueryWrapper<Bill>()
                         .in(Bill::getStatus, 0, 2)
                         .lt(Bill::getGenerateTime, deadline));
-        Set<String> exists = existingBizNos(Alarm.TYPE_BILL_OVERDUE);
+        Set<String> exists = existsByType.computeIfAbsent(Alarm.TYPE_BILL_OVERDUE, k -> new HashSet<>());
         int count = 0;
         for (Bill b : bills) {
             String bizNo = "BILL:" + b.getBillNo();
@@ -150,16 +171,17 @@ public class AlarmServiceImpl extends ServiceImpl<AlarmMapper, Alarm> implements
             alarm.setContent(String.format("账单 %s（用户 %s）出账于 %s，应收 %s 元已逾期 %d 天未缴清",
                     b.getBillNo(), b.getCustomerName(), b.getGenerateTime() == null ? "-" : b.getGenerateTime().toLocalDate(),
                     b.getTotalAmount(), BILL_OVERDUE_DAYS));
-            count += insertIfAbsent(alarm);
+            toInsert.add(alarm);
+            count++;
         }
         return count;
     }
 
     /** 对账差异：应实付金额不一致 */
-    private int scanReconcileDiff() {
+    private int collectReconcileDiff(Map<String, Set<String>> existsByType, List<Alarm> toInsert) {
         List<ReconcileRecord> records = reconcileRecordMapper.selectList(
                 new LambdaQueryWrapper<ReconcileRecord>().eq(ReconcileRecord::getStatus, 2));
-        Set<String> exists = existingBizNos(Alarm.TYPE_RECONCILE_DIFF);
+        Set<String> exists = existsByType.computeIfAbsent(Alarm.TYPE_RECONCILE_DIFF, k -> new HashSet<>());
         int count = 0;
         for (ReconcileRecord r : records) {
             String bizNo = "RC:" + r.getId();
@@ -170,18 +192,19 @@ public class AlarmServiceImpl extends ServiceImpl<AlarmMapper, Alarm> implements
                     "对账金额不一致", bizNo, r.getCompanyCode());
             alarm.setContent(String.format("账单 %s 应付 %s 元 / 实付 %s 元，差额 %s 元，请核查支付流水",
                     r.getBillNo(), r.getBillAmount(), r.getPaidAmount(), r.getDiffAmount()));
-            count += insertIfAbsent(alarm);
+            toInsert.add(alarm);
+            count++;
         }
         return count;
     }
 
     /** IC卡低余额：正常状态卡余额低于预警线 */
-    private int scanIcLowBalance() {
+    private int collectIcLowBalance(Map<String, Set<String>> existsByType, List<Alarm> toInsert) {
         List<IcCard> cards = icCardMapper.selectList(
                 new LambdaQueryWrapper<IcCard>()
                         .eq(IcCard::getStatus, 0)
                         .lt(IcCard::getBalance, IC_LOW_BALANCE_THRESHOLD));
-        Set<String> exists = existingBizNos(Alarm.TYPE_IC_LOW_BALANCE);
+        Set<String> exists = existsByType.computeIfAbsent(Alarm.TYPE_IC_LOW_BALANCE, k -> new HashSet<>());
         int count = 0;
         for (IcCard c : cards) {
             String bizNo = "IC:" + c.getCardNo();
@@ -192,7 +215,8 @@ public class AlarmServiceImpl extends ServiceImpl<AlarmMapper, Alarm> implements
                     "IC卡余额不足", bizNo, c.getCompanyCode());
             alarm.setContent(String.format("卡号 %s（用户 %s）当前余额 %s 元，低于 %s 元预警线，建议提醒充值",
                     c.getCardNo(), c.getCustomerNo(), c.getBalance(), IC_LOW_BALANCE_THRESHOLD));
-            count += insertIfAbsent(alarm);
+            toInsert.add(alarm);
+            count++;
         }
         return count;
     }
@@ -206,29 +230,6 @@ public class AlarmServiceImpl extends ServiceImpl<AlarmMapper, Alarm> implements
         alarm.setCompanyCode(companyCode);
         alarm.setStatus(0);
         return alarm;
-    }
-
-    /** 唯一键兜底：冲突时不抛异常仅跳过 */
-    private int insertIfAbsent(Alarm alarm) {
-        try {
-            return this.save(alarm) ? 1 : 0;
-        } catch (Exception e) {
-            log.debug("报警已存在，跳过: type={}, bizNo={}", alarm.getAlarmType(), alarm.getBizNo());
-            return 0;
-        }
-    }
-
-    /** 查询该类型下已存在的 bizNo 集合 */
-    private Set<String> existingBizNos(String alarmType) {
-        List<Alarm> alarms = this.lambdaQuery()
-                .select(Alarm::getBizNo)
-                .eq(Alarm::getAlarmType, alarmType)
-                .list();
-        Set<String> set = new HashSet<>();
-        for (Alarm a : alarms) {
-            set.add(a.getBizNo());
-        }
-        return set;
     }
 
     @Override

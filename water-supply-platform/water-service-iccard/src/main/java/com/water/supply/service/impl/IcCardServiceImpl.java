@@ -58,16 +58,16 @@ public class IcCardServiceImpl extends ServiceImpl<IcCardMapper, IcCard> impleme
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @RedisLock(key = "#cardNo", prefix = "iccard:recharge", leaseTime = -1)
+    @RedisLock(key = "#cardNo", prefix = "iccard:trade", leaseTime = -1)
     public IcCard recharge(String cardNo, BigDecimal amount) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException(ResultCode.IC_CARD_FAILED, "充值金额必须大于0");
         }
-        getByCardNo(cardNo);
+        ensureTradeable(getByCardNo(cardNo));
         // 原子累加余额，避免 read-modify-write 在锁意外失效时丢失更新
         int rows = baseMapper.update(null,
                 new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<IcCard>()
-                        .eq("card_no", cardNo).eq("deleted", 0)
+                        .eq("card_no", cardNo).eq("deleted", 0).eq("status", 0)
                         .setSql("balance = IFNULL(balance, 0) + {0}", amount)
                         .setSql("total_recharge = IFNULL(total_recharge, 0) + {0}", amount)
                         .set("last_recharge_time", LocalDateTime.now()));
@@ -84,16 +84,16 @@ public class IcCardServiceImpl extends ServiceImpl<IcCardMapper, IcCard> impleme
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @RedisLock(key = "#cardNo", prefix = "iccard:consume", leaseTime = -1)
+    @RedisLock(key = "#cardNo", prefix = "iccard:trade", leaseTime = -1)
     public IcCard consume(String cardNo, BigDecimal amount) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException(ResultCode.IC_CARD_FAILED, "消费金额必须大于0");
         }
-        getByCardNo(cardNo);
+        ensureTradeable(getByCardNo(cardNo));
         // 条件原子扣减：余额不足或卡片不存在时影响行数为 0
         int rows = baseMapper.update(null,
                 new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<IcCard>()
-                        .eq("card_no", cardNo).eq("deleted", 0)
+                        .eq("card_no", cardNo).eq("deleted", 0).eq("status", 0)
                         .apply("IFNULL(balance, 0) >= {0}", amount)
                         .setSql("balance = IFNULL(balance, 0) - {0}", amount));
         if (rows == 0) {
@@ -125,6 +125,13 @@ public class IcCardServiceImpl extends ServiceImpl<IcCardMapper, IcCard> impleme
         IcCard card = this.lambdaQuery().eq(IcCard::getCardNo, cardNo).one();
         if (card == null) {
             throw new BusinessException(ResultCode.IC_CARD_FAILED, "卡片不存在：" + cardNo);
+        }
+        return card;
+    }
+
+    private IcCard ensureTradeable(IcCard card) {
+        if (card.getStatus() == null || card.getStatus() != 0) {
+            throw new BusinessException(ResultCode.IC_CARD_FAILED, "挂失或无效卡片不可交易：" + card.getCardNo());
         }
         return card;
     }

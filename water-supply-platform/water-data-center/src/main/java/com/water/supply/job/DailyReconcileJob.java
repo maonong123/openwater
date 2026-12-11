@@ -22,7 +22,7 @@ public class DailyReconcileJob {
     private String reconcileServiceUrl;
 
     /** 内部服务间调用密钥 */
-    @Value("${water.internal.secret:water-internal-secret-2026}")
+    @Value("${water.internal.secret:}")
     private String internalSecret;
 
     @XxlJob("dailyReconcileJobHandler")
