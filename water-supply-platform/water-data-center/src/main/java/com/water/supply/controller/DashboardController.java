@@ -3,6 +3,7 @@ package com.water.supply.controller;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.water.supply.dto.CompanyUsageDTO;
 import com.water.supply.dto.CountAmountDTO;
 import com.water.supply.dto.GroupCountDTO;
@@ -14,8 +15,11 @@ import com.water.supply.mapper.BillMapper;
 import com.water.supply.mapper.IcCardMapper;
 import com.water.supply.mapper.MeterReadRecordMapper;
 import com.water.supply.mapper.PaymentOrderMapper;
+import com.water.supply.result.Result;
 import com.water.supply.util.Aggregates;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,89 +32,131 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
- * Dashboard 仪表盘控制器
+ * Dashboard 仪表盘控制器。
+ * 统计类接口加 2 分钟 Redis 短缓存，避免大屏高频轮询打穿数据库；
+ * 最近记录类接口数据实时性要求高，不缓存。
  */
+@Slf4j
 @RestController
 @RequestMapping("/dashboard")
 @RequiredArgsConstructor
 public class DashboardController {
 
+    private static final String CACHE_PREFIX = "water:dashboard:";
+    private static final long CACHE_TTL_SECONDS = 120;
+
     private final MeterReadRecordMapper meterReadRecordMapper;
     private final BillMapper billMapper;
     private final PaymentOrderMapper paymentOrderMapper;
     private final IcCardMapper icCardMapper;
+    private final StringRedisTemplate stringRedisTemplate;
+    private final ObjectMapper objectMapper;
+
+    /**
+     * 通用短缓存包装：命中返回缓存值，未命中执行 loader 并写缓存；Redis 异常降级直查。
+     */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> cached(String name, Supplier<Map<String, Object>> loader) {
+        String key = CACHE_PREFIX + name;
+        try {
+            String json = stringRedisTemplate.opsForValue().get(key);
+            if (json != null) {
+                return objectMapper.readValue(json, HashMap.class);
+            }
+        } catch (Exception e) {
+            log.debug("Dashboard 缓存读取失败，降级直查: key={}, err={}", key, e.getMessage());
+        }
+        Map<String, Object> result = loader.get();
+        try {
+            stringRedisTemplate.opsForValue().set(key, objectMapper.writeValueAsString(result),
+                    CACHE_TTL_SECONDS, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            log.debug("Dashboard 缓存写入失败: key={}, err={}", key, e.getMessage());
+        }
+        return result;
+    }
 
     /**
      * 获取 Dashboard 统计数据
      */
     @GetMapping("/stats")
-    public Map<String, Object> stats() {
-        Map<String, Object> data = new LinkedHashMap<>();
-
-        // 2. 设备数量（仪表总数）
-        data.put("meterCount", meterReadRecordMapper.selectCount(null));
-
-        // 3. 账单数量 + 总金额（SQL 聚合）
-        CountAmountDTO bill = toCountAmount(billMapper.selectMaps(new QueryWrapper<Bill>()
-                .select("COUNT(*) AS cnt", "IFNULL(SUM(total_amount),0) AS amt")));
-        data.put("billCount", bill.count());
-        data.put("totalBillAmount", bill.amount());
-
-        // 4. 支付成功笔数 + 金额（SQL 聚合）
-        CountAmountDTO pay = toCountAmount(paymentOrderMapper.selectMaps(new QueryWrapper<PaymentOrder>()
-                .select("COUNT(*) AS cnt", "IFNULL(SUM(pay_amount),0) AS amt")
-                .eq("pay_status", 2)));
-        data.put("paidCount", pay.count());
-        data.put("totalPaidAmount", pay.amount());
-
-        // 5. IC 卡数量
-        data.put("icCardCount", icCardMapper.selectCount(null));
-
-        // 7. 异常抄表记录数量
-        data.put("anomalyCount", meterReadRecordMapper.selectCount(
-                new LambdaQueryWrapper<MeterReadRecord>().eq(MeterReadRecord::getStatus, 2)));
-
-        // 6. 当前登录用户
+    public Result<Map<String, Object>> stats() {
+        // key 含 userId，避免不同用户串到彼此的 currentUserId
         Long userId = StpUtil.isLogin() ? StpUtil.getLoginIdAsLong() : null;
-        data.put("currentUserId", userId);
+        Map<String, Object> data = cached("stats:" + (userId != null ? userId : "anon"), () -> {
+            Map<String, Object> d = new LinkedHashMap<>();
 
-        return Map.of("code", 200, "data", data);
+            // 1. 设备数量（仪表总数）
+            d.put("meterCount", meterReadRecordMapper.selectCount(null));
+
+            // 2. 账单数量 + 总金额（SQL 聚合）
+            CountAmountDTO bill = toCountAmount(billMapper.selectMaps(new QueryWrapper<Bill>()
+                    .select("COUNT(*) AS cnt", "IFNULL(SUM(total_amount),0) AS amt")));
+            d.put("billCount", bill.count());
+            d.put("totalBillAmount", bill.amount());
+
+            // 3. 支付成功笔数 + 金额（SQL 聚合）
+            CountAmountDTO pay = toCountAmount(paymentOrderMapper.selectMaps(new QueryWrapper<PaymentOrder>()
+                    .select("COUNT(*) AS cnt", "IFNULL(SUM(pay_amount),0) AS amt")
+                    .eq("pay_status", 2)));
+            d.put("paidCount", pay.count());
+            d.put("totalPaidAmount", pay.amount());
+
+            // 4. IC 卡数量
+            d.put("icCardCount", icCardMapper.selectCount(null));
+
+            // 5. 异常抄表记录数量
+            d.put("anomalyCount", meterReadRecordMapper.selectCount(
+                    new LambdaQueryWrapper<MeterReadRecord>().eq(MeterReadRecord::getStatus, 2)));
+
+            // 6. 当前登录用户
+            d.put("currentUserId", userId);
+            return d;
+        });
+        return Result.success(data);
     }
 
     /**
      * 获取最近账单（最近10条）
      */
     @GetMapping("/recent-bills")
-    public Map<String, Object> recentBills() {
+    public Result<List<Bill>> recentBills() {
         List<Bill> bills = billMapper.selectList(
                 new LambdaQueryWrapper<Bill>()
                         .orderByDesc(Bill::getCreateTime)
                         .last("LIMIT 10")
         );
-        return Map.of("code", 200, "data", bills);
+        return Result.success(bills);
     }
 
     /**
      * 获取最近支付记录（最近10条）
      */
     @GetMapping("/recent-payments")
-    public Map<String, Object> recentPayments() {
+    public Result<List<PaymentOrder>> recentPayments() {
         List<PaymentOrder> payments = paymentOrderMapper.selectList(
                 new LambdaQueryWrapper<PaymentOrder>()
                         .orderByDesc(PaymentOrder::getCreateTime)
                         .last("LIMIT 10")
         );
-        return Map.of("code", 200, "data", payments);
+        return Result.success(payments);
     }
 
     /**
      * 近7日抄表用量与账单金额趋势
      */
     @GetMapping("/trend")
-    public Map<String, Object> trend() {
+    public Result<Map<String, Object>> trend() {
+        Map<String, Object> data = cached("trend", this::loadTrend);
+        return Result.success(data);
+    }
+
+    private Map<String, Object> loadTrend() {
         LocalDate today = LocalDate.now();
         LocalDateTime rangeStart = today.minusDays(6).atStartOfDay();
         LocalDateTime rangeEnd = today.plusDays(1).atStartOfDay();
@@ -143,14 +189,19 @@ public class DashboardController {
         data.put("dates", dates);
         data.put("usage", usageList);
         data.put("bills", billList);
-        return Map.of("code", 200, "data", data);
+        return data;
     }
 
     /**
      * 账单状态分布：0未缴 1已缴 2逾期 3作废
      */
     @GetMapping("/bill-status")
-    public Map<String, Object> billStatus() {
+    public Result<Map<String, Object>> billStatus() {
+        Map<String, Object> data = cached("bill-status", this::loadBillStatus);
+        return Result.success(data);
+    }
+
+    private Map<String, Object> loadBillStatus() {
         List<GroupCountDTO> groups = billMapper.selectMaps(new QueryWrapper<Bill>()
                         .select("status", "COUNT(*) AS cnt", "IFNULL(SUM(total_amount),0) AS amt")
                         .eq("deleted", 0)
@@ -173,14 +224,22 @@ public class DashboardController {
             item.put("amount", g.amount());
             list.add(item);
         }
-        return Map.of("code", 200, "data", Map.of("items", list));
+        return Map.of("items", list);
     }
 
     /**
      * 各公司用水量 TOP（按抄表记录 companyCode 汇总）
      */
     @GetMapping("/company-usage")
-    public Map<String, Object> companyUsage() {
+    public Result<List<Map<String, Object>>> companyUsage() {
+        // 缓存 payload 统一为 Map，list 包在 items 键下，反序列化类型稳定
+        Map<String, Object> wrapper = cached("company-usage", this::loadCompanyUsage);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> data = (List<Map<String, Object>>) wrapper.get("items");
+        return Result.success(data);
+    }
+
+    private Map<String, Object> loadCompanyUsage() {
         List<CompanyUsageDTO> top = meterReadRecordMapper.selectMaps(new QueryWrapper<MeterReadRecord>()
                         .select("company_code", "IFNULL(SUM(usage_amount),0) AS v")
                         .eq("deleted", 0)
@@ -199,21 +258,32 @@ public class DashboardController {
                     return m;
                 })
                 .collect(Collectors.toList());
-        return Map.of("code", 200, "data", list);
+        return Map.of("items", list);
     }
 
     /**
-     * 产销差(NRW)：供水量(抄表合计) vs 售水量(账单用水量合计)
+     * 产销差(NRW)：当月供水量(抄表合计) vs 售水量(账单用水量合计)。
+     * 限定当月时间范围，避免全历史聚合随数据量线性劣化。
      */
     @GetMapping("/nrw")
-    public Map<String, Object> nrw() {
+    public Result<Map<String, Object>> nrw() {
+        Map<String, Object> data = cached("nrw", this::loadNrw);
+        return Result.success(data);
+    }
+
+    private Map<String, Object> loadNrw() {
+        LocalDate monthStart = LocalDate.now().withDayOfMonth(1);
+        LocalDateTime start = monthStart.atStartOfDay();
+        LocalDateTime end = monthStart.plusMonths(1).atStartOfDay();
         BigDecimal supply = Aggregates.asDecimal(Aggregates.first(meterReadRecordMapper.selectMaps(
                 new QueryWrapper<MeterReadRecord>()
                         .select("IFNULL(SUM(usage_amount),0) AS v")
+                        .ge("read_time", start).lt("read_time", end)
                         .eq("deleted", 0))).get("v"));
         BigDecimal billed = Aggregates.asDecimal(Aggregates.first(billMapper.selectMaps(
                 new QueryWrapper<Bill>()
                         .select("IFNULL(SUM(usage_amount),0) AS v")
+                        .ge("generate_time", start).lt("generate_time", end)
                         .eq("deleted", 0))).get("v"));
         BigDecimal loss = supply.subtract(billed).max(BigDecimal.ZERO);
         double rate = supply.compareTo(BigDecimal.ZERO) > 0
@@ -224,7 +294,7 @@ public class DashboardController {
         data.put("billedVolume", billed);
         data.put("lossVolume", loss);
         data.put("nrwRate", rate);
-        return Map.of("code", 200, "data", data);
+        return data;
     }
 
     private static CountAmountDTO toCountAmount(List<Map<String, Object>> rows) {

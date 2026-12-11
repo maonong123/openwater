@@ -9,11 +9,12 @@ services:
     container_name: water-mysql
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: 123456
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD before starting infrastructure}
       MYSQL_DATABASE: water_platform
       TZ: Asia/Shanghai
+    # 默认仅绑定本机；生产环境建议删除 ports，改用内部网络或托管数据库
     ports:
-      - "3306:3306"
+      - "${MYSQL_BIND_ADDR:-127.0.0.1}:3306:3306"
     volumes:
       - water_mysql_data:/var/lib/mysql
       - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -29,10 +30,10 @@ services:
     container_name: water-redis
     restart: always
     ports:
-      - "6379:6379"
+      - "${REDIS_BIND_ADDR:-127.0.0.1}:6379:6379"
     volumes:
       - water_redis_data:/data
-    command: redis-server --appendonly yes
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:?Set REDIS_PASSWORD before starting infrastructure}
 
   zookeeper:
     image: bitnami/zookeeper:3.9

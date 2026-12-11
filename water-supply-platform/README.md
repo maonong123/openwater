@@ -111,11 +111,11 @@ java -jar water-data-center/target/water-data-center-1.0.0-SNAPSHOT.jar
 | `NACOS_NS` | `public` |
 | `MYSQL_HOST` / `MYSQL_PORT` | `127.0.0.1` / `3306` |
 | `MYSQL_DB` | `water_platform` |
-| `MYSQL_USER` / `MYSQL_PWD` | `root` / `123456` |
+| `MYSQL_USER` / `MYSQL_PWD` | `root` / 必填（已去除仓库内置默认口令，未注入将启动失败） |
 | `REDIS_HOST` / `REDIS_PORT` | `127.0.0.1` / `6379` |
 | `KAFKA_SERVERS` | `127.0.0.1:9092` |
-| `WATER_JWT_SECRET`（`water.jwt.secret`） | `water-platform-secret-key-must-be-at-least-256-bits-long`（网关与 user 统一签发/验签 JWT） |
-| `WATER_INTERNAL_SECRET`（`water.internal.secret`） | `water-internal-secret-2026`（Feign 内部请求注入 `X-Internal-Secret` 头，不下发给浏览器） |
+| `WATER_JWT_SECRET`（`water.jwt.secret`） | 必填（网关与 user 统一签发/验签 JWT；禁止使用仓库历史默认值） |
+| `WATER_INTERNAL_SECRET`（`water.internal.secret`） | 必填（Feign 内部请求注入 `X-Internal-Secret` 头，不下发给浏览器；禁止使用仓库历史默认值） |
 
 ## 七、扩展建议
 - 在 `water-common` 中可进一步补充鉴权拦截器、操作日志 AOP、分布式锁（Redis）等通用能力。
@@ -183,8 +183,8 @@ java -jar water-data-center/target/water-data-center-1.0.0-SNAPSHOT.jar
 
 - Nacos 地址由 `NACOS_ADDR` 配置，命名空间由 `NACOS_NS` 配置，默认分别为 `127.0.0.1:8848`、`public`。
 - 网关与用户服务使用 `water.jwt.secret`（环境变量 `WATER_JWT_SECRET`）统一签发/验签 JWT。
-- 服务间 Feign 请求由拦截器注入 `X-Internal-Secret`，密钥由 `water.internal.secret`（默认 `water-internal-secret-2026`）配置，不会下发给前端浏览器。
-- 网关白名单：`/api/user/user/login`、`/api/user/user/register`、`/api/user/login`、`/api/user/register`、`/api/auth/**`、Swagger 文档路径、`/favicon.ico`、`/actuator`（见 `AuthGatewayFilter.isWhitelisted`）。
+- 服务间 Feign 请求由拦截器注入 `X-Internal-Secret`，密钥由必填配置 `water.internal.secret`（环境变量 `WATER_INTERNAL_SECRET`）提供，不会下发给前端浏览器；缺失或使用已泄露值会启动失败。
+- 网关白名单：登录注册、必要的认证入口、健康检查；生产环境应关闭或限制 Swagger 文档路径（见 `AuthGatewayFilter.isWhitelisted`）。
 
 #### 8.8.3 角色与支付权限
 

@@ -320,11 +320,11 @@ INSERT IGNORE INTO `t_sys_role` (`id`, `role_key`, `role_name`, `description`) V
 (4, 'paymanager', '支付管理员', '可执行支付成功/退款操作');
 
 -- 种子数据：用户（密码 admin123 / op123 均使用 BCrypt 加密）
--- admin123 -> $2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy
--- op123    -> $2a$10$7JB720yubVSZvUI0E2MQX.PdjfFzjHm9LzE3wQDxKwCJN3jOu7sYW
+-- admin123 -> $2a$10$LBopTlxYZkqVXcnpZnjYLuFp0O1p5TPqe.MvsuYxzPbovaxvOLOPe
+-- op123    -> $2a$10$GXgtoU7ezGU2b8x74HJQEulxbsB/ZSn/g9o1.HzUf2gOeacnTZWEu
 INSERT IGNORE INTO `t_sys_user` (`id`, `username`, `password`, `nickname`, `phone`, `status`) VALUES
-(1, 'admin', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', '超级管理员', '13800000000', 1),
-(2, 'operator', '$2a$10$7JB720yubVSZvUI0E2MQX.PdjfFzjHm9LzE3wQDxKwCJN3jOu7sYW', '操作员', '13800000001', 1);
+(1, 'admin', '$2a$10$LBopTlxYZkqVXcnpZnjYLuFp0O1p5TPqe.MvsuYxzPbovaxvOLOPe', '超级管理员', '13800000000', 1),
+(2, 'operator', '$2a$10$GXgtoU7ezGU2b8x74HJQEulxbsB/ZSn/g9o1.HzUf2gOeacnTZWEu', '操作员', '13800000001', 1);
 
 INSERT IGNORE INTO `t_sys_user_role` (`id`, `user_id`, `role_id`) VALUES
 (1, 1, 1),
