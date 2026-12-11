@@ -9,7 +9,7 @@
 - **性能与交付优化**：四个导出接口统一上限 50,000 行防大库导出撑爆堆；账单批量生成预加载阶梯水价按公司编码一次加载批量复用；后端逐条查询下推为批量 SQL 消除列表/详情冗余往返；Dashboard 统计接口加 2 分钟 Redis 短缓存；前端 Nginx 启用 gzip + 带 hash 静态资源一年不可变缓存 + `index.html` 不缓存；前端 Docker 构建启用 BuildKit 依赖缓存挂载。
 - **前端稳定性**：列表请求加竞态防护（快速翻页/切筛选不再旧响应覆盖新结果）；路由切换补加载态。
 - **文档纠正**：迁移链统一记为 V1–V15；明确"后端动态菜单 + 前端静态路由注册"实际机制；分离默认四服务部署与旧基础设施编排；移除删迁移历史规避 Flyway 校验的错误建议，补完整备份与人工恢复注意事项。
-- **测试**：verify 后端 **335 全绿**（0 失败 0 错误）；前端 build（vue-tsc + vite）通过、Vitest **30 全通过**；compose 四服务冒烟 **14 项全通过**（health/双登录/匿名 401/operator 403/七个业务域只读）。
+- **测试**：verify 后端 **335 全绿**（0 失败 0 错误）；前端 build（vue-tsc + vite）通过、Vitest **30 全通过**；compose 四服务冒烟 **14 项全通过**（health/双登录/匿名 401/operator 403/七个业务域只读）。**tag 后补记**：发行工具回归 `scripts/tests/*.test.mjs` **79 全通过**（Shell/PowerShell 启动校验、backup Bash/PS5.1/PS7、smoke CLI fail-closed、compose/nginx/docker-build/release 静态契约），对 v0.4.0 代码成立。
 
 ## v0.3.1（D-A2 第二波 · 360 抽屉补段 · 2026-10-22 · 无 tag 备案）
 

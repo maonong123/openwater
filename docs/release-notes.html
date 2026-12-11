@@ -35,7 +35,7 @@ footer{color:var(--muted);font-size:13px;margin-top:28px;text-align:center}
 
 <section>
   <h2>v0.4.0 <span class="badge ok">已发布</span></h2>
-  <div class="date">开源发行交付 · tag 2026-12-11 · verify 后端 335 全绿 + 前端 build/Vitest 30 全绿</div>
+  <div class="date">开源发行交付 · tag 2026-12-11 · verify 后端 335 全绿 + 前端 build/Vitest 30 全绿 + 发行工具回归 79 全绿 + compose 冒烟 14 项全通过</div>
   <ul>
     <li><strong>开源发行交付</strong>：以 <code>openwater-server</code> + <code>openwater-web</code> 作为默认新版应用；新增根目录四服务 Compose（MySQL/Redis/后端/前端，默认仅发布本机 <code>8088</code>，Nginx 同域代理 API）。</li>
     <li><strong>启动与运维</strong>：PowerShell/Bash 启动入口首次生成随机库密码与 JWT 密钥、保留已有 <code>.env</code>，启动前拒绝缺凭据/弱 JWT/非法端口；MySQL 备份/恢复脚本（恢复须显式确认、拒绝覆盖、成功非空才发布、失败清理临时产物）；容器资源边界 + 日志轮转 + 后端重启传播。</li>
@@ -44,7 +44,7 @@ footer{color:var(--muted);font-size:13px;margin-top:28px;text-align:center}
     <li><strong>性能与交付优化</strong>：四个导出接口统一上限 50,000 行；账单批量生成预加载阶梯水价；逐条查询下推为批量 SQL；Dashboard 加 2 分钟 Redis 短缓存；前端 Nginx gzip + 静态资源一年不可变缓存；Docker 构建启用 BuildKit 依赖缓存挂载。</li>
     <li><strong>前端稳定性</strong>：列表请求加竞态防护（快速翻页/切筛选不再旧响应覆盖新结果）；路由切换补加载态。</li>
     <li><strong>文档纠正</strong>：迁移链统一记为 V1–V15；明确"后端动态菜单 + 前端静态路由注册"机制；分离默认四服务部署与旧基础设施编排；移除删迁移历史规避 Flyway 校验的错误建议。</li>
-    <li><strong>测试</strong>：后端 <code>mvn test</code> <strong>335 全绿</strong>（0 失败 0 错误）；前端 <code>vue-tsc</code> + <code>vite build</code> 通过、Vitest <strong>30 全通过</strong>；compose 四服务冒烟 <strong>14 项全通过</strong>（health/双登录/匿名 401/operator 403/七个业务域只读）。</li>
+    <li><strong>测试</strong>：后端 <code>mvn test</code> <strong>335 全绿</strong>（0 失败 0 错误）；前端 <code>vue-tsc</code> + <code>vite build</code> 通过、Vitest <strong>30 全通过</strong>；compose 四服务冒烟 <strong>14 项全通过</strong>（health/双登录/匿名 401/operator 403/七个业务域只读）；发行工具回归 <code>scripts/tests/*.test.mjs</code> <strong>79 全通过</strong>（tag 后补记，对 v0.4.0 代码成立）。</li>
   </ul>
 </section>
 
