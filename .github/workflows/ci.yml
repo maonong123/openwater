@@ -59,6 +59,15 @@ jobs:
             artifacts/openwater-source.tar.gz.sha256
           if-no-files-found: error
 
+  backup-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - name: Test Bash and PowerShell backup tools
+        run: node --test scripts/tests/backup.test.mjs
+
   integration:
     needs: [backend, frontend, tooling]
     runs-on: ubuntu-latest
